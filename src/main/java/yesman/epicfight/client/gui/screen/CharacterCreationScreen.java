@@ -20,6 +20,7 @@ import yesman.epicfight.network.client.CPSetSkinTone;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.character.CharacterHeight;
+import yesman.epicfight.world.character.CharacterRace;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.FacialHairStyle;
@@ -40,8 +41,11 @@ public class CharacterCreationScreen extends Screen {
     private static final int RIGHT_PANEL_W = 148;
     private static final int PANEL_MARGIN = 12;
 
-    private static final int TONE_CELL = 30;
-    private static final int TONE_GAP = 6;
+    private static final int RACE_CELL_W = 40;
+    private static final int RACE_CELL_H = 30;
+    private static final int RACE_GAP = 6;
+    private static final int HUMAN_SWATCH = 20;
+    private static final int HUMAN_SWATCH_GAP = 6;
     private static final int HEAD_BOX_W = 48;
     private static final int HEAD_BOX_H = 38;
     private static final int SWATCH_SIZE = 15;
@@ -64,7 +68,7 @@ public class CharacterCreationScreen extends Screen {
 
     private final CampfireSceneRenderer campfireScene = new CampfireSceneRenderer();
 
-    private final Map<SkinTone, RemotePlayer> tonePreviewEntities = new EnumMap<>(SkinTone.class);
+    private final Map<CharacterRace, RemotePlayer> racePreviewEntities = new EnumMap<>(CharacterRace.class);
     private RemotePlayer heroEntity;
     private RemotePlayer facePreviewEntity;
     private RemotePlayer hairPreviewEntity;
@@ -99,9 +103,9 @@ public class CharacterCreationScreen extends Screen {
         }
 
         if (mc != null && mc.level != null) {
-            this.tonePreviewEntities.clear();
-            for (SkinTone tone : SkinTone.values()) {
-                this.tonePreviewEntities.put(tone, makeDummy(mc, "epicfight_tone_" + tone.getId()));
+            this.racePreviewEntities.clear();
+            for (CharacterRace race : CharacterRace.values()) {
+                this.racePreviewEntities.put(race, makeDummy(mc, "epicfight_race_" + race.getId()));
             }
             this.heroEntity = makeDummy(mc, "epicfight_hero_preview");
             this.facePreviewEntity = makeDummy(mc, "epicfight_face_preview");
@@ -119,10 +123,12 @@ public class CharacterCreationScreen extends Screen {
     }
 
     private void syncPreviewAppearances() {
-        for (SkinTone tone : SkinTone.values()) {
-            RemotePlayer dummy = this.tonePreviewEntities.get(tone);
+        CharacterRace activeRace = CharacterRace.fromSkinTone(this.selectedTone);
+        for (CharacterRace race : CharacterRace.values()) {
+            RemotePlayer dummy = this.racePreviewEntities.get(race);
             if (dummy != null) {
-                PlayerCharacterData.updateClient(dummy.getUUID(), tone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, CharacterHeight.MEDIUM, true, false);
+                SkinTone cardTone = (race == activeRace) ? this.selectedTone : race.getDefaultTone();
+                PlayerCharacterData.updateClient(dummy.getUUID(), cardTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, CharacterHeight.MEDIUM, true, false);
             }
         }
         if (this.heroEntity != null) {
@@ -182,25 +188,45 @@ public class CharacterCreationScreen extends Screen {
         int rpX = rightPanelX();
         int pTop = panelTop();
 
-        // --- LEFT PANEL: Skin Tone 2x5 ---
-        int toneGridW = 2 * TONE_CELL + TONE_GAP;
-        int toneGridX = lpX + (LEFT_PANEL_W - toneGridW) / 2;
-        int toneGridY = pTop + 26;
-        SkinTone[] tones = SkinTone.values();
-        for (int i = 0; i < tones.length; i++) {
+        // --- LEFT PANEL: Race 2x4 ---
+        CharacterRace activeRace = CharacterRace.fromSkinTone(this.selectedTone);
+        int raceGridW = 2 * RACE_CELL_W + RACE_GAP;
+        int raceGridX = lpX + (LEFT_PANEL_W - raceGridW) / 2;
+        int raceGridY = pTop + 26;
+        CharacterRace[] races = CharacterRace.values();
+        for (int i = 0; i < races.length; i++) {
             int col = i % 2;
             int row = i / 2;
-            int bx = toneGridX + col * (TONE_CELL + TONE_GAP);
-            int by = toneGridY + row * (TONE_CELL + TONE_GAP);
-            if (inside(mouseX, mouseY, bx, by, TONE_CELL, TONE_CELL)) {
-                this.selectedTone = tones[i];
+            int bx = raceGridX + col * (RACE_CELL_W + RACE_GAP);
+            int by = raceGridY + row * (RACE_CELL_H + RACE_GAP);
+            if (inside(mouseX, mouseY, bx, by, RACE_CELL_W, RACE_CELL_H)) {
+                CharacterRace clicked = races[i];
+                if (!clicked.getSkinTones().contains(this.selectedTone)) {
+                    this.selectedTone = clicked.getDefaultTone();
+                }
                 this.syncPreviewAppearances();
                 return true;
             }
         }
 
+        // --- LEFT PANEL: Human Base Skin Tones (only when Human is selected) ---
+        int toneBarY = raceGridY + 4 * (RACE_CELL_H + RACE_GAP) + 14;
+        if (activeRace.hasMultipleTones()) {
+            List<SkinTone> humanTones = activeRace.getSkinTones();
+            int totalSwW = humanTones.size() * HUMAN_SWATCH + (humanTones.size() - 1) * HUMAN_SWATCH_GAP;
+            int swStartX = lpX + (LEFT_PANEL_W - totalSwW) / 2;
+            for (int i = 0; i < humanTones.size(); i++) {
+                int sx = swStartX + i * (HUMAN_SWATCH + HUMAN_SWATCH_GAP);
+                if (inside(mouseX, mouseY, sx, toneBarY, HUMAN_SWATCH, HUMAN_SWATCH)) {
+                    this.selectedTone = humanTones.get(i);
+                    this.syncPreviewAppearances();
+                    return true;
+                }
+            }
+        }
+
         // --- LEFT PANEL: Height buttons ---
-        int heightY = toneGridY + 5 * (TONE_CELL + TONE_GAP) + 18;
+        int heightY = toneBarY + HUMAN_SWATCH + 22;
         CharacterHeight[] heights = CharacterHeight.values();
         for (int i = 0; i < heights.length; i++) {
             int bx = lpX + 12;
@@ -305,14 +331,16 @@ public class CharacterCreationScreen extends Screen {
     }
 
     private void randomizeAppearance() {
-        SkinTone[] tones = SkinTone.values();
+        CharacterRace[] races = CharacterRace.values();
+        CharacterRace race = races[this.random.nextInt(races.length)];
+        List<SkinTone> raceTones = race.getSkinTones();
         List<FaceStyle> faces = FaceStyle.values();
         List<HairStyle> hairs = HairStyle.values();
         List<FacialHairStyle> beards = FacialHairStyle.values();
         HairColor[] colors = HairColor.values();
         CharacterHeight[] heights = CharacterHeight.values();
 
-        this.selectedTone = tones[this.random.nextInt(tones.length)];
+        this.selectedTone = raceTones.get(this.random.nextInt(raceTones.size()));
         this.selectedFace = faces.get(this.random.nextInt(faces.size()));
         this.selectedHair = hairs.get(this.random.nextInt(hairs.size()));
         this.selectedFacialHair = beards.get(this.random.nextInt(beards.size()));
@@ -371,35 +399,59 @@ public class CharacterCreationScreen extends Screen {
         guiGraphics.fill(0, 24, this.width, 25, 0xAA3A4256);
         guiGraphics.drawCenteredString(this.font, "CHARACTER CREATION", this.width / 2, 8, 0xFFE6C200);
 
-        // 3. LEFT PANEL: Skin Tone (2x5) & Height (Short / Medium / Tall)
-        drawPanel(guiGraphics, lpX, pTop, LEFT_PANEL_W, pBot - pTop, "SKIN & BODY");
+        // 3. LEFT PANEL: Race (2x4) + Human Base Skin Tone + Height (Short / Medium / Tall)
+        drawPanel(guiGraphics, lpX, pTop, LEFT_PANEL_W, pBot - pTop, "RACE & BODY");
+        CharacterRace activeRace = CharacterRace.fromSkinTone(this.selectedTone);
 
-        guiGraphics.drawCenteredString(this.font, "SKIN TONE", lpX + LEFT_PANEL_W / 2, pTop + 15, 0xFFAAB4C8);
-        int toneGridW = 2 * TONE_CELL + TONE_GAP;
-        int toneGridX = lpX + (LEFT_PANEL_W - toneGridW) / 2;
-        int toneGridY = pTop + 26;
-        SkinTone hoveredTone = null;
-        SkinTone[] tones = SkinTone.values();
-        for (int i = 0; i < tones.length; i++) {
-            SkinTone tone = tones[i];
+        guiGraphics.drawCenteredString(this.font, "RACE: " + activeRace.getDisplayName().toUpperCase(), lpX + LEFT_PANEL_W / 2, pTop + 15, 0xFFE6C200);
+        int raceGridW = 2 * RACE_CELL_W + RACE_GAP;
+        int raceGridX = lpX + (LEFT_PANEL_W - raceGridW) / 2;
+        int raceGridY = pTop + 26;
+        CharacterRace hoveredRace = null;
+        SkinTone hoveredHumanTone = null;
+        CharacterRace[] races = CharacterRace.values();
+        for (int i = 0; i < races.length; i++) {
+            CharacterRace race = races[i];
             int col = i % 2;
             int row = i / 2;
-            int bx = toneGridX + col * (TONE_CELL + TONE_GAP);
-            int by = toneGridY + row * (TONE_CELL + TONE_GAP);
-            boolean hovered = inside(mouseX, mouseY, bx, by, TONE_CELL, TONE_CELL);
-            if (hovered) hoveredTone = tone;
+            int bx = raceGridX + col * (RACE_CELL_W + RACE_GAP);
+            int by = raceGridY + row * (RACE_CELL_H + RACE_GAP);
+            boolean hovered = inside(mouseX, mouseY, bx, by, RACE_CELL_W, RACE_CELL_H);
+            if (hovered) hoveredRace = race;
 
-            boolean selected = tone == this.selectedTone;
-            guiGraphics.fill(bx, by, bx + TONE_CELL, by + TONE_CELL, selected ? 0xFF1F2738 : 0xFF0D1017);
-            guiGraphics.renderOutline(bx, by, TONE_CELL, TONE_CELL, selected ? 0xFFE6C200 : (hovered ? 0xFFFFFFFF : 0xFF3A4254));
+            boolean selected = race == activeRace;
+            guiGraphics.fill(bx, by, bx + RACE_CELL_W, by + RACE_CELL_H, selected ? 0xFF1F2738 : 0xFF0D1017);
+            guiGraphics.renderOutline(bx, by, RACE_CELL_W, RACE_CELL_H, selected ? 0xFFE6C200 : (hovered ? 0xFFFFFFFF : 0xFF3A4254));
 
-            RemotePlayer dummy = this.tonePreviewEntities.get(tone);
+            RemotePlayer dummy = this.racePreviewEntities.get(race);
             if (dummy != null) {
-                renderHeadPreview(guiGraphics, bx + 1, by + 1, TONE_CELL - 2, TONE_CELL - 2, 22.0F, dummy);
+                renderHeadPreview(guiGraphics, bx + 1, by + 1, RACE_CELL_W - 2, RACE_CELL_H - 2, 18.0F, dummy);
             }
         }
 
-        int heightY = toneGridY + 5 * (TONE_CELL + TONE_GAP) + 6;
+        int toneBarLabelY = raceGridY + 4 * (RACE_CELL_H + RACE_GAP) + 3;
+        int toneBarY = toneBarLabelY + 11;
+        if (activeRace.hasMultipleTones()) {
+            drawScaledCenteredString(guiGraphics, "BASE SKIN TONE", lpX + LEFT_PANEL_W / 2, toneBarLabelY, 0xFFAAB4C8, 0.72F);
+            List<SkinTone> humanTones = activeRace.getSkinTones();
+            int totalSwW = humanTones.size() * HUMAN_SWATCH + (humanTones.size() - 1) * HUMAN_SWATCH_GAP;
+            int swStartX = lpX + (LEFT_PANEL_W - totalSwW) / 2;
+            for (int i = 0; i < humanTones.size(); i++) {
+                SkinTone ht = humanTones.get(i);
+                int sx = swStartX + i * (HUMAN_SWATCH + HUMAN_SWATCH_GAP);
+                boolean hovered = inside(mouseX, mouseY, sx, toneBarY, HUMAN_SWATCH, HUMAN_SWATCH);
+                if (hovered) hoveredHumanTone = ht;
+                int rgb = (0xFF << 24) | (ht.getTargetR() << 16) | (ht.getTargetG() << 8) | ht.getTargetB();
+                guiGraphics.fill(sx, toneBarY, sx + HUMAN_SWATCH, toneBarY + HUMAN_SWATCH, rgb);
+                guiGraphics.renderOutline(sx, toneBarY, HUMAN_SWATCH, HUMAN_SWATCH, ht == this.selectedTone ? 0xFFE6C200 : (hovered ? 0xFFFFFFFF : 0xFF3A4254));
+            }
+        } else {
+            drawScaledCenteredString(guiGraphics, "RACIAL TRAIT (LOCKED)", lpX + LEFT_PANEL_W / 2, toneBarLabelY, 0xFF8C97B2, 0.68F);
+            String trait = activeRace.getHornsModel() != null ? "Demon Horns" : "Pointed Ears";
+            drawScaledCenteredString(guiGraphics, trait + " • " + this.selectedTone.getDisplayName(), lpX + LEFT_PANEL_W / 2, toneBarY + 5, 0xFFD8DFEE, 0.70F);
+        }
+
+        int heightY = toneBarY + HUMAN_SWATCH + 10;
         guiGraphics.drawCenteredString(this.font, "HEIGHT", lpX + LEFT_PANEL_W / 2, heightY, 0xFFAAB4C8);
         CharacterHeight[] heights = CharacterHeight.values();
         for (int i = 0; i < heights.length; i++) {
@@ -420,8 +472,11 @@ public class CharacterCreationScreen extends Screen {
         int rCenter = rpX + RIGHT_PANEL_W / 2;
 
         Component hoveredTooltip = null;
-        if (hoveredTone != null) {
-            hoveredTooltip = Component.literal("Skin: " + hoveredTone.getDisplayName());
+        if (hoveredRace != null) {
+            String extra = hoveredRace.getHornsModel() != null ? " (Horns)" : (hoveredRace.getEarsModel() != null ? " (Ears)" : "");
+            hoveredTooltip = Component.literal("Race: " + hoveredRace.getDisplayName() + extra);
+        } else if (hoveredHumanTone != null) {
+            hoveredTooltip = Component.literal("Skin: " + hoveredHumanTone.getDisplayName());
         }
 
         hoveredTooltip = drawHeadSelector(guiGraphics, rCenter, pTop + 24, "FACE",

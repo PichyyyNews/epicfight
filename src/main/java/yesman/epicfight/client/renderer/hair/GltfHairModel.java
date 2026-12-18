@@ -21,6 +21,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.world.character.HairColor;
+import yesman.epicfight.world.character.SkinTone;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -45,6 +46,7 @@ public final class GltfHairModel {
     private final ResourceLocation modelLocation;
     private final byte[] rawPngBytes;
     private final Map<HairColor, ResourceLocation> tintedTextures = new EnumMap<>(HairColor.class);
+    private final Map<SkinTone, ResourceLocation> skinTintedTextures = new EnumMap<>(SkinTone.class);
     private final List<GltfNode> rootNodes;
     private final float centerX;
     private final float centerY;
@@ -87,6 +89,63 @@ public final class GltfHairModel {
             renderNode(node, poseStack, consumer, packedLight);
         }
         poseStack.popPose();
+    }
+
+    /**
+     * Renders a racial ear/accessory model recolored to match the character's SkinTone.
+     */
+    public void renderWithSkinTone(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, SkinTone skinTone) {
+        if (this.rawPngBytes == null || this.rootNodes.isEmpty()) {
+            return;
+        }
+        SkinTone safeTone = skinTone != null ? skinTone : SkinTone.NORMAL;
+        ResourceLocation tex = this.getOrCreateSkinTexture(safeTone);
+        if (tex == null) {
+            return;
+        }
+        poseStack.pushPose();
+        poseStack.scale(this.fitScale, this.fitScale, this.fitScale);
+        poseStack.translate(-this.centerX, -this.centerY, -this.centerZ);
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(tex));
+        for (GltfNode node : this.rootNodes) {
+            renderNode(node, poseStack, consumer, packedLight);
+        }
+        poseStack.popPose();
+    }
+
+    private ResourceLocation getOrCreateSkinTexture(SkinTone tone) {
+        return this.skinTintedTextures.computeIfAbsent(tone, t -> {
+            try {
+                NativeImage img = NativeImage.read(new ByteArrayInputStream(this.rawPngBytes));
+                int tr = t.getTargetR();
+                int tg = t.getTargetG();
+                int tb = t.getTargetB();
+                for (int y = 0; y < img.getHeight(); y++) {
+                    for (int x = 0; x < img.getWidth(); x++) {
+                        int abgr = img.getPixelRGBA(x, y);
+                        int a = FastColor.ABGR32.alpha(abgr);
+                        if (a == 0) continue;
+                        int r = FastColor.ABGR32.red(abgr);
+                        int g = FastColor.ABGR32.green(abgr);
+                        int b = FastColor.ABGR32.blue(abgr);
+                        float lum = (0.299F * r + 0.587F * g + 0.114F * b) / 255.0F;
+                        float shade = Mth.clamp(lum / 0.62F, 0.28F, 1.15F);
+                        int nr = Mth.clamp(Math.round(tr * shade), 0, 255);
+                        int ng = Mth.clamp(Math.round(tg * shade), 0, 255);
+                        int nb = Mth.clamp(Math.round(tb * shade), 0, 255);
+                        img.setPixelRGBA(x, y, FastColor.ABGR32.color(a, nb, ng, nr));
+                    }
+                }
+                DynamicTexture dynTex = new DynamicTexture(img);
+                String safePath = this.modelLocation.getPath().replaceAll("[^a-z0-9_]", "_");
+                ResourceLocation id = EpicFightMod.identifier("dynamic_skin_part_" + safePath + "_" + t.getId());
+                Minecraft.getInstance().getTextureManager().register(id, dynTex);
+                return id;
+            } catch (Exception e) {
+                EpicFightMod.LOGGER.error("Failed to build skin-tinted part texture {} ({})", this.modelLocation, t.getId(), e);
+                return null;
+            }
+        });
     }
 
     private ResourceLocation getOrCreateTexture(HairColor color) {
@@ -164,6 +223,63 @@ public final class GltfHairModel {
             renderNode(child, poseStack, consumer, packedLight);
         }
         poseStack.popPose();
+    }
+
+    /**
+     * Renders a racial ear/accessory model recolored to match the character's SkinTone.
+     */
+    public void renderWithSkinTone(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, SkinTone skinTone) {
+        if (this.rawPngBytes == null || this.rootNodes.isEmpty()) {
+            return;
+        }
+        SkinTone safeTone = skinTone != null ? skinTone : SkinTone.NORMAL;
+        ResourceLocation tex = this.getOrCreateSkinTexture(safeTone);
+        if (tex == null) {
+            return;
+        }
+        poseStack.pushPose();
+        poseStack.scale(this.fitScale, this.fitScale, this.fitScale);
+        poseStack.translate(-this.centerX, -this.centerY, -this.centerZ);
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(tex));
+        for (GltfNode node : this.rootNodes) {
+            renderNode(node, poseStack, consumer, packedLight);
+        }
+        poseStack.popPose();
+    }
+
+    private ResourceLocation getOrCreateSkinTexture(SkinTone tone) {
+        return this.skinTintedTextures.computeIfAbsent(tone, t -> {
+            try {
+                NativeImage img = NativeImage.read(new ByteArrayInputStream(this.rawPngBytes));
+                int tr = t.getTargetR();
+                int tg = t.getTargetG();
+                int tb = t.getTargetB();
+                for (int y = 0; y < img.getHeight(); y++) {
+                    for (int x = 0; x < img.getWidth(); x++) {
+                        int abgr = img.getPixelRGBA(x, y);
+                        int a = FastColor.ABGR32.alpha(abgr);
+                        if (a == 0) continue;
+                        int r = FastColor.ABGR32.red(abgr);
+                        int g = FastColor.ABGR32.green(abgr);
+                        int b = FastColor.ABGR32.blue(abgr);
+                        float lum = (0.299F * r + 0.587F * g + 0.114F * b) / 255.0F;
+                        float shade = Mth.clamp(lum / 0.62F, 0.28F, 1.15F);
+                        int nr = Mth.clamp(Math.round(tr * shade), 0, 255);
+                        int ng = Mth.clamp(Math.round(tg * shade), 0, 255);
+                        int nb = Mth.clamp(Math.round(tb * shade), 0, 255);
+                        img.setPixelRGBA(x, y, FastColor.ABGR32.color(a, nb, ng, nr));
+                    }
+                }
+                DynamicTexture dynTex = new DynamicTexture(img);
+                String safePath = this.modelLocation.getPath().replaceAll("[^a-z0-9_]", "_");
+                ResourceLocation id = EpicFightMod.identifier("dynamic_skin_part_" + safePath + "_" + t.getId());
+                Minecraft.getInstance().getTextureManager().register(id, dynTex);
+                return id;
+            } catch (Exception e) {
+                EpicFightMod.LOGGER.error("Failed to build skin-tinted part texture {} ({})", this.modelLocation, t.getId(), e);
+                return null;
+            }
+        });
     }
 
     private static void emitVertex(VertexConsumer consumer, PoseStack.Pose pose, Matrix4f mat, GltfPrimitive prim, int idx, int packedLight) {
@@ -265,6 +381,21 @@ public final class GltfHairModel {
                 }
             }
 
+            // Fallback: if .glb has no embedded PNG (e.g. Horns_Small.glb), load sibling .png
+            if (pngBytes == null) {
+                String path = location.getPath();
+                int dot = path.lastIndexOf('.');
+                if (dot > 0) {
+                    ResourceLocation pngLoc = ResourceLocation.fromNamespaceAndPath(location.getNamespace(), path.substring(0, dot) + ".png");
+                    Optional<Resource> pngRes = Minecraft.getInstance().getResourceManager().getResource(pngLoc);
+                    if (pngRes.isPresent()) {
+                        try (InputStream pis = pngRes.get().open()) {
+                            pngBytes = pis.readAllBytes();
+                        }
+                    }
+                }
+            }
+
             // Parse nodes hierarchy
             List<GltfNode> allNodes = new ArrayList<>();
             float[] headTrans = null;
@@ -302,12 +433,25 @@ public final class GltfHairModel {
             }
 
             // Use canonical Hytale head pivot & uniform scale (0.295F ≈ Minecraft hat layer)
-            boolean isFacialHair = location.getPath().contains("facial_hair/");
+            String pathStr = location.getPath();
+            boolean isFacialHair = pathStr.contains("facial_hair/");
+            boolean isEars = pathStr.contains("ears/");
+            boolean isHorns = pathStr.contains("horns/");
             float cx;
             float cy;
             float cz;
             float fitScale = 0.295F;
-            if (isFacialHair) {
+            if (isEars) {
+                // Hytale ear attachments sit at [±0.9375, 3.875, 0] in world space (same frame as head hair)
+                cx = 0.0F;
+                cy = 3.9375F;
+                cz = 0.1875F;
+            } else if (isHorns) {
+                // Horns_Small has Head origin at [0,0,0] with horn sockets at [±0.656, 0.194, 0.619]
+                cx = 0.0F;
+                cy = -0.30F;
+                cz = 0.0F;
+            } else if (isFacialHair) {
                 if (headTrans != null && headTrans.length >= 3 && headTrans[1] > 1.0F) {
                     cx = headTrans[0];
                     cy = headTrans[1] + 1.25F;

@@ -18,10 +18,12 @@ import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.renderer.hair.GltfHairModel;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
+import yesman.epicfight.world.character.CharacterRace;
 import yesman.epicfight.world.character.FacialHairStyle;
 import yesman.epicfight.world.character.HairColor;
 import yesman.epicfight.world.character.HairStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
+import yesman.epicfight.world.character.SkinTone;
 
 public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E> & HeadedModel> extends PatchedLayer<E, T, M, CustomHeadLayer<E, M>> {
 	@Override
@@ -53,9 +55,12 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 		}
 
 		if (entityliving instanceof AbstractClientPlayer player) {
+			SkinTone skinTone = PlayerCharacterData.getClientSkinTone(player.getUUID());
+			CharacterRace race = CharacterRace.fromSkinTone(skinTone);
 			HairStyle hair = PlayerCharacterData.getClientHairStyle(player.getUUID());
 			FacialHairStyle facialHair = PlayerCharacterData.getClientFacialHairStyle(player.getUUID());
-			if (hair.getModelLocation() != null || facialHair.getModelLocation() != null) {
+			if (hair.getModelLocation() != null || facialHair.getModelLocation() != null
+					|| race.getEarsModel() != null || race.getHornsModel() != null) {
 				HairColor hairColor = PlayerCharacterData.getClientHairColor(player.getUUID());
 				Joint headJoint = entitypatch.getArmature().searchJointByName("Head");
 				int headIdx = headJoint != null ? headJoint.getId() : 9;
@@ -64,6 +69,13 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 					MathUtils.mulStack(postStack, poses[headIdx]);
 					postStack.translate(0.0F, 0.24F, 0.0F);
 					postStack.mulPose(Axis.YP.rotationDegrees(180.0F));
+					// Locked racial features (ears tinted to SkinTone, horns use original dark obsidian texture)
+					if (race.getEarsModel() != null) {
+						GltfHairModel.getOrLoad(race.getEarsModel()).renderWithSkinTone(postStack, buffer, packedLightIn, skinTone);
+					}
+					if (race.getHornsModel() != null) {
+						GltfHairModel.getOrLoad(race.getHornsModel()).render(postStack, buffer, packedLightIn);
+					}
 					if (hair.getModelLocation() != null) {
 						GltfHairModel.getOrLoad(hair.getModelLocation()).render(postStack, buffer, packedLightIn, hairColor);
 					}
