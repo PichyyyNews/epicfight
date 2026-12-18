@@ -8,59 +8,91 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.SkinTone;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class CustomSkinManager {
     private static final ResourceLocation BASE_SKIN = EpicFightMod.identifier("textures/entity/default_player_skin.png");
-    private static final Map<SkinTone, ResourceLocation> CACHE = new EnumMap<>(SkinTone.class);
+    private static final Map<String, ResourceLocation> CACHE = new ConcurrentHashMap<>();
 
     private CustomSkinManager() {
     }
 
-    public static ResourceLocation getSkinTexture(SkinTone tone) {
-        if (tone == null) {
-            return BASE_SKIN;
-        }
-        return CACHE.computeIfAbsent(tone, CustomSkinManager::createRecoloredSkin);
+    public static ResourceLocation getSkinTexture(SkinTone tone, FaceStyle face) {
+        SkinTone safeTone = tone != null ? tone : SkinTone.NORMAL;
+        FaceStyle safeFace = face != null ? face : FaceStyle.SHARP_EYES;
+        String key = safeTone.getId() + "_" + safeFace.getId();
+        return CACHE.computeIfAbsent(key, k -> createRecoloredSkin(safeTone, safeFace));
     }
 
-    private static ResourceLocation createRecoloredSkin(SkinTone tone) {
+    private static ResourceLocation createRecoloredSkin(SkinTone tone, FaceStyle face) {
         try {
             Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(BASE_SKIN);
             if (res.isEmpty()) {
                 return BASE_SKIN;
             }
+            NativeImage image;
             try (InputStream is = res.get().open()) {
-                NativeImage image = NativeImage.read(is);
-                for (int y = 0; y < image.getHeight(); y++) {
-                    for (int x = 0; x < image.getWidth(); x++) {
-                        int abgr = image.getPixelRGBA(x, y);
-                        int a = FastColor.ABGR32.alpha(abgr);
-                        if (a > 0) {
-                            int srcR = FastColor.ABGR32.red(abgr);
-                            int srcG = FastColor.ABGR32.green(abgr);
-                            int srcB = FastColor.ABGR32.blue(abgr);
-                            // Convert to grayscale luminance first (foliage-style), then apply target skin tone
-                            float lum = (0.299F * srcR + 0.587F * srcG + 0.114F * srcB) / 255.0F;
-                            float shade = Mth.clamp(lum * 1.25F, 0.0F, 1.0F);
-                            int r = Mth.clamp(Math.round(tone.getTargetR() * shade), 0, 255);
-                            int g = Mth.clamp(Math.round(tone.getTargetG() * shade), 0, 255);
-                            int b = Mth.clamp(Math.round(tone.getTargetB() * shade), 0, 255);
-                            image.setPixelRGBA(x, y, FastColor.ABGR32.color(a, b, g, r));
-                        }
+                image = NativeImage.read(is);
+            }
+
+            // 1. Grayscale-first recoloring of base skin
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    int abgr = image.getPixelRGBA(x, y);
+                    int a = FastColor.ABGR32.alpha(abgr);
+                    if (a > 0) {
+                        int srcR = FastColor.ABGR32.red(abgr);
+                        int srcG = FastColor.ABGR32.green(abgr);
+                        int srcB = FastColor.ABGR32.blue(abgr);
+                        float lum = (0.299F * srcR + 0.587F * srcG + 0.114F * srcB) / 255.0F;
+                        float shade = Mth.clamp(lum * 1.25F, 0.0F, 1.0F);
+                        int r = Mth.clamp(Math.round(tone.getTargetR() * shade), 0, 255);
+                        int g = Mth.clamp(Math.round(tone.getTargetG() * shade), 0, 255);
+                        int b = Mth.clamp(Math.round(tone.getTargetB() * shade), 0, 255);
+                        image.setPixelRGBA(x, y, FastColor.ABGR32.color(a, b, g, r));
                     }
                 }
-                DynamicTexture texture = new DynamicTexture(image);
-                ResourceLocation id = EpicFightMod.identifier("dynamic_skin_" + tone.getId());
-                Minecraft.getInstance().getTextureManager().register(id, texture);
-                return id;
             }
+
+            // 2. Composite face overlay on top if present
+            if (face.getTexture() != null) {
+                Optional<Resource> faceRes = Minecraft.getInstance().getResourceManager().getResource(face.getTexture());
+                if (faceRes.isPresent()) {
+                    try (InputStream fis = faceRes.get().open()) {
+                        NativeImage faceImg = NativeImage.read(fis);
+                        int w = Math.min(image.getWidth(), faceImg.getWidth());
+                        int h = Math.min(image.getHeight(), faceImg.getHeight());
+                        for (int y = 0; y < h; y++) {
+                            for (int x = 0; x < w; x++) {
+                                int srcAbgr = faceImg.getPixelRGBA(x, y);
+                                int srcA = FastColor.ABGR32.alpha(srcAbgr);
+                                if (srcA > 0) {
+                                    int dstAbgr = image.getPixelRGBA(x, y);
+                                    float alpha = srcA / 255.0F;
+                                    int outR = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.red(dstAbgr), FastColor.ABGR32.red(srcAbgr))), 0, 255);
+                                    int outG = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.green(dstAbgr), FastColor.ABGR32.green(srcAbgr))), 0, 255);
+                                    int outB = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.blue(dstAbgr), FastColor.ABGR32.blue(srcAbgr))), 0, 255);
+                                    int outA = Math.max(FastColor.ABGR32.alpha(dstAbgr), srcA);
+                                    image.setPixelRGBA(x, y, FastColor.ABGR32.color(outA, outB, outG, outR));
+                                }
+                            }
+                        }
+                        faceImg.close();
+                    }
+                }
+            }
+
+            DynamicTexture texture = new DynamicTexture(image);
+            ResourceLocation id = EpicFightMod.identifier("dynamic_skin_" + tone.getId() + "_" + face.getId());
+            Minecraft.getInstance().getTextureManager().register(id, texture);
+            return id;
         } catch (IOException e) {
             return BASE_SKIN;
         }

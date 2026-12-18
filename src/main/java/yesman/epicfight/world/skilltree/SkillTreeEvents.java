@@ -82,6 +82,7 @@ public final class SkillTreeEvents {
                 new SPSkinToneSync(
                         serverPlayer.getUUID(),
                         PlayerCharacterData.getSkinTone(serverPlayer).getId(),
+                        PlayerCharacterData.getFaceStyle(serverPlayer).getId(),
                         PlayerCharacterData.isCustomized(serverPlayer)
                 ),
                 serverPlayer

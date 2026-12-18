@@ -9,13 +9,16 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.ManagedCustomPacketPayload;
 import yesman.epicfight.network.server.SPSkinToneSync;
+import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
-public record CPSetSkinTone(String skinToneId) implements ManagedCustomPacketPayload {
+public record CPSetSkinTone(String skinToneId, String faceStyleId) implements ManagedCustomPacketPayload {
     public static final StreamCodec<ByteBuf, CPSetSkinTone> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8,
             CPSetSkinTone::skinToneId,
+            ByteBufCodecs.STRING_UTF8,
+            CPSetSkinTone::faceStyleId,
             CPSetSkinTone::new
     );
 
@@ -27,9 +30,10 @@ public record CPSetSkinTone(String skinToneId) implements ManagedCustomPacketPay
     public void handle(IPayloadContext context) {
         if (context.player() instanceof ServerPlayer serverPlayer) {
             SkinTone tone = SkinTone.byId(this.skinToneId);
-            PlayerCharacterData.setSkinTone(serverPlayer, tone);
+            FaceStyle face = FaceStyle.byId(this.faceStyleId);
+            PlayerCharacterData.setAppearance(serverPlayer, tone, face);
             EpicFightNetworkManager.sendToAllPlayerTrackingThisEntityWithSelf(
-                    new SPSkinToneSync(serverPlayer.getUUID(), tone.getId(), true),
+                    new SPSkinToneSync(serverPlayer.getUUID(), tone.getId(), face.getId(), true),
                     serverPlayer
             );
         }
