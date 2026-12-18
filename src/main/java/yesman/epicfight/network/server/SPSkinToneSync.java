@@ -31,7 +31,7 @@ public record SPSkinToneSync(UUID playerUuid, String skinToneId, boolean customi
 
     public void handle(IPayloadContext context) {
         Minecraft mc = Minecraft.getInstance();
-        boolean isLocal = mc.player != null && mc.player.getUUID().equals(this.playerUuid);
+        boolean isLocal = context.player() != null && context.player().getUUID().equals(this.playerUuid);
         PlayerCharacterData.updateClient(this.playerUuid, SkinTone.byId(this.skinToneId), this.customized, isLocal);
         if (isLocal && !this.customized && mc.screen == null) {
             mc.setScreen(new yesman.epicfight.client.gui.screen.CharacterCreationScreen());
