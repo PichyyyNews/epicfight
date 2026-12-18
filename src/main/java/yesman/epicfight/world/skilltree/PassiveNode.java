@@ -1,5 +1,8 @@
 package yesman.epicfight.world.skilltree;
 
+import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -13,9 +16,15 @@ public class PassiveNode {
     private final float x;
     private final float y;
     private final boolean notable;
+    @Nullable
+    private final ResourceLocation icon;
     private final List<String> neighbors = new ArrayList<>();
 
     public PassiveNode(String id, String name, SkillTreeBranch branch, SkillTreeStatType statType, double amount, float x, float y, boolean notable) {
+        this(id, name, branch, statType, amount, x, y, notable, null);
+    }
+
+    public PassiveNode(String id, String name, SkillTreeBranch branch, SkillTreeStatType statType, double amount, float x, float y, boolean notable, @Nullable ResourceLocation icon) {
         this.id = id;
         this.name = name;
         this.branch = branch;
@@ -24,6 +33,7 @@ public class PassiveNode {
         this.x = x;
         this.y = y;
         this.notable = notable;
+        this.icon = icon;
     }
 
     public void addNeighbor(String neighborId) {
@@ -62,6 +72,11 @@ public class PassiveNode {
 
     public boolean isNotable() {
         return this.notable;
+    }
+
+    @Nullable
+    public ResourceLocation getIcon() {
+        return this.icon;
     }
 
     public List<String> getNeighbors() {

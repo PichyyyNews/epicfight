@@ -2,9 +2,10 @@ package yesman.epicfight.world.skilltree;
 
 public enum SkillTreeBranch {
     CORE("Core", 0xFFE6C200),
-    STR("Strength", 0xFFE04848),
+    STR("Strength", 0xFFFF3B3B),
     VIT("Vitality", 0xFF40C057),
-    DEX("Dexterity", 0xFF22B8CF);
+    AGI("Agility", 0xFFFFD43B),
+    INT("Intelligence", 0xFF38BDF8);
 
     private final String displayName;
     private final int color;

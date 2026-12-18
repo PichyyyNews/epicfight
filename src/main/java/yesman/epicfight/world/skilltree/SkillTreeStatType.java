@@ -7,7 +7,8 @@ public enum SkillTreeStatType {
     MAX_HEALTH("Max Health", false),
     ARMOR("Armor", false),
     CRIT_RATE("Crit Rate", true),
-    ATTACK_SPEED("Attack Speed", false);
+    ATTACK_SPEED("Attack Speed", false),
+    INT_PLACEHOLDER("Intelligence (Coming Soon)", false);
 
     private final String displayName;
     private final boolean percentage;

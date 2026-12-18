@@ -1,80 +1,138 @@
 package yesman.epicfight.world.skilltree;
 
+import net.minecraft.resources.ResourceLocation;
+import yesman.epicfight.main.EpicFightMod;
+
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 public final class PassiveSkillTree {
     public static final String START_NODE_ID = "core_start";
+    public static final float GRID_STEP = 56.0F;
     private static final Map<String, PassiveNode> NODES = new LinkedHashMap<>();
 
+    // Guaranteed 50-node symmetric orthogonal (90-degree) circuit template in (forward, side, parent1Based, notable).
+    // Strict |side| < forward ensures all 4 directional cones (STR up, VIT down, AGI right, INT left) never overlap,
+    // and every edge shares either forward or side (zero diagonals, zero edge crossings).
+    private static final int[][] BRANCH_TEMPLATE = {
+            { 2, 0, 0, 0 },   // 01
+            { 3, 0, 1, 0 },   // 02
+            { 4, 0, 2, 0 },   // 03
+            { 5, 0, 3, 0 },   // 04
+            { 6, 0, 4, 1 },   // 05
+            { 7, 0, 5, 0 },   // 06
+            { 8, 0, 6, 0 },   // 07
+            { 9, 0, 7, 0 },   // 08
+            { 10, 0, 8, 0 },  // 09
+            { 11, 0, 9, 1 },  // 10
+            { 3, -1, 2, 0 },  // 11
+            { 4, -1, 11, 0 }, // 12
+            { 5, -1, 12, 1 }, // 13
+            { 3, 1, 2, 0 },   // 14
+            { 4, 1, 14, 0 },  // 15
+            { 5, 1, 15, 1 },  // 16
+            { 5, -2, 13, 0 }, // 17
+            { 5, -3, 17, 1 }, // 18
+            { 6, -2, 17, 0 }, // 19
+            { 7, -2, 19, 0 }, // 20
+            { 8, -2, 20, 1 }, // 21
+            { 5, 2, 16, 0 },  // 22
+            { 5, 3, 22, 1 },  // 23
+            { 6, 2, 22, 0 },  // 24
+            { 7, 2, 24, 0 },  // 25
+            { 8, 2, 25, 1 },  // 26
+            { 7, -1, 6, 0 },  // 27
+            { 8, -1, 27, 0 }, // 28
+            { 9, -1, 28, 1 }, // 29
+            { 7, 1, 6, 0 },   // 30
+            { 8, 1, 30, 0 },  // 31
+            { 9, 1, 31, 1 },  // 32
+            { 8, -3, 21, 0 }, // 33
+            { 8, -4, 33, 0 }, // 34
+            { 9, -4, 34, 1 }, // 35
+            { 9, -3, 33, 0 }, // 36
+            { 10, -3, 36, 1 },// 37
+            { 8, 3, 26, 0 },  // 38
+            { 8, 4, 38, 0 },  // 39
+            { 9, 4, 39, 1 },  // 40
+            { 9, 3, 38, 0 },  // 41
+            { 10, 3, 41, 1 }, // 42
+            { 10, -1, 9, 0 }, // 43
+            { 10, -2, 43, 0 },// 44
+            { 11, -2, 44, 1 },// 45
+            { 10, 1, 9, 0 },  // 46
+            { 10, 2, 46, 0 }, // 47
+            { 11, 2, 47, 1 }, // 48
+            { 12, -2, 45, 1 },// 49
+            { 12, 2, 48, 1 }  // 50
+    };
+
     static {
-        // Center Start Node
-        addNode(new PassiveNode(START_NODE_ID, "Origin", SkillTreeBranch.CORE, SkillTreeStatType.NONE, 0.0, 0.0F, 0.0F, true));
+        // Center Origin Hub
+        addNode(new PassiveNode(START_NODE_ID, "Origin Core", SkillTreeBranch.CORE, SkillTreeStatType.NONE, 0.0, 0.0F, 0.0F, true));
 
-        // ================= STR BRANCH (Top, -90 deg) =================
-        addNode(new PassiveNode("str_root", "Brute Strength", SkillTreeBranch.STR, SkillTreeStatType.ATTACK_DAMAGE, 1.5, 0.0F, -65.0F, false));
-        connect(START_NODE_ID, "str_root");
-
-        // STR Sub-path A: Attack Damage (Left-up)
-        addNode(new PassiveNode("str_atk_1", "Heavy Blows", SkillTreeBranch.STR, SkillTreeStatType.ATTACK_DAMAGE, 2.0, -45.0F, -120.0F, false));
-        addNode(new PassiveNode("str_atk_2", "Titan's Might", SkillTreeBranch.STR, SkillTreeStatType.ATTACK_DAMAGE, 3.0, -75.0F, -180.0F, false));
-        addNode(new PassiveNode("str_atk_notable", "Executioner", SkillTreeBranch.STR, SkillTreeStatType.ATTACK_DAMAGE, 6.0, -105.0F, -245.0F, true));
-        connect("str_root", "str_atk_1");
-        connect("str_atk_1", "str_atk_2");
-        connect("str_atk_2", "str_atk_notable");
-
-        // STR Sub-path B: Crit Damage (Right-up)
-        addNode(new PassiveNode("str_crit_1", "Lethal Edge", SkillTreeBranch.STR, SkillTreeStatType.CRIT_DAMAGE, 0.12, 45.0F, -120.0F, false));
-        addNode(new PassiveNode("str_crit_2", "Heartseeker", SkillTreeBranch.STR, SkillTreeStatType.CRIT_DAMAGE, 0.18, 75.0F, -180.0F, false));
-        addNode(new PassiveNode("str_crit_notable", "Devastation", SkillTreeBranch.STR, SkillTreeStatType.CRIT_DAMAGE, 0.35, 105.0F, -245.0F, true));
-        connect("str_root", "str_crit_1");
-        connect("str_crit_1", "str_crit_2");
-        connect("str_crit_2", "str_crit_notable");
-
-        // ================= VIT BRANCH (Bottom-Left, 150 deg) =================
-        addNode(new PassiveNode("vit_root", "Iron Body", SkillTreeBranch.VIT, SkillTreeStatType.MAX_HEALTH, 4.0, -56.0F, 32.0F, false));
-        connect(START_NODE_ID, "vit_root");
-
-        // VIT Sub-path A: Health (Outer-Left)
-        addNode(new PassiveNode("vit_hp_1", "Vitality", SkillTreeBranch.VIT, SkillTreeStatType.MAX_HEALTH, 6.0, -120.0F, 35.0F, false));
-        addNode(new PassiveNode("vit_hp_2", "Bloodline", SkillTreeBranch.VIT, SkillTreeStatType.MAX_HEALTH, 8.0, -185.0F, 45.0F, false));
-        addNode(new PassiveNode("vit_hp_notable", "Juggernaut", SkillTreeBranch.VIT, SkillTreeStatType.MAX_HEALTH, 16.0, -250.0F, 60.0F, true));
-        connect("vit_root", "vit_hp_1");
-        connect("vit_hp_1", "vit_hp_2");
-        connect("vit_hp_2", "vit_hp_notable");
-
-        // VIT Sub-path B: Armor (Down-Left)
-        addNode(new PassiveNode("vit_arm_1", "Stone Skin", SkillTreeBranch.VIT, SkillTreeStatType.ARMOR, 2.0, -90.0F, 95.0F, false));
-        addNode(new PassiveNode("vit_arm_2", "Steel Plating", SkillTreeBranch.VIT, SkillTreeStatType.ARMOR, 3.0, -135.0F, 150.0F, false));
-        addNode(new PassiveNode("vit_arm_notable", "Unbreakable", SkillTreeBranch.VIT, SkillTreeStatType.ARMOR, 6.0, -180.0F, 210.0F, true));
-        connect("vit_root", "vit_arm_1");
-        connect("vit_arm_1", "vit_arm_2");
-        connect("vit_arm_2", "vit_arm_notable");
-
-        // ================= DEX BRANCH (Bottom-Right, 30 deg) =================
-        addNode(new PassiveNode("dex_root", "Nimble Reflex", SkillTreeBranch.DEX, SkillTreeStatType.ATTACK_SPEED, 0.08, 56.0F, 32.0F, false));
-        connect(START_NODE_ID, "dex_root");
-
-        // DEX Sub-path A: Crit Rate (Outer-Right)
-        addNode(new PassiveNode("dex_cr_1", "Precision", SkillTreeBranch.DEX, SkillTreeStatType.CRIT_RATE, 0.04, 120.0F, 35.0F, false));
-        addNode(new PassiveNode("dex_cr_2", "Keen Eye", SkillTreeBranch.DEX, SkillTreeStatType.CRIT_RATE, 0.06, 185.0F, 45.0F, false));
-        addNode(new PassiveNode("dex_cr_notable", "Deadeye", SkillTreeBranch.DEX, SkillTreeStatType.CRIT_RATE, 0.12, 250.0F, 60.0F, true));
-        connect("dex_root", "dex_cr_1");
-        connect("dex_cr_1", "dex_cr_2");
-        connect("dex_cr_2", "dex_cr_notable");
-
-        // DEX Sub-path B: Attack Speed (Down-Right)
-        addNode(new PassiveNode("dex_spd_1", "Swift Strikes", SkillTreeBranch.DEX, SkillTreeStatType.ATTACK_SPEED, 0.10, 90.0F, 95.0F, false));
-        addNode(new PassiveNode("dex_spd_2", "Flurry", SkillTreeBranch.DEX, SkillTreeStatType.ATTACK_SPEED, 0.15, 135.0F, 150.0F, false));
-        addNode(new PassiveNode("dex_spd_notable", "Phantom Tempo", SkillTreeBranch.DEX, SkillTreeStatType.ATTACK_SPEED, 0.30, 180.0F, 210.0F, true));
-        connect("dex_root", "dex_spd_1");
-        connect("dex_spd_1", "dex_spd_2");
-        connect("dex_spd_2", "dex_spd_notable");
+        // 4 Orthogonal Branches — 50 icons each = 200 nodes (+ Core)
+        buildBranch(SkillTreeBranch.STR, "str", 0, -1, 1, 0);  // UP (Red)
+        buildBranch(SkillTreeBranch.VIT, "vit", 0, 1, -1, 0);  // DOWN (Green)
+        buildBranch(SkillTreeBranch.AGI, "agi", 1, 0, 0, 1);   // RIGHT (Yellow)
+        buildBranch(SkillTreeBranch.INT, "int", -1, 0, 0, -1); // LEFT (Blue)
     }
 
     private PassiveSkillTree() {
+    }
+
+    private static void buildBranch(SkillTreeBranch branch, String prefix, int fwdX, int fwdY, int sideX, int sideY) {
+        String[] ids = new String[BRANCH_TEMPLATE.length];
+        for (int i = 0; i < BRANCH_TEMPLATE.length; i++) {
+            int num = i + 1;
+            int f = BRANCH_TEMPLATE[i][0];
+            int s = BRANCH_TEMPLATE[i][1];
+            int parent = BRANCH_TEMPLATE[i][2];
+            boolean notable = BRANCH_TEMPLATE[i][3] == 1;
+
+            float x = (f * fwdX + s * sideX) * GRID_STEP;
+            float y = (f * fwdY + s * sideY) * GRID_STEP;
+            String id = String.format(Locale.ROOT, "%s_%02d", prefix, num);
+            String name = branch.getDisplayName() + " " + String.format(Locale.ROOT, "#%02d", num);
+            ids[i] = id;
+
+            SkillTreeStatType stat = pickStatType(branch, s, notable);
+            double amount = pickStatAmount(stat, notable);
+            ResourceLocation icon = EpicFightMod.identifier(String.format(Locale.ROOT, "textures/gui/skilltree/%s/%s_%02d.png", prefix, prefix, num));
+
+            addNode(new PassiveNode(id, name, branch, stat, amount, x, y, notable, icon));
+            if (parent == 0) {
+                connect(START_NODE_ID, id);
+            } else {
+                connect(ids[parent - 1], id);
+            }
+        }
+    }
+
+    private static SkillTreeStatType pickStatType(SkillTreeBranch branch, int side, boolean notable) {
+        return switch (branch) {
+            case STR -> side <= 0 ? SkillTreeStatType.ATTACK_DAMAGE : SkillTreeStatType.CRIT_DAMAGE;
+            case VIT -> side <= 0 ? SkillTreeStatType.MAX_HEALTH : SkillTreeStatType.ARMOR;
+            case AGI -> side <= 0 ? SkillTreeStatType.ATTACK_SPEED : SkillTreeStatType.CRIT_RATE;
+            case INT -> SkillTreeStatType.INT_PLACEHOLDER;
+            default -> SkillTreeStatType.NONE;
+        };
+    }
+
+    private static double pickStatAmount(SkillTreeStatType stat, boolean notable) {
+        return switch (stat) {
+            case ATTACK_DAMAGE -> notable ? 4.0 : 1.0;
+            case CRIT_DAMAGE -> notable ? 0.20 : 0.06;
+            case MAX_HEALTH -> notable ? 10.0 : 3.0;
+            case ARMOR -> notable ? 4.0 : 1.0;
+            case ATTACK_SPEED -> notable ? 0.16 : 0.05;
+            case CRIT_RATE -> notable ? 0.08 : 0.02;
+            case INT_PLACEHOLDER -> notable ? 5.0 : 1.0;
+            default -> 0.0;
+        };
     }
 
     private static void addNode(PassiveNode node) {
