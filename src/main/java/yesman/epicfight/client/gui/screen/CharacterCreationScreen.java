@@ -142,6 +142,9 @@ public class CharacterCreationScreen extends Screen {
 
         RemotePlayer selectedDummy = this.previewEntities.get(this.selectedTone);
         if (selectedDummy != null) {
+            selectedDummy.yBodyRotO = selectedDummy.yBodyRot;
+            selectedDummy.yHeadRotO = selectedDummy.yHeadRot;
+            selectedDummy.xRotO = selectedDummy.getXRot();
             InventoryScreen.renderEntityInInventoryFollowsMouse(
                     guiGraphics,
                     previewLeft,
