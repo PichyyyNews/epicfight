@@ -45,13 +45,17 @@ public final class CustomSkinManager {
         }
         int dw = sw * 2;
         int dh = sh * 2;
-        NativeImage dst = new NativeImage(dstFormat(src), dw, dh, false);
+        NativeImage dst = new NativeImage(dstFormat(src), dw, dh, true);
 
         for (int sy = 0; sy < sh; sy++) {
             for (int sx = 0; sx < sw; sx++) {
                 int c = src.getPixelRGBA(sx, sy);
                 int ca = FastColor.ABGR32.alpha(c);
                 if (ca == 0) {
+                    dst.setPixelRGBA(sx * 2, sy * 2, 0);
+                    dst.setPixelRGBA(sx * 2 + 1, sy * 2, 0);
+                    dst.setPixelRGBA(sx * 2, sy * 2 + 1, 0);
+                    dst.setPixelRGBA(sx * 2 + 1, sy * 2 + 1, 0);
                     continue;
                 }
                 int cr = FastColor.ABGR32.red(c);
