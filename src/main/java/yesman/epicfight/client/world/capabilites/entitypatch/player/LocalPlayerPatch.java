@@ -78,6 +78,10 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 
 	@Override
 	public void preTick() {
+		if (this.isEpicFightMode() && this.original != null && !this.original.isCreative() && this.minecraft.options.getCameraType() != CameraType.THIRD_PERSON_BACK) {
+			this.minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		}
+
 		if (this.isHoldingAny()) {
 			this.chargingTicksO = this.getChargingTicks();
 		} else {
@@ -448,7 +452,9 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
                 ? cameraApi.getCrosshairHitResult() : this.minecraft.hitResult;
 
         if (hitResult == null) {
+            if (this.isEpicFightMode()) {
             return true;
+        }
         }
 
         EntityHitResult entityHitResult = RenderEngine.asEntityHitResult(this.minecraft.hitResult);
@@ -462,6 +468,12 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
         }
 
         if (EpicFightCameraAPI.getInstance().isLockingOnTarget()) {
+            if (this.isEpicFightMode()) {
+            return true;
+        }
+        }
+
+        if (this.isEpicFightMode()) {
             return true;
         }
 
