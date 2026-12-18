@@ -301,40 +301,21 @@ public final class GltfHairModel {
                 roots.add(allNodes.get(el.getAsInt()));
             }
 
-            // Compute HairBase/Hair-Base bounds when available; otherwise use canonical Head pivot
-            float[] baseBounds = new float[] {
-                    Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY,
-                    Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY
-            };
-            for (GltfNode rootNode : roots) {
-                accumulateBaseBounds(rootNode, new Matrix4f(), baseBounds);
-            }
-
+            // Use canonical Hytale head pivot & uniform scale (0.295F ≈ Minecraft hat layer)
+            // so wide/long/short hairstyles (Goblin Shaggy, Wavy Braids, Short Quiff, Mohawk) are never shrunk or shifted.
             float cx;
             float cy;
             float cz;
-            float fitScale = 0.28F;
-            if (Float.isFinite(baseBounds[0])) {
-                cx = (baseBounds[0] + baseBounds[3]) * 0.5F;
-                cy = (baseBounds[1] + baseBounds[4]) * 0.5F;
-                cz = (baseBounds[2] + baseBounds[5]) * 0.5F;
-                float sizeY = baseBounds[4] - baseBounds[1];
-                float sizeZ = baseBounds[5] - baseBounds[2];
-                float refSize = Math.max(sizeY, sizeZ);
-                if (refSize > 1.0E-4F) {
-                    fitScale = Mth.clamp(0.515F / refSize, 0.22F, 0.34F);
-                }
-            } else if (headTrans != null && headTrans.length >= 3) {
-                // Canonical Hytale head center for hair-only models like Mohawk / Afro
+            float fitScale = 0.295F;
+            if (headTrans != null && headTrans.length >= 3) {
                 cx = headTrans[0];
                 cy = headTrans[1] + 0.9375F;
                 cz = headTrans[2] + 0.1875F;
-                fitScale = 0.28F;
             } else {
+                // BobCut has Head translation [0,0,0]
                 cx = 0.0F;
-                cy = 6.625F;
-                cz = 0.0625F;
-                fitScale = 0.28F;
+                cy = 0.9375F;
+                cz = 0.1875F;
             }
 
             return new GltfHairModel(location, pngBytes, roots, cx, cy, cz, fitScale);

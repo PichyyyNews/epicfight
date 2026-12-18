@@ -86,32 +86,10 @@ public class CharacterCreationScreen extends Screen {
 
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
-        int centerX = left + PANEL_W / 2;
-
-        // Face < > buttons (left half)
-        int selectorY = top + 122;
-        this.addRenderableWidget(Button.builder(Component.literal("<"), btn -> {
-            this.selectedFace = this.selectedFace.prev();
-            this.syncPreviewAppearances();
-        }).bounds(centerX - 174, selectorY, 18, 18).build());
-
-        this.addRenderableWidget(Button.builder(Component.literal(">"), btn -> {
-            this.selectedFace = this.selectedFace.next();
-            this.syncPreviewAppearances();
-        }).bounds(centerX - 24, selectorY, 18, 18).build());
-
+        // Face < > buttons (left half) — custom styled so resource packs don't distort small 18x18 sprites
         // Hair < > buttons (right half)
-        this.addRenderableWidget(Button.builder(Component.literal("<"), btn -> {
-            this.selectedHair = this.selectedHair.prev();
-            this.syncPreviewAppearances();
-        }).bounds(centerX + 6, selectorY, 18, 18).build());
-
-        this.addRenderableWidget(Button.builder(Component.literal(">"), btn -> {
-            this.selectedHair = this.selectedHair.next();
-            this.syncPreviewAppearances();
-        }).bounds(centerX + 156, selectorY, 18, 18).build());
-
         // Confirm button at bottom
+        int centerX = left + PANEL_W / 2;
         this.addRenderableWidget(Button.builder(Component.literal("Confirm"), btn -> {
             if (this.minecraft != null && this.minecraft.player != null) {
                 PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, true, true);
@@ -151,6 +129,29 @@ public class CharacterCreationScreen extends Screen {
             int left = (this.width - PANEL_W) / 2;
             int top = (this.height - PANEL_H) / 2;
             int centerX = left + PANEL_W / 2;
+
+            // Face < > and Hair < > custom buttons
+            int selectorY = top + 122;
+            if (hitArrow(mouseX, mouseY, centerX - 174, selectorY)) {
+                this.selectedFace = this.selectedFace.prev();
+                this.syncPreviewAppearances();
+                return true;
+            }
+            if (hitArrow(mouseX, mouseY, centerX - 24, selectorY)) {
+                this.selectedFace = this.selectedFace.next();
+                this.syncPreviewAppearances();
+                return true;
+            }
+            if (hitArrow(mouseX, mouseY, centerX + 6, selectorY)) {
+                this.selectedHair = this.selectedHair.prev();
+                this.syncPreviewAppearances();
+                return true;
+            }
+            if (hitArrow(mouseX, mouseY, centerX + 156, selectorY)) {
+                this.selectedHair = this.selectedHair.next();
+                this.syncPreviewAppearances();
+                return true;
+            }
 
             // Hair Color Swatches
             HairColor[] colors = HairColor.values();
@@ -230,8 +231,13 @@ public class CharacterCreationScreen extends Screen {
             );
         }
 
-        // Face & Hair labels between < and >
+        // Face & Hair custom < > buttons + labels
+        int selectorY = top + 122;
         int labelY = top + 127;
+        drawArrowButton(guiGraphics, centerX - 174, selectorY, "<", mouseX, mouseY);
+        drawArrowButton(guiGraphics, centerX - 24, selectorY, ">", mouseX, mouseY);
+        drawArrowButton(guiGraphics, centerX + 6, selectorY, "<", mouseX, mouseY);
+        drawArrowButton(guiGraphics, centerX + 156, selectorY, ">", mouseX, mouseY);
         guiGraphics.drawCenteredString(this.font, this.selectedFace.getDisplayName(), centerX - 90, labelY, 0xFFE6C200);
         String hairLabel = this.selectedHair.getDisplayName() + " (" + (this.selectedHair.getIndex() + 1) + "/" + HairStyle.count() + ")";
         drawScaledCenteredString(guiGraphics, hairLabel, centerX + 90, labelY + 1, 0xFF74C0FC, 0.85F);
@@ -301,6 +307,17 @@ public class CharacterCreationScreen extends Screen {
         } else if (hoveredColor != null) {
             guiGraphics.renderTooltip(this.font, Component.literal("Hair Color: " + hoveredColor.getDisplayName()), mouseX, mouseY);
         }
+    }
+
+    private static boolean hitArrow(double mouseX, double mouseY, int x, int y) {
+        return mouseX >= x && mouseX <= x + 18 && mouseY >= y && mouseY <= y + 18;
+    }
+
+    private void drawArrowButton(GuiGraphics guiGraphics, int x, int y, String symbol, int mouseX, int mouseY) {
+        boolean hovered = hitArrow(mouseX, mouseY, x, y);
+        guiGraphics.fill(x, y, x + 18, y + 18, hovered ? 0xFF2D3444 : 0xFF1A1E28);
+        guiGraphics.renderOutline(x, y, 18, 18, hovered ? 0xFFE6C200 : 0xFF555D6E);
+        guiGraphics.drawCenteredString(this.font, symbol, x + 9, y + 5, hovered ? 0xFFE6C200 : 0xFFFFFFFF);
     }
 
     private void drawScaledCenteredString(GuiGraphics guiGraphics, String text, int centerX, int y, int color, float scale) {
