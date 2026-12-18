@@ -26,12 +26,23 @@ public final class EpicFightCreativeTabs {
 				EpicFightItems.REGISTRY.getEntries().forEach(item -> {
 					// FIXME: bad implement, maybe based protocol better yet.
 					// ignore UCHIGATANA_SHEATH
-					if (item == EpicFightItems.UCHIGATANA_SHEATH || item == EpicFightItems.SKILLBOOK) {
+					if (item == EpicFightItems.UCHIGATANA_SHEATH || item == EpicFightItems.SKILLBOOK || item == EpicFightItems.APPEARANCE_TICKET) {
 						return;
 					}
 					
 					output.accept(item.get());
 				});
+			})
+			.build()
+		);
+
+	public static final DeferredHolder<CreativeModeTab, CreativeModeTab> UTIL_ITEMS = REGISTRY.register("util_items", () ->
+		CreativeModeTab.builder()
+			.title(Component.translatable("itemGroup.epicfight.util_items"))
+			.icon(() -> new ItemStack(EpicFightItems.APPEARANCE_TICKET.get()))
+			.withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
+			.displayItems((params, output) -> {
+				output.accept(EpicFightItems.APPEARANCE_TICKET.get());
 			})
 			.build()
 		);
