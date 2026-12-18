@@ -51,7 +51,8 @@ public class CharacterCreationScreen extends Screen {
             this.previewEntities.clear();
             for (SkinTone tone : SkinTone.values()) {
                 UUID previewUuid = UUID.nameUUIDFromBytes(("epicfight_preview_" + tone.getId()).getBytes());
-                RemotePlayer dummy = new RemotePlayer(mc.level, new GameProfile(previewUuid, tone.getDisplayName()));
+                RemotePlayer dummy = new RemotePlayer(mc.level, new GameProfile(previewUuid, ""));
+                dummy.setCustomNameVisible(false);
                 PlayerCharacterData.updateClient(previewUuid, tone, true, false);
                 this.previewEntities.put(tone, dummy);
             }
@@ -126,7 +127,7 @@ public class CharacterCreationScreen extends Screen {
             if (dummy != null) {
                 InventoryScreen.renderEntityInInventoryFollowsMouse(
                         guiGraphics, boxLeft, boxTop, boxRight, boxBottom,
-                        11, 0.0625F, mouseX, mouseY, dummy
+                        11, 0.0625F, (boxLeft + boxRight) / 2.0F, (boxTop + boxBottom) / 2.0F, dummy
                 );
             }
         }
