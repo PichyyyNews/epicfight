@@ -80,22 +80,31 @@ public final class CustomHudOverlay {
     }
 
     private static void drawMinecraftBar(GuiGraphics guiGraphics, int x, int y, int width, int height, float ratio, int argb) {
-        // Dark background
-        guiGraphics.setColor(0.25F, 0.25F, 0.25F, 0.9F);
-        guiGraphics.blitSprite(BAR_BACKGROUND, SPRITE_W, SPRITE_H, 0, 0, x, y, width, height);
+        // Clean 2-layer RPG frame around the native 5px-tall Minecraft sprite
+        guiGraphics.fill(x - 2, y - 2, x + width + 2, y + height + 2, 0xFF0E1015);
+        guiGraphics.renderOutline(x - 1, y - 1, width + 2, height + 2, 0xFF555D6E);
 
-        // Colored progress
+        float scaleY = (float) height / SPRITE_H;
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(x, y, 0.0F);
+        guiGraphics.pose().scale(1.0F, scaleY, 1.0F);
+
+        // Dark background at native 5px height (no vertical tiling)
+        guiGraphics.setColor(0.25F, 0.25F, 0.25F, 0.95F);
+        guiGraphics.blitSprite(BAR_BACKGROUND, SPRITE_W, SPRITE_H, 0, 0, 0, 0, width, SPRITE_H);
+
+        // Colored progress at native 5px height
         int fillW = Math.round(width * Mth.clamp(ratio, 0.0F, 1.0F));
         if (fillW > 0) {
             float r = ((argb >> 16) & 0xFF) / 255.0F;
             float g = ((argb >> 8) & 0xFF) / 255.0F;
             float b = (argb & 0xFF) / 255.0F;
             guiGraphics.setColor(r, g, b, 1.0F);
-            int uW = Math.max(1, Math.round(SPRITE_W * Mth.clamp(ratio, 0.0F, 1.0F)));
-            guiGraphics.blitSprite(BAR_PROGRESS, SPRITE_W, SPRITE_H, 0, 0, x, y, fillW, height);
+            guiGraphics.blitSprite(BAR_PROGRESS, SPRITE_W, SPRITE_H, 0, 0, 0, 0, fillW, SPRITE_H);
         }
 
         guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        guiGraphics.pose().popPose();
     }
 
     private static void drawBarText(GuiGraphics guiGraphics, Minecraft minecraft, String text, int centerX, int y, float scale) {
