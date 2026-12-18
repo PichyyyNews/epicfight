@@ -9,6 +9,7 @@ import net.minecraft.world.item.Tiers;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.world.item.AppearanceTicketItem;
 import yesman.epicfight.world.item.DaggerItem;
 import yesman.epicfight.world.item.GloveItem;
 import yesman.epicfight.world.item.GreatswordItem;
@@ -146,4 +147,5 @@ public final class EpicFightItems {
 	public static final DeferredHolder<Item, ArmorItem> STRAY_PANTS = REGISTRY.register("stray_pants", () -> new ArmorItem(EpicFightArmorMaterials.STRAY_CLOTH, ArmorItem.Type.LEGGINGS, new Item.Properties()));
 	
 	public static final DeferredHolder<Item, SkillBookItem> SKILLBOOK = REGISTRY.register("skillbook", () -> new SkillBookItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(1)));
+	public static final DeferredHolder<Item, AppearanceTicketItem> APPEARANCE_TICKET = REGISTRY.register("appearance_ticket", () -> new AppearanceTicketItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
 }
