@@ -150,8 +150,8 @@ public class CharacterCreationScreen extends Screen {
                     previewBottom,
                     62,
                     0.0625F,
-                    (previewLeft + previewRight) / 2.0F,
-                    (previewTop + previewBottom) / 2.0F,
+                    (float) mouseX,
+                    (float) mouseY,
                     selectedDummy
             );
         }
