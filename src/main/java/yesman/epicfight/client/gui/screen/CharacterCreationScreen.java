@@ -8,6 +8,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.chat.Component;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -142,19 +144,31 @@ public class CharacterCreationScreen extends Screen {
 
         RemotePlayer selectedDummy = this.previewEntities.get(this.selectedTone);
         if (selectedDummy != null) {
+            float centerX = (previewLeft + previewRight) / 2.0F;
+            float centerY = (previewTop + previewBottom) / 2.0F;
+            float f = (float) Math.atan((centerX - mouseX) / 40.0F);
+            float f1 = (float) Math.atan((centerY - mouseY) / 40.0F);
+            Quaternionf pose = new Quaternionf().rotateZ((float) Math.PI);
+            Quaternionf cam = new Quaternionf().rotateX(f1 * 20.0F * ((float) Math.PI / 180.0F));
+            pose.mul(cam);
+
+            selectedDummy.yBodyRot = 180.0F + f * 35.0F;
             selectedDummy.yBodyRotO = selectedDummy.yBodyRot;
-            selectedDummy.yHeadRotO = selectedDummy.yHeadRot;
+            selectedDummy.setYRot(180.0F + f * 45.0F);
+            selectedDummy.yRotO = selectedDummy.getYRot();
+            selectedDummy.setXRot(-f1 * 20.0F);
             selectedDummy.xRotO = selectedDummy.getXRot();
-            InventoryScreen.renderEntityInInventoryFollowsMouse(
+            selectedDummy.yHeadRot = selectedDummy.getYRot();
+            selectedDummy.yHeadRotO = selectedDummy.yHeadRot;
+
+            InventoryScreen.renderEntityInInventory(
                     guiGraphics,
-                    previewLeft,
-                    previewTop,
-                    previewRight,
-                    previewBottom,
-                    62,
-                    0.0625F,
-                    (float) mouseX,
-                    (float) mouseY,
+                    centerX,
+                    previewBottom - 16.0F,
+                    62.0F,
+                    new Vector3f(0.0F, selectedDummy.getBbHeight() / 2.0F + 0.0625F, 0.0F),
+                    pose,
+                    cam,
                     selectedDummy
             );
         }
