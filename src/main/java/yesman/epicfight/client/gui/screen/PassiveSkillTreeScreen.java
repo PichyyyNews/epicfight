@@ -49,6 +49,11 @@ public class PassiveSkillTreeScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        // Override to disable Minecraft 1.21.1 menu blur
+    }
+
+    @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         // Dark PoE2-style backdrop
         guiGraphics.fill(0, 0, this.width, this.height, 0xEE0B0D12);
