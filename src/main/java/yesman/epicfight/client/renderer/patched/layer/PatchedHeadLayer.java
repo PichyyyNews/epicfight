@@ -18,6 +18,7 @@ import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec3f;
 import yesman.epicfight.client.renderer.hair.GltfHairModel;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
+import yesman.epicfight.world.character.FacialHairStyle;
 import yesman.epicfight.world.character.HairColor;
 import yesman.epicfight.world.character.HairStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
@@ -53,7 +54,8 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 
 		if (entityliving instanceof AbstractClientPlayer player) {
 			HairStyle hair = PlayerCharacterData.getClientHairStyle(player.getUUID());
-			if (hair.getModelLocation() != null) {
+			FacialHairStyle facialHair = PlayerCharacterData.getClientFacialHairStyle(player.getUUID());
+			if (hair.getModelLocation() != null || facialHair.getModelLocation() != null) {
 				HairColor hairColor = PlayerCharacterData.getClientHairColor(player.getUUID());
 				Joint headJoint = entitypatch.getArmature().searchJointByName("Head");
 				int headIdx = headJoint != null ? headJoint.getId() : 9;
@@ -62,7 +64,12 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 					MathUtils.mulStack(postStack, poses[headIdx]);
 					postStack.translate(0.0F, 0.24F, 0.0F);
 					postStack.mulPose(Axis.YP.rotationDegrees(180.0F));
-					GltfHairModel.getOrLoad(hair.getModelLocation()).render(postStack, buffer, packedLightIn, hairColor);
+					if (hair.getModelLocation() != null) {
+						GltfHairModel.getOrLoad(hair.getModelLocation()).render(postStack, buffer, packedLightIn, hairColor);
+					}
+					if (facialHair.getModelLocation() != null) {
+						GltfHairModel.getOrLoad(facialHair.getModelLocation()).render(postStack, buffer, packedLightIn, hairColor);
+					}
 					postStack.popPose();
 				}
 			}

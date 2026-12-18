@@ -302,12 +302,23 @@ public final class GltfHairModel {
             }
 
             // Use canonical Hytale head pivot & uniform scale (0.295F ≈ Minecraft hat layer)
-            // so wide/long/short hairstyles (Goblin Shaggy, Wavy Braids, Short Quiff, Mohawk) are never shrunk or shifted.
+            boolean isFacialHair = location.getPath().contains("facial_hair/");
             float cx;
             float cy;
             float cz;
             float fitScale = 0.295F;
-            if (headTrans != null && headTrans.length >= 3) {
+            if (isFacialHair) {
+                if (headTrans != null && headTrans.length >= 3 && headTrans[1] > 1.0F) {
+                    cx = headTrans[0];
+                    cy = headTrans[1] + 1.25F;
+                    cz = headTrans[2] + 0.0625F;
+                } else {
+                    // Beard_Anchor has Head at [0,0,0] already centered on the head
+                    cx = 0.0F;
+                    cy = 0.0F;
+                    cz = 0.0F;
+                }
+            } else if (headTrans != null && headTrans.length >= 3) {
                 cx = headTrans[0];
                 cy = headTrans[1] + 0.9375F;
                 cz = headTrans[2] + 0.1875F;

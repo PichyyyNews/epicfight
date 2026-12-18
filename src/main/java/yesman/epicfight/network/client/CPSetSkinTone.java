@@ -11,25 +11,36 @@ import yesman.epicfight.network.ManagedCustomPacketPayload;
 import yesman.epicfight.network.server.SPSkinToneSync;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
+import yesman.epicfight.world.character.FacialHairStyle;
 import yesman.epicfight.world.character.HairColor;
 import yesman.epicfight.world.character.HairStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
-public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId, String hairColorId) implements ManagedCustomPacketPayload {
-    public static final StreamCodec<ByteBuf, CPSetSkinTone> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.STRING_UTF8,
-            CPSetSkinTone::skinToneId,
-            ByteBufCodecs.STRING_UTF8,
-            CPSetSkinTone::faceStyleId,
-            ByteBufCodecs.STRING_UTF8,
-            CPSetSkinTone::eyeColorId,
-            ByteBufCodecs.STRING_UTF8,
-            CPSetSkinTone::hairStyleId,
-            ByteBufCodecs.STRING_UTF8,
-            CPSetSkinTone::hairColorId,
-            CPSetSkinTone::new
-    );
+public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId, String hairColorId, String facialHairId) implements ManagedCustomPacketPayload {
+    public static final StreamCodec<ByteBuf, CPSetSkinTone> STREAM_CODEC = new StreamCodec<>() {
+        @Override
+        public CPSetSkinTone decode(ByteBuf buf) {
+            return new CPSetSkinTone(
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf)
+            );
+        }
+
+        @Override
+        public void encode(ByteBuf buf, CPSetSkinTone value) {
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.skinToneId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.faceStyleId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.eyeColorId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.hairStyleId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.hairColorId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.facialHairId);
+        }
+    };
 
     @Override
     public CustomPacketPayload.Type<?> type() {
@@ -43,9 +54,10 @@ public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeCol
             EyeColor eyeColor = EyeColor.byId(this.eyeColorId);
             HairStyle hair = HairStyle.byId(this.hairStyleId);
             HairColor hairColor = HairColor.byId(this.hairColorId);
-            PlayerCharacterData.setAppearance(serverPlayer, tone, face, eyeColor, hair, hairColor);
+            FacialHairStyle facialHair = FacialHairStyle.byId(this.facialHairId);
+            PlayerCharacterData.setAppearance(serverPlayer, tone, face, eyeColor, hair, hairColor, facialHair);
             EpicFightNetworkManager.sendToAllPlayerTrackingThisEntityWithSelf(
-                    new SPSkinToneSync(serverPlayer.getUUID(), tone.getId(), face.getId(), eyeColor.getId(), hair.getId(), hairColor.getId(), true),
+                    new SPSkinToneSync(serverPlayer.getUUID(), tone.getId(), face.getId(), eyeColor.getId(), hair.getId(), hairColor.getId(), facialHair.getId(), true),
                     serverPlayer
             );
         }

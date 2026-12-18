@@ -19,6 +19,7 @@ import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
+import yesman.epicfight.world.character.FacialHairStyle;
 import yesman.epicfight.world.character.HairColor;
 import yesman.epicfight.world.character.HairStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
@@ -30,7 +31,7 @@ import java.util.UUID;
 
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public class CharacterCreationScreen extends Screen {
-    private static final int PANEL_W = 380;
+    private static final int PANEL_W = 420;
     private static final int PANEL_H = 262;
     private static final int CELL_SIZE = 28;
     private static final int CELL_GAP = 5;
@@ -42,6 +43,7 @@ public class CharacterCreationScreen extends Screen {
     private FaceStyle selectedFace = FaceStyle.FACE_01;
     private HairStyle selectedHair = HairStyle.MORNING;
     private HairColor selectedHairColor = HairColor.NATURAL;
+    private FacialHairStyle selectedFacialHair = FacialHairStyle.NONE;
     private final Map<SkinTone, RemotePlayer> tonePreviewEntities = new EnumMap<>(SkinTone.class);
     private RemotePlayer largePreviewEntity;
 
@@ -66,6 +68,7 @@ public class CharacterCreationScreen extends Screen {
             this.selectedFace = PlayerCharacterData.getClientFaceStyle(mc.player.getUUID());
             this.selectedHair = PlayerCharacterData.getClientHairStyle(mc.player.getUUID());
             this.selectedHairColor = PlayerCharacterData.getClientHairColor(mc.player.getUUID());
+            this.selectedFacialHair = PlayerCharacterData.getClientFacialHairStyle(mc.player.getUUID());
         }
 
         if (mc != null && mc.level != null) {
@@ -74,26 +77,25 @@ public class CharacterCreationScreen extends Screen {
                 UUID previewUuid = UUID.nameUUIDFromBytes(("epicfight_preview_" + tone.getId()).getBytes());
                 RemotePlayer dummy = new RemotePlayer(mc.level, new GameProfile(previewUuid, ""));
                 dummy.setCustomNameVisible(false);
-                PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, true, false);
+                PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, true, false);
                 this.tonePreviewEntities.put(tone, dummy);
             }
 
             UUID largeUuid = UUID.nameUUIDFromBytes("epicfight_preview_large".getBytes());
             this.largePreviewEntity = new RemotePlayer(mc.level, new GameProfile(largeUuid, ""));
             this.largePreviewEntity.setCustomNameVisible(false);
-            PlayerCharacterData.updateClient(largeUuid, this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, true, false);
+            PlayerCharacterData.updateClient(largeUuid, this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, true, false);
         }
 
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
-        // Face < > buttons (left half) — custom styled so resource packs don't distort small 18x18 sprites
-        // Hair < > buttons (right half)
-        // Confirm button at bottom
         int centerX = left + PANEL_W / 2;
+
+        // Confirm button at bottom
         this.addRenderableWidget(Button.builder(Component.literal("Confirm"), btn -> {
             if (this.minecraft != null && this.minecraft.player != null) {
-                PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, true, true);
-                EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId(), this.selectedFace.getId(), EyeColor.BLACK.getId(), this.selectedHair.getId(), this.selectedHairColor.getId()));
+                PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, true, true);
+                EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId(), this.selectedFace.getId(), EyeColor.BLACK.getId(), this.selectedHair.getId(), this.selectedHairColor.getId(), this.selectedFacialHair.getId()));
             }
             this.onClose();
         }).bounds(centerX - 60, top + PANEL_H - 26, 120, 20).build());
@@ -102,10 +104,10 @@ public class CharacterCreationScreen extends Screen {
     private void syncPreviewAppearances() {
         for (SkinTone tone : SkinTone.values()) {
             UUID previewUuid = UUID.nameUUIDFromBytes(("epicfight_preview_" + tone.getId()).getBytes());
-            PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, true, false);
+            PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, true, false);
         }
         if (this.largePreviewEntity != null) {
-            PlayerCharacterData.updateClient(this.largePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, true, false);
+            PlayerCharacterData.updateClient(this.largePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, true, false);
         }
     }
 
@@ -130,30 +132,43 @@ public class CharacterCreationScreen extends Screen {
             int top = (this.height - PANEL_H) / 2;
             int centerX = left + PANEL_W / 2;
 
-            // Face < > and Hair < > custom buttons
+            // 3-column selector row: Face | Hair | Beard
             int selectorY = top + 122;
-            if (hitArrow(mouseX, mouseY, centerX - 174, selectorY)) {
+            // Face (left column)
+            if (hitArrow(mouseX, mouseY, centerX - 198, selectorY)) {
                 this.selectedFace = this.selectedFace.prev();
                 this.syncPreviewAppearances();
                 return true;
             }
-            if (hitArrow(mouseX, mouseY, centerX - 24, selectorY)) {
+            if (hitArrow(mouseX, mouseY, centerX - 88, selectorY)) {
                 this.selectedFace = this.selectedFace.next();
                 this.syncPreviewAppearances();
                 return true;
             }
-            if (hitArrow(mouseX, mouseY, centerX + 6, selectorY)) {
+            // Hair (center column)
+            if (hitArrow(mouseX, mouseY, centerX - 64, selectorY)) {
                 this.selectedHair = this.selectedHair.prev();
                 this.syncPreviewAppearances();
                 return true;
             }
-            if (hitArrow(mouseX, mouseY, centerX + 156, selectorY)) {
+            if (hitArrow(mouseX, mouseY, centerX + 46, selectorY)) {
                 this.selectedHair = this.selectedHair.next();
                 this.syncPreviewAppearances();
                 return true;
             }
+            // Beard / Facial Hair (right column)
+            if (hitArrow(mouseX, mouseY, centerX + 70, selectorY)) {
+                this.selectedFacialHair = this.selectedFacialHair.prev();
+                this.syncPreviewAppearances();
+                return true;
+            }
+            if (hitArrow(mouseX, mouseY, centerX + 180, selectorY)) {
+                this.selectedFacialHair = this.selectedFacialHair.next();
+                this.syncPreviewAppearances();
+                return true;
+            }
 
-            // Hair Color Swatches
+            // Hair Color Swatches (applies to both Hair & Beard)
             HairColor[] colors = HairColor.values();
             int swatchTotalW = colors.length * SWATCH_W + (colors.length - 1) * SWATCH_GAP;
             int swatchStartX = centerX - swatchTotalW / 2;
@@ -231,16 +246,23 @@ public class CharacterCreationScreen extends Screen {
             );
         }
 
-        // Face & Hair custom < > buttons + labels
+        // 3-column selector row: Face | Hair | Beard
         int selectorY = top + 122;
-        int labelY = top + 127;
-        drawArrowButton(guiGraphics, centerX - 174, selectorY, "<", mouseX, mouseY);
-        drawArrowButton(guiGraphics, centerX - 24, selectorY, ">", mouseX, mouseY);
-        drawArrowButton(guiGraphics, centerX + 6, selectorY, "<", mouseX, mouseY);
-        drawArrowButton(guiGraphics, centerX + 156, selectorY, ">", mouseX, mouseY);
-        guiGraphics.drawCenteredString(this.font, this.selectedFace.getDisplayName(), centerX - 90, labelY, 0xFFE6C200);
+        int labelY = top + 128;
+
+        drawArrowButton(guiGraphics, centerX - 198, selectorY, "<", mouseX, mouseY);
+        drawArrowButton(guiGraphics, centerX - 88, selectorY, ">", mouseX, mouseY);
+        drawScaledCenteredString(guiGraphics, this.selectedFace.getDisplayName(), centerX - 134, labelY, 0xFFE6C200, 0.78F);
+
+        drawArrowButton(guiGraphics, centerX - 64, selectorY, "<", mouseX, mouseY);
+        drawArrowButton(guiGraphics, centerX + 46, selectorY, ">", mouseX, mouseY);
         String hairLabel = this.selectedHair.getDisplayName() + " (" + (this.selectedHair.getIndex() + 1) + "/" + HairStyle.count() + ")";
-        drawScaledCenteredString(guiGraphics, hairLabel, centerX + 90, labelY + 1, 0xFF74C0FC, 0.85F);
+        drawScaledCenteredString(guiGraphics, hairLabel, centerX, labelY, 0xFF74C0FC, 0.70F);
+
+        drawArrowButton(guiGraphics, centerX + 70, selectorY, "<", mouseX, mouseY);
+        drawArrowButton(guiGraphics, centerX + 180, selectorY, ">", mouseX, mouseY);
+        String beardLabel = this.selectedFacialHair.getDisplayName() + " (" + (this.selectedFacialHair.getIndex() + 1) + "/" + FacialHairStyle.count() + ")";
+        drawScaledCenteredString(guiGraphics, beardLabel, centerX + 134, labelY, 0xFFFFA94D, 0.70F);
 
         // Hair Color Swatch Bar
         HairColor[] colors = HairColor.values();
@@ -305,7 +327,7 @@ public class CharacterCreationScreen extends Screen {
         if (hoveredTone != null) {
             guiGraphics.renderTooltip(this.font, Component.literal(hoveredTone.getDisplayName()), mouseX, mouseY);
         } else if (hoveredColor != null) {
-            guiGraphics.renderTooltip(this.font, Component.literal("Hair Color: " + hoveredColor.getDisplayName()), mouseX, mouseY);
+            guiGraphics.renderTooltip(this.font, Component.literal("Hair/Beard Color: " + hoveredColor.getDisplayName()), mouseX, mouseY);
         }
     }
 
