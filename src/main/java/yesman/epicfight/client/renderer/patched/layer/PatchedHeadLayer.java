@@ -51,9 +51,11 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 		if (entityliving instanceof AbstractClientPlayer player) {
 			HairStyle hair = PlayerCharacterData.getClientHairStyle(player.getUUID());
 			if (hair.getModelLocation() != null) {
+				OpenMatrix4f hairMatrix = new OpenMatrix4f();
+				hairMatrix.scale(new Vec3f(-1.0F, -1.0F, 1.0F)).mulFront(poses[9]);
 				postStack.pushPose();
-				MathUtils.mulStack(postStack, poses[9]);
-				postStack.translate(0.0F, 0.25F, 0.0F);
+				MathUtils.mulStack(postStack, hairMatrix);
+				postStack.translate(0.0F, -0.25F, 0.0F);
 				postStack.scale(0.26F, 0.26F, 0.26F);
 				GltfHairModel.getOrLoad(hair.getModelLocation()).render(postStack, buffer, packedLightIn);
 				postStack.popPose();
