@@ -10,28 +10,38 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import yesman.epicfight.network.ManagedCustomPacketPayload;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
+import yesman.epicfight.world.character.HairColor;
 import yesman.epicfight.world.character.HairStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
 import java.util.UUID;
 
-public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId, boolean customized) implements ManagedCustomPacketPayload {
-    public static final StreamCodec<ByteBuf, SPSkinToneSync> STREAM_CODEC = StreamCodec.composite(
-            UUIDUtil.STREAM_CODEC,
-            SPSkinToneSync::playerUuid,
-            ByteBufCodecs.STRING_UTF8,
-            SPSkinToneSync::skinToneId,
-            ByteBufCodecs.STRING_UTF8,
-            SPSkinToneSync::faceStyleId,
-            ByteBufCodecs.STRING_UTF8,
-            SPSkinToneSync::eyeColorId,
-            ByteBufCodecs.STRING_UTF8,
-            SPSkinToneSync::hairStyleId,
-            ByteBufCodecs.BOOL,
-            SPSkinToneSync::customized,
-            SPSkinToneSync::new
-    );
+public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId, String hairColorId, boolean customized) implements ManagedCustomPacketPayload {
+    public static final StreamCodec<ByteBuf, SPSkinToneSync> STREAM_CODEC = new StreamCodec<>() {
+        @Override
+        public SPSkinToneSync decode(ByteBuf buf) {
+            UUID uuid = UUIDUtil.STREAM_CODEC.decode(buf);
+            String tone = ByteBufCodecs.STRING_UTF8.decode(buf);
+            String face = ByteBufCodecs.STRING_UTF8.decode(buf);
+            String eye = ByteBufCodecs.STRING_UTF8.decode(buf);
+            String hair = ByteBufCodecs.STRING_UTF8.decode(buf);
+            String hairColor = ByteBufCodecs.STRING_UTF8.decode(buf);
+            boolean customized = ByteBufCodecs.BOOL.decode(buf);
+            return new SPSkinToneSync(uuid, tone, face, eye, hair, hairColor, customized);
+        }
+
+        @Override
+        public void encode(ByteBuf buf, SPSkinToneSync value) {
+            UUIDUtil.STREAM_CODEC.encode(buf, value.playerUuid);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.skinToneId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.faceStyleId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.eyeColorId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.hairStyleId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.hairColorId);
+            ByteBufCodecs.BOOL.encode(buf, value.customized);
+        }
+    };
 
     @Override
     public CustomPacketPayload.Type<?> type() {
@@ -47,6 +57,7 @@ public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyl
                 FaceStyle.byId(this.faceStyleId),
                 EyeColor.byId(this.eyeColorId),
                 HairStyle.byId(this.hairStyleId),
+                HairColor.byId(this.hairColorId),
                 this.customized,
                 isLocal
         );
