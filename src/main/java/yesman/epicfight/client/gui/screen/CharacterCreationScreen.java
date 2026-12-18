@@ -52,11 +52,14 @@ public class CharacterCreationScreen extends Screen {
     private FacialHairStyle selectedFacialHair = FacialHairStyle.NONE;
     private CharacterHeight selectedHeight = CharacterHeight.MEDIUM;
 
-    // Interactive center camera (drag to rotate, scroll to zoom — NO auto mouse-follow)
+    // Interactive center camera (drag to rotate hero in place, scroll to smoothly zoom camera to face)
     private float previewYaw = 180.0F;
     private float previewPitch = 0.0F;
     private float previewZoom = 1.0F;
+    private float smoothZoom = 1.0F;
     private boolean draggingPreview = false;
+
+    private final CampfireSceneRenderer campfireScene = new CampfireSceneRenderer();
 
     private final Map<SkinTone, RemotePlayer> tonePreviewEntities = new EnumMap<>(SkinTone.class);
     private RemotePlayer heroEntity;
@@ -305,9 +308,24 @@ public class CharacterCreationScreen extends Screen {
     }
 
     @Override
+    public void tick() {
+        super.tick();
+        if (this.heroEntity != null) {
+            this.heroEntity.tickCount++;
+        }
+    }
+
+    @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // 1. Fully OPAQUE RPG studio backdrop (hides game world completely)
-        guiGraphics.fillGradient(0, 0, this.width, this.height, 0xFF0A0C12, 0xFF171C28);
+        // Smooth lerp camera zoom (0.6 = wide forest clearing, 1.0 = default campfire framing, 2.5 = close-up face)
+        this.smoothZoom = Mth.lerp(0.14F, this.smoothZoom, this.previewZoom);
+        float zoomProgress = Mth.clamp((this.smoothZoom - 1.0F) / 1.5F, -0.26F, 1.0F);
+        float heightScale = (float) this.selectedHeight.getScale();
+
+        // 1. Render isolated client-only 3D campfire forest diorama + hero standing beside the fire!
+        // Camera looks from +Z toward -Z, so sceneYaw=0 faces the player straight toward the camera.
+        float sceneYaw = this.previewYaw - 180.0F;
+        this.campfireScene.render(guiGraphics, this.width, this.height, this.heroEntity, sceneYaw, this.previewPitch, heightScale, zoomProgress);
 
         int lpX = leftPanelX();
         int rpX = rightPanelX();
@@ -317,28 +335,10 @@ public class CharacterCreationScreen extends Screen {
         int stageRight = rpX;
         int stageCenter = (stageLeft + stageRight) / 2;
 
-        // Subtle studio pedestal & vertical accent glow behind the hero
-        int stageY = this.height / 2 + 64;
-        guiGraphics.fillGradient(stageCenter - 95, pTop, stageCenter + 95, this.height - 40, 0x1626334D, 0x0010141F);
-        guiGraphics.fill(stageCenter - 58, stageY, stageCenter + 58, stageY + 3, 0x882E374C);
-        guiGraphics.fill(stageCenter - 42, stageY - 2, stageCenter + 42, stageY, 0x55E6C200);
-
-        // Top studio title bar
-        guiGraphics.fill(0, 0, this.width, 24, 0xFF090B10);
-        guiGraphics.fill(0, 24, this.width, 25, 0xFF2E3546);
+        // Top translucent dark-glass title bar
+        guiGraphics.fill(0, 0, this.width, 24, 0xC007090F);
+        guiGraphics.fill(0, 24, this.width, 25, 0xAA3A4256);
         guiGraphics.drawCenteredString(this.font, "CHARACTER CREATION", this.width / 2, 8, 0xFFE6C200);
-
-        // 2. Render Center Interactive 3D Hero Character
-        if (this.heroEntity != null) {
-            float heightScale = (float) this.selectedHeight.getScale();
-            float baseEntityScale = Math.min(72.0F, (this.height - 110) * 0.36F);
-            float renderScale = baseEntityScale * this.previewZoom * heightScale;
-            // When zoomed in, shift slightly downward so the face/head stays centered on screen
-            float zoomShiftY = (this.previewZoom - 1.0F) * 42.0F;
-            float anchorY = stageY + zoomShiftY;
-
-            renderStaticEntity(guiGraphics, stageLeft, 26, stageRight, this.height - 42, stageCenter, anchorY, renderScale, this.previewYaw, this.previewPitch, this.heroEntity);
-        }
 
         // 3. LEFT PANEL: Skin Tone (2x5) & Height (Short / Medium / Tall)
         drawPanel(guiGraphics, lpX, pTop, LEFT_PANEL_W, pBot - pTop, "SKIN & BODY");
@@ -476,9 +476,9 @@ public class CharacterCreationScreen extends Screen {
     }
 
     private void drawPanel(GuiGraphics guiGraphics, int x, int y, int w, int h, String header) {
-        guiGraphics.fill(x, y, x + w, y + h, 0xEA11151F);
-        guiGraphics.renderOutline(x, y, w, h, 0xFF394256);
-        guiGraphics.fill(x + 1, y + 1, x + w - 1, y + 12, 0xFF1A202E);
+        guiGraphics.fill(x, y, x + w, y + h, 0xB80E121B);
+        guiGraphics.renderOutline(x, y, w, h, 0xCC444E66);
+        guiGraphics.fill(x + 1, y + 1, x + w - 1, y + 12, 0xCC192030);
         drawScaledCenteredString(guiGraphics, header, x + w / 2, y + 4, 0xFFE6C200, 0.72F);
     }
 
