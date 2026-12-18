@@ -89,7 +89,7 @@ public final class CustomHudOverlay {
             int b = Mth.clamp(Math.round(baseB * shade), 0, 255);
             int rowColor = (0xFF << 24) | (r << 16) | (g << 8) | b;
 
-            int maxRowWidth = Math.min(width - 1, Math.max(0, width - row + 1));
+            int maxRowWidth = Math.min(width - 1, Math.max(0, width - row + 2));
             int rowEnd = Math.min(targetEnd, maxRowWidth);
             if (rowEnd > leftInset) {
                 guiGraphics.fill(x + leftInset, y + row, x + rowEnd, y + row + 1, rowColor);
