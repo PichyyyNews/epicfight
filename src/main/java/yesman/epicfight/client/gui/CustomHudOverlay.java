@@ -51,47 +51,48 @@ public final class CustomHudOverlay {
         displayedHealthRatio = Mth.lerp(easeFactor, displayedHealthRatio, targetHealthRatio);
         displayedFoodRatio = Mth.lerp(easeFactor, displayedFoodRatio, targetFoodRatio);
 
-        // 1. Health bar (Heatmap: Green -> Yellow -> Red): 128x12
+        // 1. Health bar (Heatmap: Green -> Yellow -> Red with vertical gradient): 128x12
         int healthY = HUD_Y;
         int healthColor = getHeatmapColor(displayedHealthRatio);
-        drawSlantedFillColor(guiGraphics, HUD_X, healthY, 128, 12, displayedHealthRatio, healthColor);
+        drawSlantedGradientFill(guiGraphics, HUD_X, healthY, 9, 128, 12, displayedHealthRatio, healthColor);
         guiGraphics.blit(HUD_TEXTURE, HUD_X, healthY, 0, 0, 128, 12, TEX_SIZE, TEX_SIZE);
 
-        // 2. Food bar (Brown): 69x7
+        // 2. Food bar (Warm Brown/Amber with vertical gradient): 69x7
         int foodY = healthY + 14;
-        drawSlantedFillTexture(guiGraphics, HUD_X, foodY, 0, 41, 69, 7, displayedFoodRatio);
+        drawSlantedGradientFill(guiGraphics, HUD_X, foodY, 3, 69, 7, displayedFoodRatio, 0xFF9E6200);
         guiGraphics.blit(HUD_TEXTURE, HUD_X, foodY, 0, 31, 69, 7, TEX_SIZE, TEX_SIZE);
 
-        // 3. Stamina bar (Blue/Cyan): 69x7
+        // 3. Stamina bar (Cyan/Blue with vertical gradient): 69x7
         int staminaY = foodY + 9;
-        drawSlantedFillTexture(guiGraphics, HUD_X, staminaY, 0, 62, 69, 7, staminaRatio);
+        drawSlantedGradientFill(guiGraphics, HUD_X, staminaY, 3, 69, 7, staminaRatio, 0xFF00C8F0);
         guiGraphics.blit(HUD_TEXTURE, HUD_X, staminaY, 0, 52, 69, 7, TEX_SIZE, TEX_SIZE);
     }
 
-    private static void drawSlantedFillColor(GuiGraphics guiGraphics, int x, int y, int width, int height, float ratio, int argb) {
-        int targetWidth = Math.round(width * ratio);
-        if (targetWidth <= 0) {
+    private static void drawSlantedGradientFill(GuiGraphics guiGraphics, int x, int y, int leftInset, int width, int height, float ratio, int baseArgb) {
+        int fillableWidth = Math.max(0, width - leftInset);
+        int targetEnd = leftInset + Math.round(fillableWidth * ratio);
+        if (targetEnd <= leftInset) {
             return;
         }
-        for (int row = 1; row < height - 1; row++) {
-            int maxRowWidth = Math.max(0, width - 1 - row);
-            int rowWidth = Math.min(targetWidth, maxRowWidth);
-            if (rowWidth > 1) {
-                guiGraphics.fill(x + 1, y + row, x + rowWidth, y + row + 1, argb);
-            }
-        }
-    }
 
-    private static void drawSlantedFillTexture(GuiGraphics guiGraphics, int x, int y, int u, int v, int width, int height, float ratio) {
-        int targetWidth = Math.round(width * ratio);
-        if (targetWidth <= 0) {
-            return;
-        }
+        int baseR = (baseArgb >> 16) & 0xFF;
+        int baseG = (baseArgb >> 8) & 0xFF;
+        int baseB = baseArgb & 0xFF;
+
+        int innerRows = Math.max(1, height - 2);
         for (int row = 1; row < height - 1; row++) {
-            int maxRowWidth = Math.max(0, width - 1 - row);
-            int rowWidth = Math.min(targetWidth, maxRowWidth);
-            if (rowWidth > 1) {
-                guiGraphics.blit(HUD_TEXTURE, x + 1, y + row, u + 1, v + row, rowWidth - 1, 1, TEX_SIZE, TEX_SIZE);
+            float v = (float) (row - 1) / Math.max(1, innerRows - 1);
+            // Top is brighter (+25%), bottom is richer (-25%)
+            float shade = Mth.lerp(v, 1.25F, 0.72F);
+            int r = Mth.clamp(Math.round(baseR * shade), 0, 255);
+            int g = Mth.clamp(Math.round(baseG * shade), 0, 255);
+            int b = Mth.clamp(Math.round(baseB * shade), 0, 255);
+            int rowColor = (0xFF << 24) | (r << 16) | (g << 8) | b;
+
+            int maxRowWidth = Math.max(0, width - row);
+            int rowEnd = Math.min(targetEnd, maxRowWidth);
+            if (rowEnd > leftInset) {
+                guiGraphics.fill(x + leftInset, y + row, x + rowEnd, y + row + 1, rowColor);
             }
         }
     }
