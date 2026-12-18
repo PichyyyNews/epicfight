@@ -15,7 +15,6 @@ public final class FacialHairStyle {
     private static final Map<String, FacialHairStyle> BY_ID = new LinkedHashMap<>();
 
     public static final FacialHairStyle NONE = register("none", "None", null);
-    public static final FacialHairStyle DEFAULT;
 
     static {
         register("beard_anchor", "Beard Anchor", "models/facial_hair/beard_anchor.glb");
@@ -49,7 +48,6 @@ public final class FacialHairStyle {
         register("vikingbeard", "Viking Beard", "models/facial_hair/vikingbeard.glb");
         register("vikingbeard2", "Viking Beard2", "models/facial_hair/vikingbeard2.glb");
         register("wavylongbeard", "Wavy Long Beard", "models/facial_hair/wavylongbeard.glb");
-        DEFAULT = ALL.get(1);
     }
 
     private final String id;
@@ -90,39 +88,29 @@ public final class FacialHairStyle {
         return this.index;
     }
 
-    private static List<FacialHairStyle> selectable() {
-        return ALL.subList(1, ALL.size());
-    }
-
     public int getDisplayIndex() {
-        return Math.max(0, this.index - 1);
+        return this.index;
     }
 
     public static int count() {
-        return selectable().size();
+        return ALL.size();
     }
 
     public static List<FacialHairStyle> values() {
-        return Collections.unmodifiableList(selectable());
+        return Collections.unmodifiableList(ALL);
     }
 
     public FacialHairStyle next() {
-        List<FacialHairStyle> list = selectable();
-        int idx = list.indexOf(this);
-        if (idx < 0) return list.get(0);
-        return list.get((idx + 1) % list.size());
+        return ALL.get((this.index + 1) % ALL.size());
     }
 
     public FacialHairStyle prev() {
-        List<FacialHairStyle> list = selectable();
-        int idx = list.indexOf(this);
-        if (idx < 0) return list.get(0);
-        return list.get((idx - 1 + list.size()) % list.size());
+        return ALL.get((this.index - 1 + ALL.size()) % ALL.size());
     }
 
     public static FacialHairStyle byId(String id) {
-        if (id == null || "none".equals(id)) return DEFAULT;
+        if (id == null) return NONE;
         FacialHairStyle found = BY_ID.get(id);
-        return (found != null && found != NONE) ? found : DEFAULT;
+        return found != null ? found : NONE;
     }
 }

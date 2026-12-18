@@ -51,7 +51,7 @@ public class CharacterCreationScreen extends Screen {
     private FaceStyle selectedFace = FaceStyle.FACE_01;
     private HairStyle selectedHair = HairStyle.MORNING;
     private HairColor selectedHairColor = HairColor.NATURAL;
-    private FacialHairStyle selectedFacialHair = FacialHairStyle.DEFAULT;
+    private FacialHairStyle selectedFacialHair = FacialHairStyle.NONE;
     private CharacterHeight selectedHeight = CharacterHeight.MEDIUM;
     private final Random random = new Random();
 
@@ -96,7 +96,6 @@ public class CharacterCreationScreen extends Screen {
             this.selectedHeight = PlayerCharacterData.getClientHeight(uuid);
             if (this.selectedFace == FaceStyle.NONE) this.selectedFace = FaceStyle.FACE_01;
             if (this.selectedHair == HairStyle.NONE) this.selectedHair = HairStyle.MORNING;
-            if (this.selectedFacialHair == FacialHairStyle.NONE) this.selectedFacialHair = FacialHairStyle.DEFAULT;
         }
 
         if (mc != null && mc.level != null) {
