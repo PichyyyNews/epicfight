@@ -225,63 +225,6 @@ public final class GltfHairModel {
         poseStack.popPose();
     }
 
-    /**
-     * Renders a racial ear/accessory model recolored to match the character's SkinTone.
-     */
-    public void renderWithSkinTone(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, SkinTone skinTone) {
-        if (this.rawPngBytes == null || this.rootNodes.isEmpty()) {
-            return;
-        }
-        SkinTone safeTone = skinTone != null ? skinTone : SkinTone.NORMAL;
-        ResourceLocation tex = this.getOrCreateSkinTexture(safeTone);
-        if (tex == null) {
-            return;
-        }
-        poseStack.pushPose();
-        poseStack.scale(this.fitScale, this.fitScale, this.fitScale);
-        poseStack.translate(-this.centerX, -this.centerY, -this.centerZ);
-        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(tex));
-        for (GltfNode node : this.rootNodes) {
-            renderNode(node, poseStack, consumer, packedLight);
-        }
-        poseStack.popPose();
-    }
-
-    private ResourceLocation getOrCreateSkinTexture(SkinTone tone) {
-        return this.skinTintedTextures.computeIfAbsent(tone, t -> {
-            try {
-                NativeImage img = NativeImage.read(new ByteArrayInputStream(this.rawPngBytes));
-                int tr = t.getTargetR();
-                int tg = t.getTargetG();
-                int tb = t.getTargetB();
-                for (int y = 0; y < img.getHeight(); y++) {
-                    for (int x = 0; x < img.getWidth(); x++) {
-                        int abgr = img.getPixelRGBA(x, y);
-                        int a = FastColor.ABGR32.alpha(abgr);
-                        if (a == 0) continue;
-                        int r = FastColor.ABGR32.red(abgr);
-                        int g = FastColor.ABGR32.green(abgr);
-                        int b = FastColor.ABGR32.blue(abgr);
-                        float lum = (0.299F * r + 0.587F * g + 0.114F * b) / 255.0F;
-                        float shade = Mth.clamp(lum / 0.62F, 0.28F, 1.15F);
-                        int nr = Mth.clamp(Math.round(tr * shade), 0, 255);
-                        int ng = Mth.clamp(Math.round(tg * shade), 0, 255);
-                        int nb = Mth.clamp(Math.round(tb * shade), 0, 255);
-                        img.setPixelRGBA(x, y, FastColor.ABGR32.color(a, nb, ng, nr));
-                    }
-                }
-                DynamicTexture dynTex = new DynamicTexture(img);
-                String safePath = this.modelLocation.getPath().replaceAll("[^a-z0-9_]", "_");
-                ResourceLocation id = EpicFightMod.identifier("dynamic_skin_part_" + safePath + "_" + t.getId());
-                Minecraft.getInstance().getTextureManager().register(id, dynTex);
-                return id;
-            } catch (Exception e) {
-                EpicFightMod.LOGGER.error("Failed to build skin-tinted part texture {} ({})", this.modelLocation, t.getId(), e);
-                return null;
-            }
-        });
-    }
-
     private static void emitVertex(VertexConsumer consumer, PoseStack.Pose pose, Matrix4f mat, GltfPrimitive prim, int idx, int packedLight) {
         float x = prim.positions[idx * 3];
         float y = prim.positions[idx * 3 + 1];
