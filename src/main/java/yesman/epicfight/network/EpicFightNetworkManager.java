@@ -194,6 +194,16 @@ public class EpicFightNetworkManager {
 	    		, yesman.epicfight.network.server.SPSkillTreeSync::handle
 	    	)
 	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_SET_SKIN_TONE
+	    		, yesman.epicfight.network.client.CPSetSkinTone.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPSetSkinTone::handle
+	    	)
+	    	.playToClient(
+	    		  ManagedCustomPacketPayload.CLIENT_BOUND_SKIN_TONE_SYNC
+	    		, yesman.epicfight.network.server.SPSkinToneSync.STREAM_CODEC
+	    		, yesman.epicfight.network.server.SPSkinToneSync::handle
+	    	)
+	    	.playToServer(
 	    		  ManagedCustomPacketPayload.SERVER_BOUND_CHANGE_SKILL
 	    		, CPChangeSkill.STREAM_CODEC
 	    		, EpicFightServerBoundPayloadHandler::handleChangeSkill

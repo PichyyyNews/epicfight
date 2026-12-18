@@ -10,6 +10,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.server.SPSkillTreeSync;
+import yesman.epicfight.network.server.SPSkinToneSync;
+import yesman.epicfight.world.character.PlayerCharacterData;
 
 import java.util.ArrayList;
 
@@ -37,6 +39,12 @@ public final class SkillTreeEvents {
 
     @SubscribeEvent
     public static void onPlayerClone(PlayerEvent.Clone event) {
+        if (event.getOriginal().getPersistentData().contains("epicfight_character", Tag.TAG_COMPOUND)) {
+            event.getEntity().getPersistentData().put(
+                    "epicfight_character",
+                    event.getOriginal().getPersistentData().getCompound("epicfight_character").copy()
+            );
+        }
         if (event.getOriginal().getPersistentData().contains("epicfight_skill_tree", Tag.TAG_COMPOUND)) {
             event.getEntity().getPersistentData().put(
                     "epicfight_skill_tree",
@@ -70,6 +78,14 @@ public final class SkillTreeEvents {
     }
 
     public static void sync(ServerPlayer serverPlayer) {
+        EpicFightNetworkManager.sendToPlayer(
+                new SPSkinToneSync(
+                        serverPlayer.getUUID(),
+                        PlayerCharacterData.getSkinTone(serverPlayer).getId(),
+                        PlayerCharacterData.isCustomized(serverPlayer)
+                ),
+                serverPlayer
+        );
         EpicFightNetworkManager.sendToPlayer(
                 new SPSkillTreeSync(
                         PlayerSkillTreeData.getSkillPoints(serverPlayer),

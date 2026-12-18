@@ -4,23 +4,24 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.client.renderer.CustomSkinManager;
+import yesman.epicfight.world.character.PlayerCharacterData;
+import yesman.epicfight.world.character.SkinTone;
 
 @Mixin(AbstractClientPlayer.class)
 public class MixinAbstractClientPlayer {
-    @Unique
-    private static final ResourceLocation EPICFIGHT_DEFAULT_SKIN = EpicFightMod.identifier("textures/entity/default_player_skin.png");
-
     @Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
     private void epicfight$overrideDefaultSkin(CallbackInfoReturnable<PlayerSkin> cir) {
         PlayerSkin original = cir.getReturnValue();
         if (original != null) {
+            AbstractClientPlayer self = (AbstractClientPlayer) (Object) this;
+            SkinTone tone = PlayerCharacterData.getClientSkinTone(self.getUUID());
+            ResourceLocation skinLoc = CustomSkinManager.getSkinTexture(tone);
             cir.setReturnValue(new PlayerSkin(
-                    EPICFIGHT_DEFAULT_SKIN,
+                    skinLoc,
                     original.textureUrl(),
                     original.capeTexture(),
                     original.elytraTexture(),
