@@ -416,6 +416,22 @@ public final class GltfHairModel {
                 cz = 0.1875F;
             }
 
+            // Auto-lift the 6 Hytale hair exports whose HairBase/Head pivot sits ~half a head too low
+            if (!isEars && !isHorns && !isFacialHair) {
+                float[] baseBounds = { Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE };
+                Matrix4f identity = new Matrix4f();
+                for (GltfNode r : roots) {
+                    accumulateBaseBounds(r, identity, baseBounds);
+                }
+                if (baseBounds[4] != -Float.MAX_VALUE) {
+                    if ((baseBounds[4] - cy) * fitScale < 0.12F) {
+                        cy -= 0.9375F;
+                    }
+                } else if (headTrans != null && headTrans.length >= 3 && headTrans[1] > 0.0F && headTrans[1] < 5.3F) {
+                    cy -= 0.9375F;
+                }
+            }
+
             return new GltfHairModel(location, pngBytes, roots, cx, cy, cz, fitScale);
         } catch (Exception e) {
             EpicFightMod.LOGGER.error("Failed to load hair model: {}", location, e);
