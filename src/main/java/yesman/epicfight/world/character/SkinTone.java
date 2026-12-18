@@ -7,7 +7,10 @@ public enum SkinTone {
     DARK("dark", "Dark", 142, 96, 70),
     GREEN("green", "Green", 122, 186, 108),
     BLUE("blue", "Blue", 118, 172, 228),
-    GREY("grey", "Grey", 162, 168, 176);
+    GREY("grey", "Grey", 162, 168, 176),
+    CRIMSON("crimson", "Crimson", 205, 68, 68),
+    OBSIDIAN("obsidian", "Obsidian", 64, 62, 72),
+    FEY("fey", "Fey", 214, 134, 210);
 
     private final String id;
     private final String displayName;

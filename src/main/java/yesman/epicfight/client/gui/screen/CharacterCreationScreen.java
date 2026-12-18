@@ -8,8 +8,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.chat.Component;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -28,6 +26,11 @@ import java.util.UUID;
 
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public class CharacterCreationScreen extends Screen {
+    private static final int PANEL_W = 380;
+    private static final int PANEL_H = 246;
+    private static final int CELL_SIZE = 34;
+    private static final int CELL_GAP = 6;
+
     private SkinTone selectedTone = SkinTone.NORMAL;
     private final Map<SkinTone, RemotePlayer> previewEntities = new EnumMap<>(SkinTone.class);
 
@@ -62,20 +65,8 @@ public class CharacterCreationScreen extends Screen {
             }
         }
 
-        int panelW = 400;
-        int panelH = 240;
-        int left = (this.width - panelW) / 2;
-        int top = (this.height - panelH) / 2;
-
-        SkinTone[] tones = SkinTone.values();
-        int btnX = left + 44;
-        int btnY = top + 36;
-        for (int i = 0; i < tones.length; i++) {
-            SkinTone tone = tones[i];
-            this.addRenderableWidget(Button.builder(Component.literal(tone.getDisplayName()), btn -> {
-                this.selectedTone = tone;
-            }).bounds(btnX, btnY + i * 26, 120, 20).build());
-        }
+        int left = (this.width - PANEL_W) / 2;
+        int top = (this.height - PANEL_H) / 2;
 
         // Confirm button
         this.addRenderableWidget(Button.builder(Component.literal("Confirm"), btn -> {
@@ -84,7 +75,7 @@ public class CharacterCreationScreen extends Screen {
                 EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId()));
             }
             this.onClose();
-        }).bounds(left + panelW - 160, top + panelH - 32, 140, 22).build());
+        }).bounds(left + PANEL_W - 195, top + PANEL_H - 32, 175, 22).build());
     }
 
     @Override
@@ -102,30 +93,64 @@ public class CharacterCreationScreen extends Screen {
     }
 
     @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            int left = (this.width - PANEL_W) / 2;
+            int top = (this.height - PANEL_H) / 2;
+            int gridX = left + 20;
+            int gridY = top + 34;
+
+            SkinTone[] tones = SkinTone.values();
+            for (int i = 0; i < tones.length; i++) {
+                int col = i % 2;
+                int row = i / 2;
+                int boxLeft = gridX + col * (CELL_SIZE + CELL_GAP);
+                int boxTop = gridY + row * (CELL_SIZE + CELL_GAP);
+                if (mouseX >= boxLeft && mouseX <= boxLeft + CELL_SIZE && mouseY >= boxTop && mouseY <= boxTop + CELL_SIZE) {
+                    this.selectedTone = tones[i];
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.renderMenuBackground(guiGraphics);
 
-        int panelW = 400;
-        int panelH = 240;
-        int left = (this.width - panelW) / 2;
-        int top = (this.height - panelH) / 2;
+        int left = (this.width - PANEL_W) / 2;
+        int top = (this.height - PANEL_H) / 2;
 
         // Minecraft-style Panel
-        guiGraphics.fill(left, top, left + panelW, top + panelH, 0xCC101010);
-        guiGraphics.renderOutline(left, top, panelW, panelH, 0xFF8B8B8B);
-        guiGraphics.drawCenteredString(this.font, "Character Customization - Skin Tone", left + panelW / 2, top + 12, 0xFFFFFFFF);
+        guiGraphics.fill(left, top, left + PANEL_W, top + PANEL_H, 0xCC101010);
+        guiGraphics.renderOutline(left, top, PANEL_W, PANEL_H, 0xFF8B8B8B);
+        guiGraphics.drawCenteredString(this.font, "Character Customization - Skin Tone", left + PANEL_W / 2, top + 12, 0xFFFFFFFF);
 
-        // Mini 3D Display Entity per Skin Tone
+        // 2x5 Clickable 3D Display Entity Grid
+        int gridX = left + 20;
+        int gridY = top + 34;
+        SkinTone hoveredTone = null;
         SkinTone[] tones = SkinTone.values();
+
         for (int i = 0; i < tones.length; i++) {
             SkinTone tone = tones[i];
-            int boxLeft = left + 16;
-            int boxTop = top + 34 + i * 26;
-            int boxRight = boxLeft + 24;
-            int boxBottom = boxTop + 24;
-            int borderColor = (tone == this.selectedTone) ? 0xFFE6C200 : 0xFF4A4A4A;
-            guiGraphics.fill(boxLeft, boxTop, boxRight, boxBottom, 0xFF0A0A0A);
-            guiGraphics.renderOutline(boxLeft, boxTop, 24, 24, borderColor);
+            int col = i % 2;
+            int row = i / 2;
+            int boxLeft = gridX + col * (CELL_SIZE + CELL_GAP);
+            int boxTop = gridY + row * (CELL_SIZE + CELL_GAP);
+            int boxRight = boxLeft + CELL_SIZE;
+            int boxBottom = boxTop + CELL_SIZE;
+
+            boolean isHovered = mouseX >= boxLeft && mouseX <= boxRight && mouseY >= boxTop && mouseY <= boxBottom;
+            if (isHovered) {
+                hoveredTone = tone;
+            }
+
+            int borderColor = (tone == this.selectedTone) ? 0xFFE6C200 : (isHovered ? 0xFFFFFFFF : 0xFF4A4A4A);
+            int bgColor = (tone == this.selectedTone) ? 0xFF1A1E28 : 0xFF0A0A0A;
+            guiGraphics.fill(boxLeft, boxTop, boxRight, boxBottom, bgColor);
+            guiGraphics.renderOutline(boxLeft, boxTop, CELL_SIZE, CELL_SIZE, borderColor);
 
             RemotePlayer dummy = this.previewEntities.get(tone);
             if (dummy != null) {
@@ -136,18 +161,19 @@ public class CharacterCreationScreen extends Screen {
                 }
                 InventoryScreen.renderEntityInInventoryFollowsMouse(
                         guiGraphics, boxLeft, boxTop, boxRight, boxBottom,
-                        11, 0.0625F, (boxLeft + boxRight) / 2.0F, (boxTop + boxBottom) / 2.0F, dummy
+                        15, 0.0625F, (boxLeft + boxRight) / 2.0F, (boxTop + boxBottom) / 2.0F, dummy
                 );
             }
         }
 
         // Large 3D Entity Preview box on the right
-        int previewLeft = left + 185;
+        int previewLeft = left + PANEL_W - 195;
         int previewTop = top + 34;
-        int previewRight = left + panelW - 20;
-        int previewBottom = top + panelH - 42;
+        int previewRight = left + PANEL_W - 20;
+        int previewBottom = top + PANEL_H - 42;
         guiGraphics.fill(previewLeft, previewTop, previewRight, previewBottom, 0xFF0C0E14);
         guiGraphics.renderOutline(previewLeft, previewTop, previewRight - previewLeft, previewBottom - previewTop, 0xFF555D6E);
+        guiGraphics.drawCenteredString(this.font, this.selectedTone.getDisplayName(), (previewLeft + previewRight) / 2, previewTop + 8, 0xFFE6C200);
 
         RemotePlayer selectedDummy = this.previewEntities.get(this.selectedTone);
         if (selectedDummy != null) {
@@ -174,5 +200,9 @@ public class CharacterCreationScreen extends Screen {
         }
 
         super.render(guiGraphics, mouseX, mouseY, partialTick);
+
+        if (hoveredTone != null) {
+            guiGraphics.renderTooltip(this.font, Component.literal(hoveredTone.getDisplayName()), mouseX, mouseY);
+        }
     }
 }
