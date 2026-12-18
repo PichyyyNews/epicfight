@@ -25,7 +25,7 @@ public class MixinAbstractClientPlayer {
                     original.textureUrl(),
                     original.capeTexture(),
                     original.elytraTexture(),
-                    original.model(),
+                    PlayerSkin.Model.WIDE,
                     original.secure()
             ));
         }
