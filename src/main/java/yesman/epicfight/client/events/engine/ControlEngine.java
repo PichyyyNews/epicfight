@@ -760,7 +760,7 @@ public class ControlEngine implements IEventBasedEngine {
         if (playerpatch == null) {
             return false;
         }
-        return playerpatch.isEpicFightMode() && playerpatch.canPlayAttackAnimation();
+        return playerpatch.isEpicFightMode();
     }
 
     /**
