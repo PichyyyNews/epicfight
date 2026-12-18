@@ -35,10 +35,18 @@ public final class GltfHairModel {
 
     private final ResourceLocation texture;
     private final List<GltfNode> rootNodes;
+    private final float centerX;
+    private final float centerY;
+    private final float centerZ;
+    private final float fitScale;
 
-    private GltfHairModel(ResourceLocation texture, List<GltfNode> rootNodes) {
+    private GltfHairModel(ResourceLocation texture, List<GltfNode> rootNodes, float centerX, float centerY, float centerZ, float fitScale) {
         this.texture = texture;
         this.rootNodes = rootNodes;
+        this.centerX = centerX;
+        this.centerY = centerY;
+        this.centerZ = centerZ;
+        this.fitScale = fitScale;
     }
 
     public static GltfHairModel getOrLoad(ResourceLocation location) {
@@ -49,10 +57,14 @@ public final class GltfHairModel {
         if (this.texture == null || this.rootNodes.isEmpty()) {
             return;
         }
+        poseStack.pushPose();
+        poseStack.scale(this.fitScale, this.fitScale, this.fitScale);
+        poseStack.translate(-this.centerX, -this.centerY, -this.centerZ);
         VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(this.texture));
         for (GltfNode node : this.rootNodes) {
             renderNode(node, poseStack, consumer, packedLight);
         }
+        poseStack.popPose();
     }
 
     private static void renderNode(GltfNode node, PoseStack poseStack, VertexConsumer consumer, int packedLight) {
@@ -111,7 +123,7 @@ public final class GltfHairModel {
         try {
             Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(location);
             if (res.isEmpty()) {
-                return new GltfHairModel(null, List.of());
+                return new GltfHairModel(null, List.of(), 0.0F, 0.0F, 0.0F, 1.0F);
             }
             JsonObject root;
             try (InputStreamReader reader = new InputStreamReader(res.get().open(), StandardCharsets.UTF_8)) {
@@ -155,6 +167,7 @@ public final class GltfHairModel {
             for (int i = 0; i < nodesJson.size(); i++) {
                 JsonObject nj = nodesJson.get(i).getAsJsonObject();
                 GltfNode node = new GltfNode();
+                node.name = nj.has("name") ? nj.get("name").getAsString() : "";
                 if (nj.has("translation")) node.translation = toFloatArray(nj.getAsJsonArray("translation"));
                 if (nj.has("rotation")) node.rotation = toFloatArray(nj.getAsJsonArray("rotation"));
                 if (nj.has("scale")) node.scale = toFloatArray(nj.getAsJsonArray("scale"));
@@ -181,11 +194,74 @@ public final class GltfHairModel {
                 roots.add(allNodes.get(el.getAsInt()));
             }
 
-            return new GltfHairModel(texLoc, roots);
+            // 4. Auto-measure HairBase (or fallback to all geometry) to align center onto MC head
+            float[] baseBounds = new float[] { Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY };
+            float[] allBounds = new float[] { Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY };
+            for (GltfNode rootNode : roots) {
+                accumulateBounds(rootNode, new Matrix4f(), baseBounds, allBounds);
+            }
+            float[] bounds = Float.isFinite(baseBounds[0]) ? baseBounds : allBounds;
+            float cx = 0.0F;
+            float cy = 0.0F;
+            float cz = 0.0F;
+            float fitScale = 0.28F;
+            if (Float.isFinite(bounds[0])) {
+                cx = (bounds[0] + bounds[3]) * 0.5F;
+                cy = (bounds[1] + bounds[4]) * 0.5F;
+                cz = (bounds[2] + bounds[5]) * 0.5F;
+                float sizeY = bounds[4] - bounds[1];
+                float sizeZ = bounds[5] - bounds[2];
+                float refSize = Math.max(sizeY, sizeZ);
+                if (refSize > 1.0E-4F) {
+                    fitScale = 0.515F / refSize;
+                }
+            }
+
+            return new GltfHairModel(texLoc, roots, cx, cy, cz, fitScale);
         } catch (Exception e) {
             EpicFightMod.LOGGER.error("Failed to load glTF hair model: {}", location, e);
-            return new GltfHairModel(null, List.of());
+            return new GltfHairModel(null, List.of(), 0.0F, 0.0F, 0.0F, 1.0F);
         }
+    }
+
+    private static void accumulateBounds(GltfNode node, Matrix4f parentMat, float[] baseBounds, float[] allBounds) {
+        Matrix4f mat = new Matrix4f(parentMat);
+        if (node.translation != null) {
+            mat.translate(node.translation[0], node.translation[1], node.translation[2]);
+        }
+        if (node.rotation != null) {
+            mat.rotate(new Quaternionf(node.rotation[0], node.rotation[1], node.rotation[2], node.rotation[3]));
+        }
+        if (node.scale != null) {
+            mat.scale(node.scale[0], node.scale[1], node.scale[2]);
+        }
+
+        if (node.primitives != null) {
+            boolean isHairBase = "HairBase".equalsIgnoreCase(node.name);
+            org.joml.Vector3f tmp = new org.joml.Vector3f();
+            for (GltfPrimitive prim : node.primitives) {
+                for (int i = 0; i < prim.positions.length; i += 3) {
+                    mat.transformPosition(prim.positions[i], prim.positions[i + 1], prim.positions[i + 2], tmp);
+                    expandBounds(allBounds, tmp.x, tmp.y, tmp.z);
+                    if (isHairBase) {
+                        expandBounds(baseBounds, tmp.x, tmp.y, tmp.z);
+                    }
+                }
+            }
+        }
+
+        for (GltfNode child : node.children) {
+            accumulateBounds(child, mat, baseBounds, allBounds);
+        }
+    }
+
+    private static void expandBounds(float[] b, float x, float y, float z) {
+        if (x < b[0]) b[0] = x;
+        if (y < b[1]) b[1] = y;
+        if (z < b[2]) b[2] = z;
+        if (x > b[3]) b[3] = x;
+        if (y > b[4]) b[4] = y;
+        if (z > b[5]) b[5] = z;
     }
 
     private static List<GltfPrimitive> parseMesh(JsonObject meshJson, JsonArray accessors, JsonArray bufferViews, List<byte[]> buffers) {
@@ -253,6 +329,7 @@ public final class GltfHairModel {
     }
 
     private static class GltfNode {
+        String name = "";
         float[] translation;
         float[] rotation;
         float[] scale;

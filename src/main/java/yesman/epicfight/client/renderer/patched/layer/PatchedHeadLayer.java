@@ -1,6 +1,7 @@
 package yesman.epicfight.client.renderer.patched.layer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HeadedModel;
@@ -11,6 +12,7 @@ import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec3f;
@@ -51,14 +53,16 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 		if (entityliving instanceof AbstractClientPlayer player) {
 			HairStyle hair = PlayerCharacterData.getClientHairStyle(player.getUUID());
 			if (hair.getModelLocation() != null) {
-				OpenMatrix4f hairMatrix = new OpenMatrix4f();
-				hairMatrix.scale(new Vec3f(-1.0F, -1.0F, 1.0F)).mulFront(poses[9]);
-				postStack.pushPose();
-				MathUtils.mulStack(postStack, hairMatrix);
-				postStack.translate(0.0F, -0.25F, 0.0F);
-				postStack.scale(0.26F, 0.26F, 0.26F);
-				GltfHairModel.getOrLoad(hair.getModelLocation()).render(postStack, buffer, packedLightIn);
-				postStack.popPose();
+				Joint headJoint = entitypatch.getArmature().searchJointByName("Head");
+				int headIdx = headJoint != null ? headJoint.getId() : 9;
+				if (headIdx >= 0 && headIdx < poses.length) {
+					postStack.pushPose();
+					MathUtils.mulStack(postStack, poses[headIdx]);
+					postStack.translate(0.0F, 0.24F, 0.0F);
+					postStack.mulPose(Axis.YP.rotationDegrees(180.0F));
+					GltfHairModel.getOrLoad(hair.getModelLocation()).render(postStack, buffer, packedLightIn);
+					postStack.popPose();
+				}
 			}
 		}
 	}
