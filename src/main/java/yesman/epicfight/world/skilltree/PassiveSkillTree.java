@@ -11,7 +11,7 @@ import java.util.Map;
 
 public final class PassiveSkillTree {
     public static final String START_NODE_ID = "core_start";
-    public static final float GRID_STEP = 56.0F;
+    public static final float GRID_STEP = 76.0F;
     private static final Map<String, PassiveNode> NODES = new LinkedHashMap<>();
 
     // Guaranteed 50-node symmetric orthogonal (90-degree) circuit template in (forward, side, parent1Based, notable).
@@ -79,6 +79,18 @@ public final class PassiveSkillTree {
         buildBranch(SkillTreeBranch.VIT, "vit", 0, 1, -1, 0);  // DOWN (Green)
         buildBranch(SkillTreeBranch.AGI, "agi", 1, 0, 0, 1);   // RIGHT (Yellow)
         buildBranch(SkillTreeBranch.INT, "int", -1, 0, 0, -1); // LEFT (Blue)
+
+        // 8 Cross-Branch Hybrid Highways (strictly 90-degree L-bends around the outer corners, zero crossings!)
+        // Inner ring: connects adjacent mid-tier keystones
+        connect("str_23", "agi_18"); // (+3,-5) <-> (+5,-3)
+        connect("agi_23", "vit_18"); // (+5,+3) <-> (+3,+5)
+        connect("vit_23", "int_18"); // (-3,+5) <-> (-5,+3)
+        connect("int_23", "str_18"); // (-5,-3) <-> (-3,-5)
+        // Outer ring: connects adjacent deep keystones
+        connect("str_40", "agi_35"); // (+4,-9) <-> (+9,-4)
+        connect("agi_40", "vit_35"); // (+9,+4) <-> (+4,+9)
+        connect("vit_40", "int_35"); // (-4,+9) <-> (-9,+4)
+        connect("int_40", "str_35"); // (-9,-4) <-> (-4,-9)
     }
 
     private PassiveSkillTree() {

@@ -40,7 +40,7 @@ public class PassiveSkillTreeScreen extends Screen {
 
     private float panX = 0.0F;
     private float panY = 0.0F;
-    private float zoom = 0.62F;
+    private float zoom = 0.46F;
     private boolean dragging = false;
     private double dragDistance = 0.0;
     private final long openTimeNanos = System.nanoTime();
@@ -92,6 +92,9 @@ public class PassiveSkillTreeScreen extends Screen {
                     PassiveNode neighbor = PassiveSkillTree.getNode(neighborId);
                     if (neighbor == null) continue;
 
+                    boolean isCrossBranch = node.getBranch() != SkillTreeBranch.CORE
+                            && neighbor.getBranch() != SkillTreeBranch.CORE
+                            && node.getBranch() != neighbor.getBranch();
                     SkillTreeBranch wireBranch = node.getBranch() != SkillTreeBranch.CORE ? node.getBranch() : neighbor.getBranch();
                     boolean bothAllocated = allocated.contains(node.getId()) && allocated.contains(neighborId);
                     boolean oneAllocated = allocated.contains(node.getId()) || allocated.contains(neighborId);
@@ -101,28 +104,28 @@ public class PassiveSkillTreeScreen extends Screen {
                     float b;
                     float a = 1.0F;
                     if (bothAllocated) {
-                        int col = wireBranch.getColor();
+                        int col = isCrossBranch ? 0xFFF5D061 : wireBranch.getColor();
                         r = ((col >> 16) & 0xFF) / 255.0F * pulse;
                         g = ((col >> 8) & 0xFF) / 255.0F * pulse;
                         b = (col & 0xFF) / 255.0F * pulse;
                     } else if (oneAllocated) {
-                        int col = wireBranch.getColor();
-                        r = ((col >> 16) & 0xFF) / 255.0F * 0.55F;
-                        g = ((col >> 8) & 0xFF) / 255.0F * 0.55F;
-                        b = (col & 0xFF) / 255.0F * 0.55F;
+                        int col = isCrossBranch ? 0xFFCBA64C : wireBranch.getColor();
+                        r = ((col >> 16) & 0xFF) / 255.0F * 0.58F;
+                        g = ((col >> 8) & 0xFF) / 255.0F * 0.58F;
+                        b = (col & 0xFF) / 255.0F * 0.58F;
                     } else {
-                        // Dim unpowered redstone resting on dark stone
-                        r = 0.28F;
-                        g = 0.29F;
-                        b = 0.32F;
-                        a = 0.85F;
+                        // Dim unpowered redstone resting on dark stone (cross-bridges slightly warmer tint so paths read cleanly)
+                        r = isCrossBranch ? 0.36F : 0.28F;
+                        g = isCrossBranch ? 0.33F : 0.29F;
+                        b = isCrossBranch ? 0.26F : 0.32F;
+                        a = 0.88F;
                     }
 
                     int x0 = Math.round(node.getX());
                     int y0 = Math.round(node.getY());
                     int x1 = Math.round(neighbor.getX());
                     int y1 = Math.round(neighbor.getY());
-                    drawOrthogonalRedstone(guiGraphics, x0, y0, x1, y1, r, g, b, a);
+                    drawOrthogonalRedstone(guiGraphics, x0, y0, x1, y1, r, g, b, a, isCrossBranch);
                 }
             }
         }
@@ -183,10 +186,10 @@ public class PassiveSkillTreeScreen extends Screen {
         }
 
         // Branch labels floating near the start of each quadrant
-        drawBranchLabel(guiGraphics, "STR", 0, -56, SkillTreeBranch.STR.getColor());
-        drawBranchLabel(guiGraphics, "VIT", 0, 56, SkillTreeBranch.VIT.getColor());
-        drawBranchLabel(guiGraphics, "AGI", 62, 0, SkillTreeBranch.AGI.getColor());
-        drawBranchLabel(guiGraphics, "INT", -62, 0, SkillTreeBranch.INT.getColor());
+        drawBranchLabel(guiGraphics, "STR", 0, -76, SkillTreeBranch.STR.getColor());
+        drawBranchLabel(guiGraphics, "VIT", 0, 76, SkillTreeBranch.VIT.getColor());
+        drawBranchLabel(guiGraphics, "AGI", 80, 0, SkillTreeBranch.AGI.getColor());
+        drawBranchLabel(guiGraphics, "INT", -80, 0, SkillTreeBranch.INT.getColor());
 
         guiGraphics.pose().popPose();
 
@@ -260,18 +263,31 @@ public class PassiveSkillTreeScreen extends Screen {
 
     /**
      * Draws strictly 90-degree orthogonal Minecraft redstone_dust_line0 segments with redstone_dust_dot corners.
+     * For cross-branch bridges, always route the 90-degree elbow OUTWARD (larger |x| and |y|) to form a crisp outer circuit frame.
      */
-    private static void drawOrthogonalRedstone(GuiGraphics g, int x0, int y0, int x1, int y1, float r, float gr, float b, float a) {
+    private static void drawOrthogonalRedstone(GuiGraphics g, int x0, int y0, int x1, int y1, float r, float gr, float b, float a, boolean outwardCorner) {
         RenderSystem.setShaderColor(r, gr, b, a);
         if (x0 == x1) {
             drawVerticalRedstone(g, x0, Math.min(y0, y1), Math.max(y0, y1));
         } else if (y0 == y1) {
             drawHorizontalRedstone(g, Math.min(x0, x1), Math.max(x0, x1), y0);
         } else {
-            // L-shaped 90-degree bend (horizontal first, then vertical — NO diagonals!)
-            drawHorizontalRedstone(g, Math.min(x0, x1), Math.max(x0, x1), y0);
-            drawVerticalRedstone(g, x1, Math.min(y0, y1), Math.max(y0, y1));
-            g.blit(REDSTONE_DOT, x1 - WIRE_THICKNESS / 2, y0 - WIRE_THICKNESS / 2, 0.0F, 0.0F, WIRE_THICKNESS, WIRE_THICKNESS, WIRE_THICKNESS, WIRE_THICKNESS);
+            int cx;
+            int cy;
+            if (outwardCorner) {
+                // Pick the corner farther from the Origin (0,0): e.g. (+3,-5)<->(+5,-3) bends at (+5,-5)
+                cx = Math.abs(x0) >= Math.abs(x1) ? x0 : x1;
+                cy = Math.abs(y0) >= Math.abs(y1) ? y0 : y1;
+                int otherX = (cx == x0) ? x1 : x0;
+                int otherY = (cy == y0) ? y1 : y0;
+                drawHorizontalRedstone(g, Math.min(cx, otherX), Math.max(cx, otherX), cy);
+                drawVerticalRedstone(g, cx, Math.min(cy, otherY), Math.max(cy, otherY));
+                g.blit(REDSTONE_DOT, cx - WIRE_THICKNESS / 2, cy - WIRE_THICKNESS / 2, 0.0F, 0.0F, WIRE_THICKNESS, WIRE_THICKNESS, WIRE_THICKNESS, WIRE_THICKNESS);
+            } else {
+                drawHorizontalRedstone(g, Math.min(x0, x1), Math.max(x0, x1), y0);
+                drawVerticalRedstone(g, x1, Math.min(y0, y1), Math.max(y0, y1));
+                g.blit(REDSTONE_DOT, x1 - WIRE_THICKNESS / 2, y0 - WIRE_THICKNESS / 2, 0.0F, 0.0F, WIRE_THICKNESS, WIRE_THICKNESS, WIRE_THICKNESS, WIRE_THICKNESS);
+            }
         }
     }
 
@@ -358,7 +374,7 @@ public class PassiveSkillTreeScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         float prevZoom = this.zoom;
-        float nextZoom = Mth.clamp(this.zoom * (scrollY > 0 ? 1.15F : 0.87F), 0.22F, 2.5F);
+        float nextZoom = Mth.clamp(this.zoom * (scrollY > 0 ? 1.15F : 0.87F), 0.16F, 2.5F);
         // Zoom cleanly around the cursor position
         float cx = this.width / 2.0F + this.panX;
         float cy = this.height / 2.0F + this.panY;
@@ -379,7 +395,7 @@ public class PassiveSkillTreeScreen extends Screen {
         if (keyCode == GLFW.GLFW_KEY_R) {
             this.panX = 0.0F;
             this.panY = 0.0F;
-            this.zoom = 0.62F;
+            this.zoom = 0.46F;
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
