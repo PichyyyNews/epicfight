@@ -9,6 +9,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.ManagedCustomPacketPayload;
 import yesman.epicfight.network.server.SPSkinToneSync;
+import yesman.epicfight.world.character.CharacterHeight;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.FacialHairStyle;
@@ -17,11 +18,12 @@ import yesman.epicfight.world.character.HairStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
-public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId, String hairColorId, String facialHairId) implements ManagedCustomPacketPayload {
+public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId, String hairColorId, String facialHairId, String heightId) implements ManagedCustomPacketPayload {
     public static final StreamCodec<ByteBuf, CPSetSkinTone> STREAM_CODEC = new StreamCodec<>() {
         @Override
         public CPSetSkinTone decode(ByteBuf buf) {
             return new CPSetSkinTone(
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
@@ -39,6 +41,7 @@ public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeCol
             ByteBufCodecs.STRING_UTF8.encode(buf, value.hairStyleId);
             ByteBufCodecs.STRING_UTF8.encode(buf, value.hairColorId);
             ByteBufCodecs.STRING_UTF8.encode(buf, value.facialHairId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.heightId);
         }
     };
 
@@ -55,9 +58,10 @@ public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeCol
             HairStyle hair = HairStyle.byId(this.hairStyleId);
             HairColor hairColor = HairColor.byId(this.hairColorId);
             FacialHairStyle facialHair = FacialHairStyle.byId(this.facialHairId);
-            PlayerCharacterData.setAppearance(serverPlayer, tone, face, eyeColor, hair, hairColor, facialHair);
+            CharacterHeight height = CharacterHeight.byId(this.heightId);
+            PlayerCharacterData.setAppearance(serverPlayer, tone, face, eyeColor, hair, hairColor, facialHair, height);
             EpicFightNetworkManager.sendToAllPlayerTrackingThisEntityWithSelf(
-                    new SPSkinToneSync(serverPlayer.getUUID(), tone.getId(), face.getId(), eyeColor.getId(), hair.getId(), hairColor.getId(), facialHair.getId(), true),
+                    new SPSkinToneSync(serverPlayer.getUUID(), tone.getId(), face.getId(), eyeColor.getId(), hair.getId(), hairColor.getId(), facialHair.getId(), height.getId(), true),
                     serverPlayer
             );
         }

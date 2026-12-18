@@ -8,6 +8,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import yesman.epicfight.network.ManagedCustomPacketPayload;
+import yesman.epicfight.world.character.CharacterHeight;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.FacialHairStyle;
@@ -18,12 +19,13 @@ import yesman.epicfight.world.character.SkinTone;
 
 import java.util.UUID;
 
-public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId, String hairColorId, String facialHairId, boolean customized) implements ManagedCustomPacketPayload {
+public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId, String hairColorId, String facialHairId, String heightId, boolean customized) implements ManagedCustomPacketPayload {
     public static final StreamCodec<ByteBuf, SPSkinToneSync> STREAM_CODEC = new StreamCodec<>() {
         @Override
         public SPSkinToneSync decode(ByteBuf buf) {
             return new SPSkinToneSync(
                     UUIDUtil.STREAM_CODEC.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
@@ -43,6 +45,7 @@ public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyl
             ByteBufCodecs.STRING_UTF8.encode(buf, value.hairStyleId);
             ByteBufCodecs.STRING_UTF8.encode(buf, value.hairColorId);
             ByteBufCodecs.STRING_UTF8.encode(buf, value.facialHairId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.heightId);
             ByteBufCodecs.BOOL.encode(buf, value.customized);
         }
     };
@@ -63,6 +66,7 @@ public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyl
                 HairStyle.byId(this.hairStyleId),
                 HairColor.byId(this.hairColorId),
                 FacialHairStyle.byId(this.facialHairId),
+                CharacterHeight.byId(this.heightId),
                 this.customized,
                 isLocal
         );

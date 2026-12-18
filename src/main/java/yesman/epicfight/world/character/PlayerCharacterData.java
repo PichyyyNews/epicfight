@@ -2,7 +2,12 @@ package yesman.epicfight.world.character;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import yesman.epicfight.main.EpicFightMod;
 
 import java.util.Map;
 import java.util.UUID;
@@ -16,7 +21,9 @@ public final class PlayerCharacterData {
     private static final String TAG_HAIR_STYLE = "hair_style";
     private static final String TAG_HAIR_COLOR = "hair_color";
     private static final String TAG_FACIAL_HAIR = "facial_hair";
+    private static final String TAG_HEIGHT = "height";
     private static final String TAG_CUSTOMIZED = "customized";
+    private static final ResourceLocation MOD_SCALE = EpicFightMod.identifier("character_height_scale");
 
     private static final Map<UUID, SkinTone> CLIENT_SKIN_TONES = new ConcurrentHashMap<>();
     private static final Map<UUID, FaceStyle> CLIENT_FACE_STYLES = new ConcurrentHashMap<>();
@@ -24,6 +31,7 @@ public final class PlayerCharacterData {
     private static final Map<UUID, HairStyle> CLIENT_HAIR_STYLES = new ConcurrentHashMap<>();
     private static final Map<UUID, HairColor> CLIENT_HAIR_COLORS = new ConcurrentHashMap<>();
     private static final Map<UUID, FacialHairStyle> CLIENT_FACIAL_HAIRS = new ConcurrentHashMap<>();
+    private static final Map<UUID, CharacterHeight> CLIENT_HEIGHTS = new ConcurrentHashMap<>();
     private static boolean clientCustomized = true;
 
     private PlayerCharacterData() {
@@ -39,6 +47,7 @@ public final class PlayerCharacterData {
             tag.putString(TAG_HAIR_STYLE, HairStyle.MORNING.getId());
             tag.putString(TAG_HAIR_COLOR, HairColor.NATURAL.getId());
             tag.putString(TAG_FACIAL_HAIR, FacialHairStyle.NONE.getId());
+            tag.putString(TAG_HEIGHT, CharacterHeight.MEDIUM.getId());
             tag.putBoolean(TAG_CUSTOMIZED, false);
             persistent.put(TAG_ROOT, tag);
         }
@@ -74,11 +83,26 @@ public final class PlayerCharacterData {
         return tag.contains(TAG_FACIAL_HAIR) ? FacialHairStyle.byId(tag.getString(TAG_FACIAL_HAIR)) : FacialHairStyle.NONE;
     }
 
+    public static CharacterHeight getHeight(Player player) {
+        CompoundTag tag = getOrCreateTag(player);
+        return tag.contains(TAG_HEIGHT) ? CharacterHeight.byId(tag.getString(TAG_HEIGHT)) : CharacterHeight.MEDIUM;
+    }
+
+    public static void applyHeight(Player player) {
+        AttributeInstance instance = player.getAttribute(Attributes.SCALE);
+        if (instance == null) return;
+        instance.removeModifier(MOD_SCALE);
+        double delta = getHeight(player).getScale() - 1.0D;
+        if (Math.abs(delta) > 1.0E-4D) {
+            instance.addPermanentModifier(new AttributeModifier(MOD_SCALE, delta, AttributeModifier.Operation.ADD_VALUE));
+        }
+    }
+
     public static boolean isCustomized(Player player) {
         return getOrCreateTag(player).getBoolean(TAG_CUSTOMIZED);
     }
 
-    public static void setAppearance(Player player, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair, HairColor hairColor, FacialHairStyle facialHair) {
+    public static void setAppearance(Player player, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair, HairColor hairColor, FacialHairStyle facialHair, CharacterHeight height) {
         CompoundTag tag = getOrCreateTag(player);
         tag.putString(TAG_SKIN_TONE, tone.getId());
         tag.putString(TAG_FACE_STYLE, face.getId());
@@ -86,16 +110,19 @@ public final class PlayerCharacterData {
         tag.putString(TAG_HAIR_STYLE, hair.getId());
         tag.putString(TAG_HAIR_COLOR, hairColor.getId());
         tag.putString(TAG_FACIAL_HAIR, facialHair.getId());
+        tag.putString(TAG_HEIGHT, height.getId());
         tag.putBoolean(TAG_CUSTOMIZED, true);
+        applyHeight(player);
     }
 
-    public static void updateClient(UUID uuid, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair, HairColor hairColor, FacialHairStyle facialHair, boolean customized, boolean isLocalPlayer) {
+    public static void updateClient(UUID uuid, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair, HairColor hairColor, FacialHairStyle facialHair, CharacterHeight height, boolean customized, boolean isLocalPlayer) {
         CLIENT_SKIN_TONES.put(uuid, tone);
         CLIENT_FACE_STYLES.put(uuid, face);
         CLIENT_EYE_COLORS.put(uuid, eyeColor);
         CLIENT_HAIR_STYLES.put(uuid, hair);
         CLIENT_HAIR_COLORS.put(uuid, hairColor);
         CLIENT_FACIAL_HAIRS.put(uuid, facialHair);
+        CLIENT_HEIGHTS.put(uuid, height);
         if (isLocalPlayer) {
             clientCustomized = customized;
         }
@@ -123,6 +150,10 @@ public final class PlayerCharacterData {
 
     public static FacialHairStyle getClientFacialHairStyle(UUID uuid) {
         return CLIENT_FACIAL_HAIRS.getOrDefault(uuid, FacialHairStyle.NONE);
+    }
+
+    public static CharacterHeight getClientHeight(UUID uuid) {
+        return CLIENT_HEIGHTS.getOrDefault(uuid, CharacterHeight.MEDIUM);
     }
 
     public static boolean isClientCustomized() {

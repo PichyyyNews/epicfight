@@ -176,7 +176,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	public OpenMatrix4f getModelMatrix(float partialTick) {
 		float oYRot;
 		float yRot;
-		float scale = (this.original.isBaby() ? 0.5F : 1.0F) * PLAYER_SCALE;
+		float scale = (this.original.isBaby() ? 0.5F : 1.0F) * PLAYER_SCALE * this.original.getScale();
 		
 		if (this.original.getVehicle() instanceof LivingEntity ridingEntity) {
 			oYRot = ridingEntity.yBodyRotO;

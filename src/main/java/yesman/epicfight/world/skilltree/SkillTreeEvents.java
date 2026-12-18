@@ -24,6 +24,7 @@ public final class SkillTreeEvents {
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer serverPlayer) {
             PlayerSkillTreeData.applyAttributes(serverPlayer);
+            PlayerCharacterData.applyHeight(serverPlayer);
             sync(serverPlayer);
         }
     }
@@ -32,6 +33,7 @@ public final class SkillTreeEvents {
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer serverPlayer) {
             PlayerSkillTreeData.applyAttributes(serverPlayer);
+            PlayerCharacterData.applyHeight(serverPlayer);
             serverPlayer.setHealth(serverPlayer.getMaxHealth());
             sync(serverPlayer);
         }
@@ -87,6 +89,7 @@ public final class SkillTreeEvents {
                         PlayerCharacterData.getHairStyle(serverPlayer).getId(),
                         PlayerCharacterData.getHairColor(serverPlayer).getId(),
                         PlayerCharacterData.getFacialHairStyle(serverPlayer).getId(),
+                        PlayerCharacterData.getHeight(serverPlayer).getId(),
                         PlayerCharacterData.isCustomized(serverPlayer)
                 ),
                 serverPlayer
