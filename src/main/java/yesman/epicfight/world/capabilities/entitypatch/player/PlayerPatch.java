@@ -639,7 +639,7 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 	}
 	
 	public boolean canSwitchToVanillaMode() {
-		return this.original != null && (this.original.isCreative() || this.original.hasPermissions(2));
+		return this.original != null && this.original.isCreative();
 	}
 
 	public void toVanillaMode(boolean synchronize) {
