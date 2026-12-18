@@ -17,6 +17,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.client.CPSetSkinTone;
+import yesman.epicfight.world.capabilities.EpicFightCapabilities;
+import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
@@ -127,6 +129,11 @@ public class CharacterCreationScreen extends Screen {
 
             RemotePlayer dummy = this.previewEntities.get(tone);
             if (dummy != null) {
+                PlayerPatch<?> patch = EpicFightCapabilities.getEntityPatch(dummy, PlayerPatch.class);
+                if (patch != null) {
+                    patch.setModelYRot(180.0F, false);
+                    patch.setYRotO(180.0F);
+                }
                 InventoryScreen.renderEntityInInventoryFollowsMouse(
                         guiGraphics, boxLeft, boxTop, boxRight, boxBottom,
                         11, 0.0625F, (boxLeft + boxRight) / 2.0F, (boxTop + boxBottom) / 2.0F, dummy
@@ -144,6 +151,14 @@ public class CharacterCreationScreen extends Screen {
 
         RemotePlayer selectedDummy = this.previewEntities.get(this.selectedTone);
         if (selectedDummy != null) {
+            float centerX = (previewLeft + previewRight) / 2.0F;
+            float f = (float) Math.atan((centerX - mouseX) / 40.0F);
+            float bodyRot = 180.0F + f * 25.0F;
+            PlayerPatch<?> patch = EpicFightCapabilities.getEntityPatch(selectedDummy, PlayerPatch.class);
+            if (patch != null) {
+                patch.setModelYRot(bodyRot, false);
+                patch.setYRotO(bodyRot);
+            }
             InventoryScreen.renderEntityInInventoryFollowsMouse(
                     guiGraphics,
                     previewLeft,
