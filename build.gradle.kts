@@ -88,7 +88,7 @@ dependencies {
 
     compileOnly(libs.jei.common.api)
     compileOnly(libs.jei.neoforge.api)
-    localRuntime(libs.jei.neoforge)
+    // localRuntime(libs.jei.neoforge)
 
     compileOnly(libs.azurelib)
     compileOnly(libs.azurelib.armor)
