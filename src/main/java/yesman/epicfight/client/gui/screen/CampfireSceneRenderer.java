@@ -23,6 +23,7 @@ import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
@@ -55,8 +56,15 @@ public class CampfireSceneRenderer {
     private static final float HERO_Z = 0.0F;
 
     private static final int STAR_COUNT = 110;
-    private static final int SMOKE_PUFFS = 22;
-    private static final int EMBER_COUNT = 26;
+    private static final int SMOKE_PUFFS = 10;
+    private static final int EMBER_COUNT = 10;
+
+    private static final ResourceLocation[] SMOKE_TEXTURES = new ResourceLocation[12];
+    static {
+        for (int i = 0; i < 12; i++) {
+            SMOKE_TEXTURES[i] = ResourceLocation.withDefaultNamespace("textures/particle/big_smoke_" + i + ".png");
+        }
+    }
 
     private final List<SceneBlock> sceneBlocks = new ArrayList<>();
     private final float[] starX = new float[STAR_COUNT];
@@ -99,21 +107,21 @@ public class CampfireSceneRenderer {
         }
         for (int i = 0; i < SMOKE_PUFFS; i++) {
             SmokePuff p = new SmokePuff();
-            p.life = 4.6F + rng.nextFloat() * 1.4F;
+            p.life = 5.4F + rng.nextFloat() * 1.6F;
             p.age = (i / (float) SMOKE_PUFFS) * p.life;
-            p.driftX = (rng.nextFloat() - 0.55F) * 0.36F;
+            p.driftX = (rng.nextFloat() - 0.5F) * 0.42F;
             p.driftZ = (rng.nextFloat() - 0.5F) * 0.25F;
             p.spinSeed = rng.nextFloat() * Mth.TWO_PI;
-            p.baseScale = 0.24F + rng.nextFloat() * 0.14F;
+            p.baseScale = 0.22F + rng.nextFloat() * 0.10F;
             this.smokePuffs[i] = p;
         }
         for (int i = 0; i < EMBER_COUNT; i++) {
             Ember e = new Ember();
-            e.life = 1.6F + rng.nextFloat() * 1.8F;
+            e.life = 1.8F + rng.nextFloat() * 1.8F;
             e.age = rng.nextFloat() * e.life;
-            e.offsetX = (rng.nextFloat() - 0.5F) * 0.45F;
-            e.offsetZ = (rng.nextFloat() - 0.5F) * 0.45F;
-            e.speed = 0.75F + rng.nextFloat() * 0.75F;
+            e.offsetX = (rng.nextFloat() - 0.5F) * 0.42F;
+            e.offsetZ = (rng.nextFloat() - 0.5F) * 0.42F;
+            e.speed = 0.65F + rng.nextFloat() * 0.65F;
             e.phase = rng.nextFloat() * Mth.TWO_PI;
             this.embers[i] = e;
         }
@@ -499,61 +507,97 @@ public class CampfireSceneRenderer {
         RenderSystem.defaultBlendFunc();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
-        // 1. Cozy rising blocky campfire smoke column (matches screenshot silhouette!)
+        // 1. Subtle cozy rising campfire smoke using real Minecraft big_smoke_0..11 textures (respects resource packs!)
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         for (SmokePuff p : this.smokePuffs) {
             float t = ((p.age + time) % p.life) / p.life; // 0 -> 1
-            float y = FIRE_Y + 0.52F + t * 5.6F;
-            float curl = Mth.sin(time * 0.9F + p.spinSeed + t * 4.0F) * 0.14F * t;
-            float x = FIRE_X + p.driftX * t * 1.4F + curl;
+            float y = FIRE_Y + 0.58F + t * 5.2F;
+            float curl = Mth.sin(time * 0.85F + p.spinSeed + t * 4.2F) * 0.18F * t;
+            float x = FIRE_X + p.driftX * t * 1.5F + curl;
             float z = FIRE_Z + p.driftZ * t;
-            float size = p.baseScale * (0.72F + t * 1.65F);
-            float alpha = t < 0.12F ? (t / 0.12F) * 0.52F : (1.0F - (t - 0.12F) / 0.88F) * 0.52F;
-            float shade = Mth.lerp(t, 0.72F, 0.48F);
-            // Warm orange smoke tint very close to the fire!
-            float warm = Mth.clamp(1.0F - t * 4.5F, 0.0F, 1.0F) * 0.35F * flicker;
-            renderBillboardQuad(pose, x, y, z, camX, camY, camZ, size, size,
+            float size = p.baseScale * (0.78F + t * 1.25F);
+            float alpha = t < 0.15F ? (t / 0.15F) * 0.48F : (1.0F - (t - 0.15F) / 0.85F) * 0.48F;
+            float shade = Mth.lerp(t, 0.88F, 0.55F);
+            float warm = Mth.clamp(1.0F - t * 4.5F, 0.0F, 1.0F) * 0.28F * flicker;
+
+            int frame = Mth.clamp((int) (t * 11.99F), 0, 11);
+            RenderSystem.setShaderTexture(0, SMOKE_TEXTURES[frame]);
+            renderTexturedBillboardQuad(pose, x, y, z, camX, camY, camZ, size, size,
                     Mth.clamp(shade + warm, 0.0F, 1.0F),
                     Mth.clamp(shade + warm * 0.45F, 0.0F, 1.0F),
                     shade,
                     alpha);
         }
 
-        // 2. Animated flickering flame tongues (additive glow!)
+        // 2. Soft circular radial glow around the real animated campfire flames (ZERO square edges!)
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
-        for (int i = 0; i < 6; i++) {
-            float phase = i * 1.15F;
-            float swayX = Mth.sin(time * 8.5F + phase) * 0.08F;
-            float swayZ = Mth.cos(time * 7.2F + phase) * 0.06F;
-            float h = (0.34F + 0.16F * Mth.sin(time * 13.0F + phase)) * (i < 2 ? 1.25F : 0.9F);
-            float w = i < 2 ? 0.24F : 0.18F;
-            float ox = (i % 3 - 1) * 0.11F + swayX;
-            float oz = ((i / 3) - 0.5F) * 0.10F + swayZ;
-            boolean core = i < 2;
-            renderBillboardQuad(pose, FIRE_X + ox, FIRE_Y + 0.32F + h * 0.42F, FIRE_Z + oz,
-                    camX, camY, camZ, w, h,
-                    1.0F, core ? 0.86F : 0.42F, core ? 0.35F : 0.06F, 0.82F);
-        }
+        renderRadialBillboard(pose, FIRE_X, FIRE_Y + 0.46F, FIRE_Z, camX, camY, camZ, 0.88F, 1.0F, 0.48F, 0.12F, 0.22F * flicker);
 
-        // Soft warm volumetric fire halo
-        renderBillboardQuad(pose, FIRE_X, FIRE_Y + 0.52F, FIRE_Z, camX, camY, camZ, 1.05F, 0.95F,
-                1.0F, 0.48F, 0.12F, 0.26F * flicker);
-
-        // 3. Drifting glowing embers
+        // 3. Subtle drifting glowing embers
         for (Ember e : this.embers) {
             float t = ((e.age + time) % e.life) / e.life;
-            float y = FIRE_Y + 0.42F + t * 2.5F * e.speed;
-            float x = FIRE_X + e.offsetX + Mth.sin(time * 2.6F + e.phase + t * 5.0F) * 0.18F;
-            float z = FIRE_Z + e.offsetZ + Mth.cos(time * 2.1F + e.phase) * 0.12F;
-            float alpha = (1.0F - t) * 0.95F;
-            renderBillboardQuad(pose, x, y, z, camX, camY, camZ, 0.032F, 0.032F, 1.0F, 0.72F - t * 0.35F, 0.18F, alpha);
+            float y = FIRE_Y + 0.46F + t * 2.2F * e.speed;
+            float x = FIRE_X + e.offsetX + Mth.sin(time * 2.4F + e.phase + t * 4.8F) * 0.16F;
+            float z = FIRE_Z + e.offsetZ + Mth.cos(time * 1.9F + e.phase) * 0.10F;
+            float alpha = (1.0F - t) * 0.85F;
+            renderBillboardQuad(pose, x, y, z, camX, camY, camZ, 0.022F, 0.022F, 1.0F, 0.72F - t * 0.35F, 0.18F, alpha);
         }
 
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
+    }
+
+    private static void renderTexturedBillboardQuad(
+            PoseStack pose,
+            float x, float y, float z,
+            float camX, float camY, float camZ,
+            float halfW, float halfH,
+            float r, float g, float b, float a
+    ) {
+        float dx = camX - x;
+        float dz = camZ - z;
+        float yaw = (float) Math.atan2(dx, dz);
+
+        pose.pushPose();
+        pose.translate(x, y, z);
+        pose.mulPose(Axis.YP.rotation(yaw));
+        Matrix4f mat = pose.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bb.addVertex(mat, -halfW, -halfH, 0.0F).setUv(0.0F, 1.0F).setColor(r, g, b, a);
+        bb.addVertex(mat,  halfW, -halfH, 0.0F).setUv(1.0F, 1.0F).setColor(r, g, b, a);
+        bb.addVertex(mat,  halfW,  halfH, 0.0F).setUv(1.0F, 0.0F).setColor(r, g, b, a);
+        bb.addVertex(mat, -halfW,  halfH, 0.0F).setUv(0.0F, 0.0F).setColor(r, g, b, a);
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+        pose.popPose();
+    }
+
+    private static void renderRadialBillboard(
+            PoseStack pose,
+            float x, float y, float z,
+            float camX, float camY, float camZ,
+            float radius, float r, float g, float b, float centerAlpha
+    ) {
+        float dx = camX - x;
+        float dz = camZ - z;
+        float yaw = (float) Math.atan2(dx, dz);
+
+        pose.pushPose();
+        pose.translate(x, y, z);
+        pose.mulPose(Axis.YP.rotation(yaw));
+        Matrix4f mat = pose.last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
+        bb.addVertex(mat, 0.0F, 0.0F, 0.0F).setColor(r, g, b, centerAlpha);
+        int segs = 24;
+        for (int i = 0; i <= segs; i++) {
+            float a = (i / (float) segs) * Mth.TWO_PI;
+            bb.addVertex(mat, Mth.cos(a) * radius, Mth.sin(a) * radius, 0.0F).setColor(r, g, b, 0.0F);
+        }
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+        pose.popPose();
     }
 
     private static void renderBillboardQuad(
