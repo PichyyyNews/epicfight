@@ -1,14 +1,21 @@
 package yesman.epicfight.client.gui.screen;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import org.joml.Matrix4f;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -38,7 +45,7 @@ public class PassiveSkillTreeScreen extends Screen {
 
     private float panX = 0.0F;
     private float panY = 0.0F;
-    private float zoom = 0.36F;
+    private float zoom = 0.32F;
     private boolean dragging = false;
     private double dragDistance = 0.0;
     private final long openTimeNanos = System.nanoTime();
@@ -81,9 +88,25 @@ public class PassiveSkillTreeScreen extends Screen {
         guiGraphics.pose().translate(centerX, centerY, 0.0F);
         guiGraphics.pose().scale(this.zoom, this.zoom, 1.0F);
 
-        // 2. Draw strictly orthogonal (90-degree) tinted Redstone wires between connected nodes
+        // 1.5 Soft PoE2-style radial constellation aura behind every LARGE Keystone / Hub
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        for (PassiveNode node : PassiveSkillTree.getAllNodes()) {
+            if (node.getTier() == PassiveNode.Tier.LARGE) {
+                boolean isCore = PassiveSkillTree.START_NODE_ID.equals(node.getId());
+                boolean isAlloc = allocated.contains(node.getId());
+                int col = node.getBranch().getColor();
+                float ar = ((col >> 16) & 0xFF) / 255.0F;
+                float ag = ((col >> 8) & 0xFF) / 255.0F;
+                float ab = (col & 0xFF) / 255.0F;
+                float rad = isCore ? 118.0F : 92.0F;
+                float alpha = isAlloc ? 0.30F * pulse : 0.14F;
+                drawRadialAura(guiGraphics, node.getX(), node.getY(), rad, ar, ag, ab, alpha);
+            }
+        }
+
+        // 2. Draw strictly orthogonal (90-degree) tinted Redstone wires between connected nodes
         for (PassiveNode node : PassiveSkillTree.getAllNodes()) {
             for (String neighborId : node.getNeighbors()) {
                 if (node.getId().compareTo(neighborId) < 0) {
@@ -201,18 +224,18 @@ public class PassiveSkillTreeScreen extends Screen {
         }
 
         // Branch & sub-theme labels floating neatly inside each quadrant
-        drawBranchLabel(guiGraphics, "STR", 0, -68, SkillTreeBranch.STR.getColor());
-        drawBranchLabel(guiGraphics, "VIT", 0, 68, SkillTreeBranch.VIT.getColor());
-        drawBranchLabel(guiGraphics, "AGI", 72, 0, SkillTreeBranch.AGI.getColor());
-        drawBranchLabel(guiGraphics, "INT", -72, 0, SkillTreeBranch.INT.getColor());
-        drawBranchLabel(guiGraphics, "Crit Dmg", -180, -340, 0xFFFF8787);
-        drawBranchLabel(guiGraphics, "Atk Dmg", 180, -340, 0xFFFF8787);
-        drawBranchLabel(guiGraphics, "Armor", -180, 340, 0xFF8CE99A);
-        drawBranchLabel(guiGraphics, "Max HP", 180, 340, 0xFF8CE99A);
-        drawBranchLabel(guiGraphics, "Crit Rate", 340, -180, 0xFFFFE066);
-        drawBranchLabel(guiGraphics, "Atk Spd", 340, 180, 0xFFFFE066);
-        drawBranchLabel(guiGraphics, "Spell", -340, -180, 0xFF7DD3FC);
-        drawBranchLabel(guiGraphics, "Mana/CD", -340, 180, 0xFF7DD3FC);
+        drawBranchLabel(guiGraphics, "STR", 0, -82, SkillTreeBranch.STR.getColor());
+        drawBranchLabel(guiGraphics, "VIT", 0, 82, SkillTreeBranch.VIT.getColor());
+        drawBranchLabel(guiGraphics, "AGI", 86, 0, SkillTreeBranch.AGI.getColor());
+        drawBranchLabel(guiGraphics, "INT", -86, 0, SkillTreeBranch.INT.getColor());
+        drawBranchLabel(guiGraphics, "Crit Dmg", -200, -490, 0xFFFF8787);
+        drawBranchLabel(guiGraphics, "Atk Dmg", 200, -490, 0xFFFF8787);
+        drawBranchLabel(guiGraphics, "Armor", -200, 490, 0xFF8CE99A);
+        drawBranchLabel(guiGraphics, "Max HP", 200, 490, 0xFF8CE99A);
+        drawBranchLabel(guiGraphics, "Crit Rate", 490, -200, 0xFFFFE066);
+        drawBranchLabel(guiGraphics, "Atk Spd", 490, 200, 0xFFFFE066);
+        drawBranchLabel(guiGraphics, "Spell", -490, -200, 0xFF7DD3FC);
+        drawBranchLabel(guiGraphics, "Mana/CD", -490, 200, 0xFF7DD3FC);
 
         guiGraphics.pose().popPose();
 
@@ -228,7 +251,8 @@ public class PassiveSkillTreeScreen extends Screen {
         guiGraphics.renderOutline(10, 10, 176, 52, 0xFF3E4658);
         guiGraphics.drawString(this.font, "PASSIVE SKILL TREE", 18, 17, 0xFFE6C200, true);
         guiGraphics.drawString(this.font, "Skill Points: " + points, 18, 31, points > 0 ? 0xFF40C057 : 0xFFAAAAAA, true);
-        guiGraphics.drawString(this.font, "Allocated: " + unlocked + " / 292", 18, 45, 0xFF9AA4B8, true);
+        int totalSelectable = Math.max(0, PassiveSkillTree.getAllNodes().size() - 1);
+        guiGraphics.drawString(this.font, "Allocated: " + unlocked + " / " + totalSelectable, 18, 45, 0xFF9AA4B8, true);
 
         // Top-right 4-branch color legend
         int lx = this.width - 102;
@@ -351,6 +375,18 @@ public class PassiveSkillTreeScreen extends Screen {
         }
     }
 
+    private static void drawRadialAura(GuiGraphics g, float cx, float cy, float radius, float r, float gr, float b, float centerAlpha) {
+        Matrix4f mat = g.pose().last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_COLOR);
+        bb.addVertex(mat, cx, cy, 0.0F).setColor(r, gr, b, centerAlpha);
+        int segs = 24;
+        for (int i = 0; i <= segs; i++) {
+            float a = (i / (float) segs) * Mth.TWO_PI;
+            bb.addVertex(mat, cx + Mth.cos(a) * radius, cy + Mth.sin(a) * radius, 0.0F).setColor(r, gr, b, 0.0F);
+        }
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+    }
+
     private void drawBranchLabel(GuiGraphics g, String label, int x, int y, int color) {
         int w = this.font.width(label);
         g.fill(x - w / 2 - 4, y - 6, x + w / 2 + 4, y + 6, 0xCC0A0C10);
@@ -433,7 +469,7 @@ public class PassiveSkillTreeScreen extends Screen {
         if (keyCode == GLFW.GLFW_KEY_R) {
             this.panX = 0.0F;
             this.panY = 0.0F;
-            this.zoom = 0.36F;
+            this.zoom = 0.32F;
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
