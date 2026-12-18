@@ -46,7 +46,7 @@ public final class PlayerCharacterData {
             tag.putString(TAG_EYE_COLOR, EyeColor.BLACK.getId());
             tag.putString(TAG_HAIR_STYLE, HairStyle.MORNING.getId());
             tag.putString(TAG_HAIR_COLOR, HairColor.NATURAL.getId());
-            tag.putString(TAG_FACIAL_HAIR, FacialHairStyle.NONE.getId());
+            tag.putString(TAG_FACIAL_HAIR, FacialHairStyle.DEFAULT.getId());
             tag.putString(TAG_HEIGHT, CharacterHeight.MEDIUM.getId());
             tag.putBoolean(TAG_CUSTOMIZED, false);
             persistent.put(TAG_ROOT, tag);
@@ -80,7 +80,7 @@ public final class PlayerCharacterData {
 
     public static FacialHairStyle getFacialHairStyle(Player player) {
         CompoundTag tag = getOrCreateTag(player);
-        return tag.contains(TAG_FACIAL_HAIR) ? FacialHairStyle.byId(tag.getString(TAG_FACIAL_HAIR)) : FacialHairStyle.NONE;
+        return tag.contains(TAG_FACIAL_HAIR) ? FacialHairStyle.byId(tag.getString(TAG_FACIAL_HAIR)) : FacialHairStyle.DEFAULT;
     }
 
     public static CharacterHeight getHeight(Player player) {
@@ -149,7 +149,7 @@ public final class PlayerCharacterData {
     }
 
     public static FacialHairStyle getClientFacialHairStyle(UUID uuid) {
-        return CLIENT_FACIAL_HAIRS.getOrDefault(uuid, FacialHairStyle.NONE);
+        return CLIENT_FACIAL_HAIRS.getOrDefault(uuid, FacialHairStyle.DEFAULT);
     }
 
     public static CharacterHeight getClientHeight(UUID uuid) {

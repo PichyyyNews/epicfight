@@ -173,26 +173,40 @@ public final class HairStyle {
         return this.index;
     }
 
+    private static List<HairStyle> selectable() {
+        return ALL.subList(1, ALL.size());
+    }
+
+    public int getDisplayIndex() {
+        return Math.max(0, this.index - 1);
+    }
+
     public static int count() {
-        return ALL.size();
+        return selectable().size();
     }
 
     public static List<HairStyle> values() {
-        return Collections.unmodifiableList(ALL);
+        return Collections.unmodifiableList(selectable());
     }
 
     public HairStyle next() {
-        return ALL.get((this.index + 1) % ALL.size());
+        List<HairStyle> list = selectable();
+        int idx = list.indexOf(this);
+        if (idx < 0) return list.get(0);
+        return list.get((idx + 1) % list.size());
     }
 
     public HairStyle prev() {
-        return ALL.get((this.index - 1 + ALL.size()) % ALL.size());
+        List<HairStyle> list = selectable();
+        int idx = list.indexOf(this);
+        if (idx < 0) return list.get(0);
+        return list.get((idx - 1 + list.size()) % list.size());
     }
 
     public static HairStyle byId(String id) {
-        if (id == null) return MORNING;
+        if (id == null || "none".equals(id)) return MORNING;
         HairStyle found = BY_ID.get(id);
-        if (found != null) return found;
+        if (found != null && found != NONE) return found;
         if ("hc_morning".equals(id)) return MORNING;
         return MORNING;
     }

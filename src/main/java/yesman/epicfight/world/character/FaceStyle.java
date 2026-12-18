@@ -130,25 +130,39 @@ public final class FaceStyle {
         return this.index;
     }
 
+    private static List<FaceStyle> selectable() {
+        return ALL.subList(1, ALL.size());
+    }
+
+    public int getDisplayIndex() {
+        return Math.max(0, this.index - 1);
+    }
+
     public static int count() {
-        return ALL.size();
+        return selectable().size();
     }
 
     public static List<FaceStyle> values() {
-        return Collections.unmodifiableList(ALL);
+        return Collections.unmodifiableList(selectable());
     }
 
     public FaceStyle next() {
-        return ALL.get((this.index + 1) % ALL.size());
+        List<FaceStyle> list = selectable();
+        int idx = list.indexOf(this);
+        if (idx < 0) return list.get(0);
+        return list.get((idx + 1) % list.size());
     }
 
     public FaceStyle prev() {
-        return ALL.get((this.index - 1 + ALL.size()) % ALL.size());
+        List<FaceStyle> list = selectable();
+        int idx = list.indexOf(this);
+        if (idx < 0) return list.get(0);
+        return list.get((idx - 1 + list.size()) % list.size());
     }
 
     public static FaceStyle byId(String id) {
-        if (id == null) return FACE_01;
+        if (id == null || "none".equals(id)) return FACE_01;
         FaceStyle found = BY_ID.get(id);
-        return found != null ? found : FACE_01;
+        return (found != null && found != NONE) ? found : FACE_01;
     }
 }

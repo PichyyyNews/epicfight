@@ -336,8 +336,9 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 
     @Override
     public OpenMatrix4f getModelMatrix(float partialTick) {
+        float scale = PLAYER_SCALE * this.original.getScale();
         if (this.original.isAutoSpinAttack()) {
-            OpenMatrix4f mat = MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0, 0, 0, 0, partialTick, PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
+            OpenMatrix4f mat = MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0, 0, 0, 0, partialTick, scale, scale, scale);
             float yRot = MathUtils.lerpBetween(this.original.yRotO, this.original.getYRot(), partialTick);
             float xRot = MathUtils.lerpBetween(this.original.xRotO, this.original.getXRot(), partialTick);
 
@@ -348,7 +349,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 
             return mat;
         } else if (this.original.isFallFlying()) {
-            OpenMatrix4f mat = MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0, 0, 0, 0, partialTick, PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
+            OpenMatrix4f mat = MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0, 0, 0, 0, partialTick, scale, scale, scale);
             float f1 = (float)this.original.getFallFlyingTicks() + partialTick;
             float f2 = Mth.clamp(f1 * f1 / 100.0F, 0.0F, 1.0F);
 
@@ -389,7 +390,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
                 }
             }
 
-            return MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, yRot, yRot, 0, PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
+            return MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, yRot, yRot, 0, scale, scale, scale);
         } else {
             float yRotO;
             float yRot;
@@ -412,7 +413,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
                 xRot = f4;
             }
 
-            return MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, xRotO, xRot, yRotO, yRot, partialTick, PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
+            return MathUtils.getModelMatrixIntegral(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, xRotO, xRot, yRotO, yRot, partialTick, scale, scale, scale);
         }
     }
 
@@ -529,7 +530,7 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 
     @Override
     public float getScale() {
-        return PLAYER_SCALE;
+        return PLAYER_SCALE * this.original.getScale();
     }
 
     @Override

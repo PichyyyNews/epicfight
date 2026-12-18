@@ -29,7 +29,9 @@ import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
@@ -49,8 +51,9 @@ public class CharacterCreationScreen extends Screen {
     private FaceStyle selectedFace = FaceStyle.FACE_01;
     private HairStyle selectedHair = HairStyle.MORNING;
     private HairColor selectedHairColor = HairColor.NATURAL;
-    private FacialHairStyle selectedFacialHair = FacialHairStyle.NONE;
+    private FacialHairStyle selectedFacialHair = FacialHairStyle.DEFAULT;
     private CharacterHeight selectedHeight = CharacterHeight.MEDIUM;
+    private final Random random = new Random();
 
     // Interactive center camera (drag to rotate hero in place, scroll to smoothly zoom camera to face)
     private float previewYaw = 180.0F;
@@ -91,6 +94,9 @@ public class CharacterCreationScreen extends Screen {
             this.selectedHairColor = PlayerCharacterData.getClientHairColor(uuid);
             this.selectedFacialHair = PlayerCharacterData.getClientFacialHairStyle(uuid);
             this.selectedHeight = PlayerCharacterData.getClientHeight(uuid);
+            if (this.selectedFace == FaceStyle.NONE) this.selectedFace = FaceStyle.FACE_01;
+            if (this.selectedHair == HairStyle.NONE) this.selectedHair = HairStyle.MORNING;
+            if (this.selectedFacialHair == FacialHairStyle.NONE) this.selectedFacialHair = FacialHairStyle.DEFAULT;
         }
 
         if (mc != null && mc.level != null) {
@@ -237,20 +243,29 @@ public class CharacterCreationScreen extends Screen {
             }
         }
 
-        // --- BOTTOM CENTER: Confirm & Reset View buttons ---
+        // --- BOTTOM CENTER: Random, Confirm & Reset View buttons ---
         int stageLeft = lpX + LEFT_PANEL_W;
         int stageRight = rpX;
         int stageCenter = (stageLeft + stageRight) / 2;
-        int confirmW = 112;
-        int confirmH = 22;
-        int confirmX = stageCenter - confirmW / 2;
+        int confirmW = 100;
+        int randomW = 70;
+        int resetW = 22;
+        int btnGap = 6;
+        int totalW = randomW + btnGap + confirmW + btnGap + resetW;
+        int startX = stageCenter - totalW / 2;
         int confirmY = this.height - 34;
+        int confirmH = 22;
+        if (inside(mouseX, mouseY, startX, confirmY, randomW, confirmH)) {
+            this.randomizeAppearance();
+            return true;
+        }
+        int confirmX = startX + randomW + btnGap;
         if (inside(mouseX, mouseY, confirmX, confirmY, confirmW, confirmH)) {
             this.confirmAndClose();
             return true;
         }
-        int resetX = confirmX + confirmW + 8;
-        if (inside(mouseX, mouseY, resetX, confirmY, 22, confirmH)) {
+        int resetX = confirmX + confirmW + btnGap;
+        if (inside(mouseX, mouseY, resetX, confirmY, resetW, confirmH)) {
             this.previewYaw = 180.0F;
             this.previewPitch = 0.0F;
             this.previewZoom = 1.0F;
@@ -288,6 +303,23 @@ public class CharacterCreationScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         this.previewZoom = Mth.clamp(this.previewZoom + (float) scrollY * 0.14F, 0.6F, 2.5F);
         return true;
+    }
+
+    private void randomizeAppearance() {
+        SkinTone[] tones = SkinTone.values();
+        List<FaceStyle> faces = FaceStyle.values();
+        List<HairStyle> hairs = HairStyle.values();
+        List<FacialHairStyle> beards = FacialHairStyle.values();
+        HairColor[] colors = HairColor.values();
+        CharacterHeight[] heights = CharacterHeight.values();
+
+        this.selectedTone = tones[this.random.nextInt(tones.length)];
+        this.selectedFace = faces.get(this.random.nextInt(faces.size()));
+        this.selectedHair = hairs.get(this.random.nextInt(hairs.size()));
+        this.selectedFacialHair = beards.get(this.random.nextInt(beards.size()));
+        this.selectedHairColor = colors[this.random.nextInt(colors.length)];
+        this.selectedHeight = heights[this.random.nextInt(heights.length)];
+        this.syncPreviewAppearances();
     }
 
     private void confirmAndClose() {
@@ -394,15 +426,15 @@ public class CharacterCreationScreen extends Screen {
         }
 
         hoveredTooltip = drawHeadSelector(guiGraphics, rCenter, pTop + 24, "FACE",
-                (this.selectedFace.getIndex() + 1) + "/" + FaceStyle.count(),
+                (this.selectedFace.getDisplayIndex() + 1) + "/" + FaceStyle.count(),
                 this.selectedFace.getDisplayName(), this.facePreviewEntity, mouseX, mouseY, hoveredTooltip);
 
         hoveredTooltip = drawHeadSelector(guiGraphics, rCenter, pTop + 82, "HAIR",
-                (this.selectedHair.getIndex() + 1) + "/" + HairStyle.count(),
+                (this.selectedHair.getDisplayIndex() + 1) + "/" + HairStyle.count(),
                 this.selectedHair.getDisplayName(), this.hairPreviewEntity, mouseX, mouseY, hoveredTooltip);
 
         hoveredTooltip = drawHeadSelector(guiGraphics, rCenter, pTop + 140, "BEARD",
-                (this.selectedFacialHair.getIndex() + 1) + "/" + FacialHairStyle.count(),
+                (this.selectedFacialHair.getDisplayIndex() + 1) + "/" + FacialHairStyle.count(),
                 this.selectedFacialHair.getDisplayName(), this.beardPreviewEntity, mouseX, mouseY, hoveredTooltip);
 
         // Hair/Beard Color Swatches (2x7)
@@ -425,21 +457,35 @@ public class CharacterCreationScreen extends Screen {
             guiGraphics.renderOutline(sx, sy, SWATCH_SIZE, SWATCH_SIZE, c == this.selectedHairColor ? 0xFFE6C200 : (hovered ? 0xFFFFFFFF : 0xFF3A4254));
         }
 
-        // 5. BOTTOM CENTER: Confirm button + Reset View + Control Hint
-        int confirmW = 112;
+        // 5. BOTTOM CENTER: Random + Confirm + Reset View + Control Hint
+        int confirmW = 100;
+        int randomW = 70;
+        int resetW = 22;
+        int btnGap = 6;
+        int totalW = randomW + btnGap + confirmW + btnGap + resetW;
+        int startX = stageCenter - totalW / 2;
         int confirmH = 22;
-        int confirmX = stageCenter - confirmW / 2;
         int confirmY = this.height - 34;
+
+        boolean randomHover = inside(mouseX, mouseY, startX, confirmY, randomW, confirmH);
+        guiGraphics.fill(startX, confirmY, startX + randomW, confirmY + confirmH, randomHover ? 0xFF283750 : 0xFF161E2E);
+        guiGraphics.renderOutline(startX, confirmY, randomW, confirmH, randomHover ? 0xFF9AC5FF : 0xFF4B6288);
+        guiGraphics.drawCenteredString(this.font, "RANDOM", startX + randomW / 2, confirmY + 7, randomHover ? 0xFFFFFFFF : 0xFFBBD6FF);
+        if (randomHover) {
+            hoveredTooltip = Component.literal("Randomize Appearance");
+        }
+
+        int confirmX = startX + randomW + btnGap;
         boolean confirmHover = inside(mouseX, mouseY, confirmX, confirmY, confirmW, confirmH);
         guiGraphics.fill(confirmX, confirmY, confirmX + confirmW, confirmY + confirmH, confirmHover ? 0xFF4C3D12 : 0xFF31280E);
         guiGraphics.renderOutline(confirmX, confirmY, confirmW, confirmH, confirmHover ? 0xFFFFE066 : 0xFFE6C200);
         guiGraphics.drawCenteredString(this.font, "CONFIRM", confirmX + confirmW / 2, confirmY + 7, confirmHover ? 0xFFFFFFFF : 0xFFFFE066);
 
-        int resetX = confirmX + confirmW + 8;
-        boolean resetHover = inside(mouseX, mouseY, resetX, confirmY, 22, confirmH);
-        guiGraphics.fill(resetX, confirmY, resetX + 22, confirmY + confirmH, resetHover ? 0xFF283145 : 0xFF151924);
-        guiGraphics.renderOutline(resetX, confirmY, 22, confirmH, resetHover ? 0xFFFFFFFF : 0xFF485269);
-        guiGraphics.drawCenteredString(this.font, "R", resetX + 11, confirmY + 7, 0xFFD8DFEE);
+        int resetX = confirmX + confirmW + btnGap;
+        boolean resetHover = inside(mouseX, mouseY, resetX, confirmY, resetW, confirmH);
+        guiGraphics.fill(resetX, confirmY, resetX + resetW, confirmY + confirmH, resetHover ? 0xFF283145 : 0xFF151924);
+        guiGraphics.renderOutline(resetX, confirmY, resetW, confirmH, resetHover ? 0xFFFFFFFF : 0xFF485269);
+        guiGraphics.drawCenteredString(this.font, "R", resetX + resetW / 2, confirmY + 7, 0xFFD8DFEE);
         if (resetHover) {
             hoveredTooltip = Component.literal("Reset Camera");
         }
