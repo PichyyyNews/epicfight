@@ -1,26 +1,26 @@
 package yesman.epicfight.world.character;
 
 public enum SkinTone {
-    PALE_WHITE("pale_white", "ขาวซีด", 1.15F, 1.12F, 1.12F),
-    FAIR_WHITE("fair_white", "ขาวนวล", 1.08F, 1.03F, 0.98F),
-    NORMAL("normal", "ปกติ", 1.00F, 1.00F, 1.00F),
-    DARK("dark", "ผิวเข้ม", 0.68F, 0.54F, 0.45F),
-    GREEN("green", "เขียว", 0.55F, 0.92F, 0.50F),
-    BLUE("blue", "ฟ้า", 0.52F, 0.78F, 1.05F),
-    GREY("grey", "เทา", 0.65F, 0.67F, 0.72F);
+    PALE_WHITE("pale_white", "Pale White", 252, 232, 224),
+    FAIR_WHITE("fair_white", "Fair White", 248, 214, 188),
+    NORMAL("normal", "Normal", 232, 182, 146),
+    DARK("dark", "Dark", 142, 96, 70),
+    GREEN("green", "Green", 122, 186, 108),
+    BLUE("blue", "Blue", 118, 172, 228),
+    GREY("grey", "Grey", 162, 168, 176);
 
     private final String id;
     private final String displayName;
-    private final float r;
-    private final float g;
-    private final float b;
+    private final int targetR;
+    private final int targetG;
+    private final int targetB;
 
-    SkinTone(String id, String displayName, float r, float g, float b) {
+    SkinTone(String id, String displayName, int targetR, int targetG, int targetB) {
         this.id = id;
         this.displayName = displayName;
-        this.r = r;
-        this.g = g;
-        this.b = b;
+        this.targetR = targetR;
+        this.targetG = targetG;
+        this.targetB = targetB;
     }
 
     public String getId() {
@@ -31,16 +31,16 @@ public enum SkinTone {
         return this.displayName;
     }
 
-    public float getR() {
-        return this.r;
+    public int getTargetR() {
+        return this.targetR;
     }
 
-    public float getG() {
-        return this.g;
+    public int getTargetG() {
+        return this.targetG;
     }
 
-    public float getB() {
-        return this.b;
+    public int getTargetB() {
+        return this.targetB;
     }
 
     public static SkinTone byId(String id) {

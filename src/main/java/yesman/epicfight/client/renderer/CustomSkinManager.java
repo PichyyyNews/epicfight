@@ -24,13 +24,13 @@ public final class CustomSkinManager {
     }
 
     public static ResourceLocation getSkinTexture(SkinTone tone) {
-        if (tone == null || tone == SkinTone.NORMAL) {
+        if (tone == null) {
             return BASE_SKIN;
         }
-        return CACHE.computeIfAbsent(tone, CustomSkinManager::createTintedSkin);
+        return CACHE.computeIfAbsent(tone, CustomSkinManager::createRecoloredSkin);
     }
 
-    private static ResourceLocation createTintedSkin(SkinTone tone) {
+    private static ResourceLocation createRecoloredSkin(SkinTone tone) {
         try {
             Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(BASE_SKIN);
             if (res.isEmpty()) {
@@ -43,9 +43,15 @@ public final class CustomSkinManager {
                         int abgr = image.getPixelRGBA(x, y);
                         int a = FastColor.ABGR32.alpha(abgr);
                         if (a > 0) {
-                            int r = Mth.clamp(Math.round(FastColor.ABGR32.red(abgr) * tone.getR()), 0, 255);
-                            int g = Mth.clamp(Math.round(FastColor.ABGR32.green(abgr) * tone.getG()), 0, 255);
-                            int b = Mth.clamp(Math.round(FastColor.ABGR32.blue(abgr) * tone.getB()), 0, 255);
+                            int srcR = FastColor.ABGR32.red(abgr);
+                            int srcG = FastColor.ABGR32.green(abgr);
+                            int srcB = FastColor.ABGR32.blue(abgr);
+                            // Convert to grayscale luminance first (foliage-style), then apply target skin tone
+                            float lum = (0.299F * srcR + 0.587F * srcG + 0.114F * srcB) / 255.0F;
+                            float shade = Mth.clamp(lum * 1.25F, 0.0F, 1.0F);
+                            int r = Mth.clamp(Math.round(tone.getTargetR() * shade), 0, 255);
+                            int g = Mth.clamp(Math.round(tone.getTargetG() * shade), 0, 255);
+                            int b = Mth.clamp(Math.round(tone.getTargetB() * shade), 0, 255);
                             image.setPixelRGBA(x, y, FastColor.ABGR32.color(a, b, g, r));
                         }
                     }

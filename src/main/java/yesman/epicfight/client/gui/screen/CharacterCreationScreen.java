@@ -59,7 +59,7 @@ public class CharacterCreationScreen extends Screen {
         }
 
         // Confirm button
-        this.addRenderableWidget(Button.builder(Component.literal("ตกลง (Confirm)"), btn -> {
+        this.addRenderableWidget(Button.builder(Component.literal("Confirm"), btn -> {
             if (this.minecraft != null && this.minecraft.player != null) {
                 PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), this.selectedTone, true, true);
                 EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId()));
@@ -84,17 +84,17 @@ public class CharacterCreationScreen extends Screen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        guiGraphics.fill(0, 0, this.width, this.height, 0xCC090B10);
+        this.renderMenuBackground(guiGraphics);
 
         int panelW = 360;
         int panelH = 230;
         int left = (this.width - panelW) / 2;
         int top = (this.height - panelH) / 2;
 
-        // RPG Panel
-        guiGraphics.fill(left, top, left + panelW, top + panelH, 0xEE141822);
-        guiGraphics.renderOutline(left, top, panelW, panelH, 0xFF555D6E);
-        guiGraphics.drawCenteredString(this.font, "สร้างตัวละคร - เลือกสีผิว (Skin Tone)", left + panelW / 2, top + 12, 0xFFE6C200);
+        // Minecraft-style Panel
+        guiGraphics.fill(left, top, left + panelW, top + panelH, 0xCC101010);
+        guiGraphics.renderOutline(left, top, panelW, panelH, 0xFF8B8B8B);
+        guiGraphics.drawCenteredString(this.font, "Character Customization - Skin Tone", left + panelW / 2, top + 12, 0xFFFFFFFF);
 
         // 3D Entity Preview box
         int previewLeft = left + 175;
