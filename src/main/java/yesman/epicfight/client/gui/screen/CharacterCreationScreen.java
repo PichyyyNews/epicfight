@@ -1,10 +1,12 @@
 package yesman.epicfight.client.gui.screen;
 
+import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -16,9 +18,14 @@ import yesman.epicfight.network.client.CPSetSkinTone;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.UUID;
+
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public class CharacterCreationScreen extends Screen {
     private SkinTone selectedTone = SkinTone.NORMAL;
+    private final Map<SkinTone, RemotePlayer> previewEntities = new EnumMap<>(SkinTone.class);
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -40,22 +47,29 @@ public class CharacterCreationScreen extends Screen {
             this.selectedTone = PlayerCharacterData.getClientSkinTone(mc.player.getUUID());
         }
 
-        int panelW = 360;
-        int panelH = 230;
+        if (mc != null && mc.level != null) {
+            this.previewEntities.clear();
+            for (SkinTone tone : SkinTone.values()) {
+                UUID previewUuid = UUID.nameUUIDFromBytes(("epicfight_preview_" + tone.getId()).getBytes());
+                RemotePlayer dummy = new RemotePlayer(mc.level, new GameProfile(previewUuid, tone.getDisplayName()));
+                PlayerCharacterData.updateClient(previewUuid, tone, true, false);
+                this.previewEntities.put(tone, dummy);
+            }
+        }
+
+        int panelW = 400;
+        int panelH = 240;
         int left = (this.width - panelW) / 2;
         int top = (this.height - panelH) / 2;
 
         SkinTone[] tones = SkinTone.values();
-        int btnX = left + 20;
-        int btnY = top + 40;
+        int btnX = left + 44;
+        int btnY = top + 36;
         for (int i = 0; i < tones.length; i++) {
             SkinTone tone = tones[i];
             this.addRenderableWidget(Button.builder(Component.literal(tone.getDisplayName()), btn -> {
                 this.selectedTone = tone;
-                if (this.minecraft != null && this.minecraft.player != null) {
-                    PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), tone, false, true);
-                }
-            }).bounds(btnX, btnY + i * 22, 130, 18).build());
+            }).bounds(btnX, btnY + i * 26, 120, 20).build());
         }
 
         // Confirm button
@@ -65,7 +79,7 @@ public class CharacterCreationScreen extends Screen {
                 EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId()));
             }
             this.onClose();
-        }).bounds(left + panelW - 150, top + panelH - 32, 130, 22).build());
+        }).bounds(left + panelW - 160, top + panelH - 32, 140, 22).build());
     }
 
     @Override
@@ -86,8 +100,8 @@ public class CharacterCreationScreen extends Screen {
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.renderMenuBackground(guiGraphics);
 
-        int panelW = 360;
-        int panelH = 230;
+        int panelW = 400;
+        int panelH = 240;
         int left = (this.width - panelW) / 2;
         int top = (this.height - panelH) / 2;
 
@@ -96,26 +110,48 @@ public class CharacterCreationScreen extends Screen {
         guiGraphics.renderOutline(left, top, panelW, panelH, 0xFF8B8B8B);
         guiGraphics.drawCenteredString(this.font, "Character Customization - Skin Tone", left + panelW / 2, top + 12, 0xFFFFFFFF);
 
-        // 3D Entity Preview box
-        int previewLeft = left + 175;
-        int previewTop = top + 36;
+        // Mini 3D Display Entity per Skin Tone
+        SkinTone[] tones = SkinTone.values();
+        for (int i = 0; i < tones.length; i++) {
+            SkinTone tone = tones[i];
+            int boxLeft = left + 16;
+            int boxTop = top + 34 + i * 26;
+            int boxRight = boxLeft + 24;
+            int boxBottom = boxTop + 24;
+            int borderColor = (tone == this.selectedTone) ? 0xFFE6C200 : 0xFF4A4A4A;
+            guiGraphics.fill(boxLeft, boxTop, boxRight, boxBottom, 0xFF0A0A0A);
+            guiGraphics.renderOutline(boxLeft, boxTop, 24, 24, borderColor);
+
+            RemotePlayer dummy = this.previewEntities.get(tone);
+            if (dummy != null) {
+                InventoryScreen.renderEntityInInventoryFollowsMouse(
+                        guiGraphics, boxLeft, boxTop, boxRight, boxBottom,
+                        11, 0.0625F, mouseX, mouseY, dummy
+                );
+            }
+        }
+
+        // Large 3D Entity Preview box on the right
+        int previewLeft = left + 185;
+        int previewTop = top + 34;
         int previewRight = left + panelW - 20;
         int previewBottom = top + panelH - 42;
         guiGraphics.fill(previewLeft, previewTop, previewRight, previewBottom, 0xFF0C0E14);
-        guiGraphics.renderOutline(previewLeft, previewTop, previewRight - previewLeft, previewBottom - previewTop, 0xFF3A404D);
+        guiGraphics.renderOutline(previewLeft, previewTop, previewRight - previewLeft, previewBottom - previewTop, 0xFF555D6E);
 
-        if (this.minecraft != null && this.minecraft.player != null) {
+        RemotePlayer selectedDummy = this.previewEntities.get(this.selectedTone);
+        if (selectedDummy != null) {
             InventoryScreen.renderEntityInInventoryFollowsMouse(
                     guiGraphics,
                     previewLeft,
                     previewTop,
                     previewRight,
                     previewBottom,
-                    58,
+                    62,
                     0.0625F,
                     mouseX,
                     mouseY,
-                    this.minecraft.player
+                    selectedDummy
             );
         }
 
