@@ -103,6 +103,7 @@ public final class PlayerCharacterData {
     }
 
     public static void setAppearance(Player player, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair, HairColor hairColor, FacialHairStyle facialHair, CharacterHeight height) {
+        CharacterHeight resolvedHeight = CharacterRace.fromSkinTone(tone).resolveHeight(height);
         CompoundTag tag = getOrCreateTag(player);
         tag.putString(TAG_SKIN_TONE, tone.getId());
         tag.putString(TAG_FACE_STYLE, face.getId());
@@ -110,7 +111,7 @@ public final class PlayerCharacterData {
         tag.putString(TAG_HAIR_STYLE, hair.getId());
         tag.putString(TAG_HAIR_COLOR, hairColor.getId());
         tag.putString(TAG_FACIAL_HAIR, facialHair.getId());
-        tag.putString(TAG_HEIGHT, height.getId());
+        tag.putString(TAG_HEIGHT, resolvedHeight.getId());
         tag.putBoolean(TAG_CUSTOMIZED, true);
         applyHeight(player);
     }

@@ -10,6 +10,7 @@ import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.ManagedCustomPacketPayload;
 import yesman.epicfight.network.server.SPSkinToneSync;
 import yesman.epicfight.world.character.CharacterHeight;
+import yesman.epicfight.world.character.CharacterRace;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.FacialHairStyle;
@@ -58,7 +59,7 @@ public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeCol
             HairStyle hair = HairStyle.byId(this.hairStyleId);
             HairColor hairColor = HairColor.byId(this.hairColorId);
             FacialHairStyle facialHair = FacialHairStyle.byId(this.facialHairId);
-            CharacterHeight height = CharacterHeight.byId(this.heightId);
+            CharacterHeight height = CharacterRace.fromSkinTone(tone).resolveHeight(CharacterHeight.byId(this.heightId));
             PlayerCharacterData.setAppearance(serverPlayer, tone, face, eyeColor, hair, hairColor, facialHair, height);
             EpicFightNetworkManager.sendToAllPlayerTrackingThisEntityWithSelf(
                     new SPSkinToneSync(serverPlayer.getUUID(), tone.getId(), face.getId(), eyeColor.getId(), hair.getId(), hairColor.getId(), facialHair.getId(), height.getId(), true),

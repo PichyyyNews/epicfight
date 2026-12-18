@@ -97,7 +97,7 @@ public class CharacterCreationScreen extends Screen {
             this.selectedHair = PlayerCharacterData.getClientHairStyle(uuid);
             this.selectedHairColor = PlayerCharacterData.getClientHairColor(uuid);
             this.selectedFacialHair = PlayerCharacterData.getClientFacialHairStyle(uuid);
-            this.selectedHeight = PlayerCharacterData.getClientHeight(uuid);
+            this.selectedHeight = CharacterRace.fromSkinTone(this.selectedTone).resolveHeight(PlayerCharacterData.getClientHeight(uuid));
             if (this.selectedFace == FaceStyle.NONE) this.selectedFace = FaceStyle.FACE_01;
             if (this.selectedHair == HairStyle.NONE) this.selectedHair = HairStyle.MORNING;
         }
@@ -204,6 +204,7 @@ public class CharacterCreationScreen extends Screen {
                 if (!clicked.getSkinTones().contains(this.selectedTone)) {
                     this.selectedTone = clicked.getDefaultTone();
                 }
+                this.selectedHeight = clicked.resolveHeight(this.selectedHeight);
                 this.syncPreviewAppearances();
                 return true;
             }
@@ -225,16 +226,18 @@ public class CharacterCreationScreen extends Screen {
             }
         }
 
-        // --- LEFT PANEL: Height buttons ---
+        // --- LEFT PANEL: Height buttons (disabled when race locks height) ---
         int heightY = toneBarY + HUMAN_SWATCH + 22;
-        CharacterHeight[] heights = CharacterHeight.values();
-        for (int i = 0; i < heights.length; i++) {
-            int bx = lpX + 12;
-            int by = heightY + i * 22;
-            if (inside(mouseX, mouseY, bx, by, LEFT_PANEL_W - 24, 18)) {
-                this.selectedHeight = heights[i];
-                this.syncPreviewAppearances();
-                return true;
+        if (activeRace.getLockedHeight() == null) {
+            CharacterHeight[] heights = CharacterHeight.values();
+            for (int i = 0; i < heights.length; i++) {
+                int bx = lpX + 12;
+                int by = heightY + i * 22;
+                if (inside(mouseX, mouseY, bx, by, LEFT_PANEL_W - 24, 18)) {
+                    this.selectedHeight = heights[i];
+                    this.syncPreviewAppearances();
+                    return true;
+                }
             }
         }
 
@@ -345,7 +348,7 @@ public class CharacterCreationScreen extends Screen {
         this.selectedHair = hairs.get(this.random.nextInt(hairs.size()));
         this.selectedFacialHair = beards.get(this.random.nextInt(beards.size()));
         this.selectedHairColor = colors[this.random.nextInt(colors.length)];
-        this.selectedHeight = heights[this.random.nextInt(heights.length)];
+        this.selectedHeight = race.resolveHeight(heights[this.random.nextInt(heights.length)]);
         this.syncPreviewAppearances();
     }
 
@@ -452,19 +455,24 @@ public class CharacterCreationScreen extends Screen {
         }
 
         int heightY = toneBarY + HUMAN_SWATCH + 10;
-        guiGraphics.drawCenteredString(this.font, "HEIGHT", lpX + LEFT_PANEL_W / 2, heightY, 0xFFAAB4C8);
+        CharacterHeight lockedH = activeRace.getLockedHeight();
+        guiGraphics.drawCenteredString(this.font, lockedH != null ? "HEIGHT (LOCKED)" : "HEIGHT", lpX + LEFT_PANEL_W / 2, heightY, lockedH != null ? 0xFF8C97B2 : 0xFFAAB4C8);
         CharacterHeight[] heights = CharacterHeight.values();
         for (int i = 0; i < heights.length; i++) {
             CharacterHeight h = heights[i];
             int bx = lpX + 12;
             int by = heightY + 12 + i * 22;
             int bw = LEFT_PANEL_W - 24;
-            boolean hovered = inside(mouseX, mouseY, bx, by, bw, 18);
+            boolean disabled = lockedH != null && h != lockedH;
+            boolean hovered = !disabled && inside(mouseX, mouseY, bx, by, bw, 18);
             boolean selected = h == this.selectedHeight;
-            guiGraphics.fill(bx, by, bx + bw, by + 18, selected ? 0xFF2B2412 : (hovered ? 0xFF1E2433 : 0xFF121620));
-            guiGraphics.renderOutline(bx, by, bw, 18, selected ? 0xFFE6C200 : (hovered ? 0xFF9AA6C0 : 0xFF363E4F));
+            int bg = disabled ? 0xFF0A0C12 : (selected ? 0xFF2B2412 : (hovered ? 0xFF1E2433 : 0xFF121620));
+            int border = disabled ? 0xFF222733 : (selected ? 0xFFE6C200 : (hovered ? 0xFF9AA6C0 : 0xFF363E4F));
+            int textCol = disabled ? 0xFF4A5368 : (selected ? 0xFFE6C200 : 0xFFD8DFEE);
+            guiGraphics.fill(bx, by, bx + bw, by + 18, bg);
+            guiGraphics.renderOutline(bx, by, bw, 18, border);
             String label = h.getDisplayName() + " (" + Math.round(h.getScale() * 100) + "%)";
-            drawScaledCenteredString(guiGraphics, label, bx + bw / 2, by + 6, selected ? 0xFFE6C200 : 0xFFD8DFEE, 0.78F);
+            drawScaledCenteredString(guiGraphics, label, bx + bw / 2, by + 6, textCol, 0.78F);
         }
 
         // 4. RIGHT PANEL: Visual Head Previews for Face, Hair, Beard + Hair Color
