@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import yesman.epicfight.client.renderer.CustomSkinManager;
+import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
@@ -21,7 +22,8 @@ public class MixinAbstractClientPlayer {
             AbstractClientPlayer self = (AbstractClientPlayer) (Object) this;
             SkinTone tone = PlayerCharacterData.getClientSkinTone(self.getUUID());
             FaceStyle face = PlayerCharacterData.getClientFaceStyle(self.getUUID());
-            ResourceLocation skinLoc = CustomSkinManager.getSkinTexture(tone, face);
+            EyeColor eyeColor = PlayerCharacterData.getClientEyeColor(self.getUUID());
+            ResourceLocation skinLoc = CustomSkinManager.getSkinTexture(tone, face, eyeColor);
             cir.setReturnValue(new PlayerSkin(
                     skinLoc,
                     original.textureUrl(),

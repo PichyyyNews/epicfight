@@ -8,13 +8,14 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import yesman.epicfight.network.ManagedCustomPacketPayload;
+import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
 import java.util.UUID;
 
-public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyleId, boolean customized) implements ManagedCustomPacketPayload {
+public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyleId, String eyeColorId, boolean customized) implements ManagedCustomPacketPayload {
     public static final StreamCodec<ByteBuf, SPSkinToneSync> STREAM_CODEC = StreamCodec.composite(
             UUIDUtil.STREAM_CODEC,
             SPSkinToneSync::playerUuid,
@@ -22,6 +23,8 @@ public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyl
             SPSkinToneSync::skinToneId,
             ByteBufCodecs.STRING_UTF8,
             SPSkinToneSync::faceStyleId,
+            ByteBufCodecs.STRING_UTF8,
+            SPSkinToneSync::eyeColorId,
             ByteBufCodecs.BOOL,
             SPSkinToneSync::customized,
             SPSkinToneSync::new
@@ -35,7 +38,14 @@ public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyl
     public void handle(IPayloadContext context) {
         Minecraft mc = Minecraft.getInstance();
         boolean isLocal = context.player() != null && context.player().getUUID().equals(this.playerUuid);
-        PlayerCharacterData.updateClient(this.playerUuid, SkinTone.byId(this.skinToneId), FaceStyle.byId(this.faceStyleId), this.customized, isLocal);
+        PlayerCharacterData.updateClient(
+                this.playerUuid,
+                SkinTone.byId(this.skinToneId),
+                FaceStyle.byId(this.faceStyleId),
+                EyeColor.byId(this.eyeColorId),
+                this.customized,
+                isLocal
+        );
         if (isLocal && !this.customized && mc.screen == null) {
             mc.setScreen(new yesman.epicfight.client.gui.screen.CharacterCreationScreen());
         }

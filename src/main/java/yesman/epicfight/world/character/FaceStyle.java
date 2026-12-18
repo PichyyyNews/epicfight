@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import yesman.epicfight.main.EpicFightMod;
 
 public enum FaceStyle {
+    NONE("none", "None", null),
     SHARP_EYES("face_1", "Sharp Eyes", EpicFightMod.identifier("textures/entity/faces/face_1.png"));
 
     private final String id;

@@ -17,6 +17,7 @@ import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.client.CPSetSkinTone;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
+import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
@@ -34,9 +35,9 @@ public class CharacterCreationScreen extends Screen {
 
     private SkinTone selectedTone = SkinTone.NORMAL;
     private FaceStyle selectedFace = FaceStyle.SHARP_EYES;
+    private EyeColor selectedEyeColor = EyeColor.BLACK;
     private final Map<SkinTone, RemotePlayer> tonePreviewEntities = new EnumMap<>(SkinTone.class);
     private RemotePlayer largePreviewEntity;
-    private Button faceButton;
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -57,6 +58,7 @@ public class CharacterCreationScreen extends Screen {
         if (mc != null && mc.player != null) {
             this.selectedTone = PlayerCharacterData.getClientSkinTone(mc.player.getUUID());
             this.selectedFace = PlayerCharacterData.getClientFaceStyle(mc.player.getUUID());
+            this.selectedEyeColor = PlayerCharacterData.getClientEyeColor(mc.player.getUUID());
         }
 
         if (mc != null && mc.level != null) {
@@ -65,34 +67,44 @@ public class CharacterCreationScreen extends Screen {
                 UUID previewUuid = UUID.nameUUIDFromBytes(("epicfight_preview_" + tone.getId()).getBytes());
                 RemotePlayer dummy = new RemotePlayer(mc.level, new GameProfile(previewUuid, ""));
                 dummy.setCustomNameVisible(false);
-                PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, true, false);
+                PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, this.selectedEyeColor, true, false);
                 this.tonePreviewEntities.put(tone, dummy);
             }
 
             UUID largeUuid = UUID.nameUUIDFromBytes("epicfight_preview_large".getBytes());
             this.largePreviewEntity = new RemotePlayer(mc.level, new GameProfile(largeUuid, ""));
             this.largePreviewEntity.setCustomNameVisible(false);
-            PlayerCharacterData.updateClient(largeUuid, this.selectedTone, this.selectedFace, true, false);
+            PlayerCharacterData.updateClient(largeUuid, this.selectedTone, this.selectedFace, this.selectedEyeColor, true, false);
         }
 
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
 
-        // Face selector button on right column below preview
-        this.faceButton = this.addRenderableWidget(Button.builder(
+        // Face selector button
+        this.addRenderableWidget(Button.builder(
                 Component.literal("Face: " + this.selectedFace.getDisplayName()),
                 btn -> {
                     this.selectedFace = this.selectedFace.next();
                     btn.setMessage(Component.literal("Face: " + this.selectedFace.getDisplayName()));
                     this.syncPreviewAppearances();
                 }
-        ).bounds(left + PANEL_W - 195, top + PANEL_H - 60, 175, 20).build());
+        ).bounds(left + PANEL_W - 195, top + PANEL_H - 82, 175, 20).build());
+
+        // Eye Color selector button
+        this.addRenderableWidget(Button.builder(
+                Component.literal("Eye Color: " + this.selectedEyeColor.getDisplayName()),
+                btn -> {
+                    this.selectedEyeColor = this.selectedEyeColor.next();
+                    btn.setMessage(Component.literal("Eye Color: " + this.selectedEyeColor.getDisplayName()));
+                    this.syncPreviewAppearances();
+                }
+        ).bounds(left + PANEL_W - 195, top + PANEL_H - 58, 175, 20).build());
 
         // Confirm button
         this.addRenderableWidget(Button.builder(Component.literal("Confirm"), btn -> {
             if (this.minecraft != null && this.minecraft.player != null) {
-                PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), this.selectedTone, this.selectedFace, true, true);
-                EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId(), this.selectedFace.getId()));
+                PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), this.selectedTone, this.selectedFace, this.selectedEyeColor, true, true);
+                EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId(), this.selectedFace.getId(), this.selectedEyeColor.getId()));
             }
             this.onClose();
         }).bounds(left + PANEL_W - 195, top + PANEL_H - 32, 175, 22).build());
@@ -101,10 +113,10 @@ public class CharacterCreationScreen extends Screen {
     private void syncPreviewAppearances() {
         for (SkinTone tone : SkinTone.values()) {
             UUID previewUuid = UUID.nameUUIDFromBytes(("epicfight_preview_" + tone.getId()).getBytes());
-            PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, true, false);
+            PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, this.selectedEyeColor, true, false);
         }
         if (this.largePreviewEntity != null) {
-            PlayerCharacterData.updateClient(this.largePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, true, false);
+            PlayerCharacterData.updateClient(this.largePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, this.selectedEyeColor, true, false);
         }
     }
 
@@ -201,7 +213,7 @@ public class CharacterCreationScreen extends Screen {
         int previewLeft = left + PANEL_W - 195;
         int previewTop = top + 34;
         int previewRight = left + PANEL_W - 20;
-        int previewBottom = top + PANEL_H - 68;
+        int previewBottom = top + PANEL_H - 90;
         guiGraphics.fill(previewLeft, previewTop, previewRight, previewBottom, 0xFF0C0E14);
         guiGraphics.renderOutline(previewLeft, previewTop, previewRight - previewLeft, previewBottom - previewTop, 0xFF555D6E);
         guiGraphics.drawCenteredString(this.font, this.selectedTone.getDisplayName(), (previewLeft + previewRight) / 2, previewTop + 8, 0xFFE6C200);
@@ -221,7 +233,7 @@ public class CharacterCreationScreen extends Screen {
                     previewTop,
                     previewRight,
                     previewBottom,
-                    58,
+                    50,
                     0.0625F,
                     (float) mouseX,
                     (float) mouseY,
