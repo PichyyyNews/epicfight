@@ -15,8 +15,12 @@ import yesman.epicfight.main.EpicFightMod;
 
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public final class CustomHudOverlay {
-    private static final ResourceLocation BAR_BACKGROUND = ResourceLocation.withDefaultNamespace("boss_bar/white_background");
-    private static final ResourceLocation BAR_PROGRESS = ResourceLocation.withDefaultNamespace("boss_bar/white_progress");
+    private static final ResourceLocation XP_BACKGROUND = ResourceLocation.withDefaultNamespace("hud/experience_bar_background");
+    private static final ResourceLocation XP_PROGRESS = ResourceLocation.withDefaultNamespace("hud/experience_bar_progress");
+
+    private static final ResourceLocation ICON_HEART = ResourceLocation.withDefaultNamespace("hud/heart/full");
+    private static final ResourceLocation ICON_FOOD = ResourceLocation.withDefaultNamespace("hud/food_full");
+    private static final ResourceLocation ICON_STAMINA = ResourceLocation.withDefaultNamespace("hud/air");
 
     private static final int SPRITE_W = 182;
     private static final int SPRITE_H = 5;
@@ -54,33 +58,44 @@ public final class CustomHudOverlay {
         displayedHealthRatio = Mth.lerp(easeFactor, displayedHealthRatio, targetHealthRatio);
         displayedFoodRatio = Mth.lerp(easeFactor, displayedFoodRatio, targetFoodRatio);
 
-        // 1. Health bar (Heatmap: Green -> Yellow -> Red)
+        // 1. Health bar (XP tile + Heatmap + Heart icon)
         int healthY = HUD_Y;
-        int healthW = 140;
-        int healthH = 8;
+        int healthW = 136;
+        int healthH = 9;
+        drawIconBox(guiGraphics, HUD_X, healthY, 13, ICON_HEART);
+        int barX = HUD_X + 16;
         int healthColor = getHeatmapColor(displayedHealthRatio);
-        drawMinecraftBar(guiGraphics, HUD_X, healthY, healthW, healthH, displayedHealthRatio, healthColor);
+        drawXpStyledBar(guiGraphics, barX, healthY + 2, healthW, healthH, displayedHealthRatio, healthColor);
         int shownHealth = Math.round(displayedHealthRatio * player.getMaxHealth());
         int maxHealth = Math.round(player.getMaxHealth());
-        drawBarText(guiGraphics, minecraft, shownHealth + "/" + maxHealth, HUD_X + healthW / 2, healthY + 1, 0.65F);
+        drawBarText(guiGraphics, minecraft, shownHealth + "/" + maxHealth, barX + healthW / 2, healthY + 3, 0.68F);
 
-        // 2. Food bar (Warm Brown/Amber)
-        int foodY = healthY + 11;
-        int foodW = 95;
-        int foodH = 6;
-        drawMinecraftBar(guiGraphics, HUD_X, foodY, foodW, foodH, displayedFoodRatio, 0xFFB87000);
+        // 2. Food bar (XP tile + Warm Brown + Food icon)
+        int foodY = healthY + 16;
+        int foodW = 92;
+        int foodH = 7;
+        drawIconBox(guiGraphics, HUD_X, foodY, 11, ICON_FOOD);
+        drawXpStyledBar(guiGraphics, barX, foodY + 2, foodW, foodH, displayedFoodRatio, 0xFFB87000);
         int shownFood = Math.round(displayedFoodRatio * 20.0F);
-        drawBarText(guiGraphics, minecraft, shownFood + "/20", HUD_X + foodW / 2, foodY + 1, 0.52F);
+        drawBarText(guiGraphics, minecraft, shownFood + "/20", barX + foodW / 2, foodY + 3, 0.54F);
 
-        // 3. Stamina bar (Cyan/Blue placeholder)
-        int staminaY = foodY + 9;
-        int staminaW = 95;
-        int staminaH = 6;
-        drawMinecraftBar(guiGraphics, HUD_X, staminaY, staminaW, staminaH, staminaRatio, 0xFF00C8F0);
+        // 3. Stamina bar (XP tile + Cyan + Air/Stamina icon)
+        int staminaY = foodY + 14;
+        int staminaW = 92;
+        int staminaH = 7;
+        drawIconBox(guiGraphics, HUD_X, staminaY, 11, ICON_STAMINA);
+        drawXpStyledBar(guiGraphics, barX, staminaY + 2, staminaW, staminaH, staminaRatio, 0xFF00C8F0);
     }
 
-    private static void drawMinecraftBar(GuiGraphics guiGraphics, int x, int y, int width, int height, float ratio, int argb) {
-        // Clean 2-layer RPG frame around the native 5px-tall Minecraft sprite
+    private static void drawIconBox(GuiGraphics guiGraphics, int x, int y, int size, ResourceLocation iconSprite) {
+        guiGraphics.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xFF0E1015);
+        guiGraphics.renderOutline(x, y, size, size, 0xFF555D6E);
+        int iconSize = 9;
+        int offset = (size - iconSize) / 2;
+        guiGraphics.blitSprite(iconSprite, x + offset, y + offset, iconSize, iconSize);
+    }
+
+    private static void drawXpStyledBar(GuiGraphics guiGraphics, int x, int y, int width, int height, float ratio, int argb) {
         guiGraphics.fill(x - 2, y - 2, x + width + 2, y + height + 2, 0xFF0E1015);
         guiGraphics.renderOutline(x - 1, y - 1, width + 2, height + 2, 0xFF555D6E);
 
@@ -89,18 +104,16 @@ public final class CustomHudOverlay {
         guiGraphics.pose().translate(x, y, 0.0F);
         guiGraphics.pose().scale(1.0F, scaleY, 1.0F);
 
-        // Dark background at native 5px height (no vertical tiling)
-        guiGraphics.setColor(0.25F, 0.25F, 0.25F, 0.95F);
-        guiGraphics.blitSprite(BAR_BACKGROUND, SPRITE_W, SPRITE_H, 0, 0, 0, 0, width, SPRITE_H);
+        guiGraphics.setColor(0.35F, 0.35F, 0.35F, 0.95F);
+        guiGraphics.blitSprite(XP_BACKGROUND, SPRITE_W, SPRITE_H, 0, 0, 0, 0, width, SPRITE_H);
 
-        // Colored progress at native 5px height
         int fillW = Math.round(width * Mth.clamp(ratio, 0.0F, 1.0F));
         if (fillW > 0) {
             float r = ((argb >> 16) & 0xFF) / 255.0F;
             float g = ((argb >> 8) & 0xFF) / 255.0F;
             float b = (argb & 0xFF) / 255.0F;
             guiGraphics.setColor(r, g, b, 1.0F);
-            guiGraphics.blitSprite(BAR_PROGRESS, SPRITE_W, SPRITE_H, 0, 0, 0, 0, fillW, SPRITE_H);
+            guiGraphics.blitSprite(XP_PROGRESS, SPRITE_W, SPRITE_H, 0, 0, 0, 0, fillW, SPRITE_H);
         }
 
         guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);

@@ -30,6 +30,7 @@ public final class SkillTreeEvents {
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer serverPlayer) {
             PlayerSkillTreeData.applyAttributes(serverPlayer);
+            serverPlayer.setHealth(serverPlayer.getMaxHealth());
             sync(serverPlayer);
         }
     }
