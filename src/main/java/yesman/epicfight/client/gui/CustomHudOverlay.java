@@ -15,8 +15,6 @@ import yesman.epicfight.main.EpicFightMod;
 
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public final class CustomHudOverlay {
-    private static final ResourceLocation XP_BACKGROUND = ResourceLocation.withDefaultNamespace("hud/experience_bar_background");
-    private static final ResourceLocation XP_PROGRESS = ResourceLocation.withDefaultNamespace("hud/experience_bar_progress");
     private static final ResourceLocation BAR_BACKGROUND = ResourceLocation.withDefaultNamespace("boss_bar/white_background");
     private static final ResourceLocation BAR_PROGRESS = ResourceLocation.withDefaultNamespace("boss_bar/white_progress");
 
@@ -67,7 +65,7 @@ public final class CustomHudOverlay {
         drawIconBox(guiGraphics, HUD_X, healthY, 13, ICON_HEART);
         int barX = HUD_X + 16;
         int healthColor = getHeatmapColor(displayedHealthRatio);
-        drawStyledBar(guiGraphics, barX, healthY + 2, healthW, healthH, displayedHealthRatio, healthColor, XP_BACKGROUND, XP_PROGRESS);
+        drawStyledBar(guiGraphics, barX, healthY + 2, healthW, healthH, displayedHealthRatio, healthColor, BAR_BACKGROUND, BAR_PROGRESS);
         int shownHealth = Math.round(displayedHealthRatio * player.getMaxHealth());
         int maxHealth = Math.round(player.getMaxHealth());
         drawBarText(guiGraphics, minecraft, shownHealth + "/" + maxHealth, barX + healthW / 2, healthY + 3, 0.68F);
