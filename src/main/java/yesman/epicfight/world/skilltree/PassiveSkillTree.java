@@ -113,22 +113,60 @@ public final class PassiveSkillTree {
         buildBranch(SkillTreeBranch.AGI, "agi", 1, 0, 0, 1);
         buildBranch(SkillTreeBranch.INT, "int", -1, 0, 0, 1);
 
-        // 3 Concentric Cross-Branch Hybrid Highway Rings (12 stepped 90-degree bridges!)
-        // Inner Ring
-        connect("str_38", "agi_11");
-        connect("agi_38", "vit_38");
-        connect("vit_11", "int_38");
-        connect("int_11", "str_11");
-        // Mid Ring (connects LARGE wing keystones)
-        connect("str_47", "agi_20");
-        connect("agi_47", "vit_47");
-        connect("vit_20", "int_47");
-        connect("int_20", "str_20");
-        // Outer Ring (connects deep LARGE keystones)
-        connect("str_61", "agi_34");
-        connect("agi_61", "vit_61");
-        connect("vit_34", "int_61");
-        connect("int_34", "str_34");
+        // 3 Concentric Cross-Branch Hybrid Highway Rings with zigzagging SMALL stepping-stone nodes (0 collisions!)
+        // Total bridge nodes = (1 + 3 + 6) * 4 = 40 -> 293 nodes total!
+        int[][] innerQ = { { 3, 3 } };
+        int[][] midQ   = { { 6, 8 }, { 6, 6 }, { 8, 6 } };
+        int[][] outerQ = { { 7, 12 }, { 8, 11 }, { 9, 10 }, { 10, 9 }, { 11, 8 }, { 12, 7 } };
+
+        // STR (+x, -y) <-> AGI
+        addZigzagBridge("str_38", "agi_11", innerQ, +1, -1, false, SkillTreeBranch.STR, "str_49", SkillTreeBranch.AGI, "agi_48", "str_agi_in");
+        addZigzagBridge("str_47", "agi_20", midQ,   +1, -1, false, SkillTreeBranch.STR, "str_49", SkillTreeBranch.AGI, "agi_48", "str_agi_mid");
+        addZigzagBridge("str_61", "agi_34", outerQ, +1, -1, false, SkillTreeBranch.STR, "str_49", SkillTreeBranch.AGI, "agi_48", "str_agi_out");
+
+        // AGI (+x, +y) <-> VIT (note: traverse from high-|y| VIT -> high-|x| AGI by swapping x/y)
+        addZigzagBridge("vit_38", "agi_38", innerQ, +1, +1, false, SkillTreeBranch.VIT, "vit_49", SkillTreeBranch.AGI, "agi_49", "vit_agi_in");
+        addZigzagBridge("vit_47", "agi_47", midQ,   +1, +1, false, SkillTreeBranch.VIT, "vit_49", SkillTreeBranch.AGI, "agi_49", "vit_agi_mid");
+        addZigzagBridge("vit_61", "agi_61", outerQ, +1, +1, false, SkillTreeBranch.VIT, "vit_49", SkillTreeBranch.AGI, "agi_49", "vit_agi_out");
+
+        // VIT (-x, +y) <-> INT
+        addZigzagBridge("vit_11", "int_38", innerQ, -1, +1, false, SkillTreeBranch.VIT, "vit_48", SkillTreeBranch.INT, "int_49", "vit_int_in");
+        addZigzagBridge("vit_20", "int_47", midQ,   -1, +1, false, SkillTreeBranch.VIT, "vit_48", SkillTreeBranch.INT, "int_49", "vit_int_mid");
+        addZigzagBridge("vit_34", "int_61", outerQ, -1, +1, false, SkillTreeBranch.VIT, "vit_48", SkillTreeBranch.INT, "int_49", "vit_int_out");
+
+        // INT (-x, -y) <-> STR
+        addZigzagBridge("str_11", "int_11", innerQ, -1, -1, false, SkillTreeBranch.STR, "str_48", SkillTreeBranch.INT, "int_48", "str_int_in");
+        addZigzagBridge("str_20", "int_20", midQ,   -1, -1, false, SkillTreeBranch.STR, "str_48", SkillTreeBranch.INT, "int_48", "str_int_mid");
+        addZigzagBridge("str_34", "int_34", outerQ, -1, -1, false, SkillTreeBranch.STR, "str_48", SkillTreeBranch.INT, "int_48", "str_int_out");
+    }
+
+    private static void addZigzagBridge(
+            String idA, String idB, int[][] qPoints, int sx, int sy, boolean swapXY,
+            SkillTreeBranch branchA, String iconA, SkillTreeBranch branchB, String iconB, String prefix
+    ) {
+        String prevId = idA;
+        int n = qPoints.length;
+        for (int i = 0; i < n; i++) {
+            int px = swapXY ? qPoints[i][1] : qPoints[i][0];
+            int py = swapXY ? qPoints[i][0] : qPoints[i][1];
+            float wx = px * sx * GRID_STEP;
+            float wy = py * sy * GRID_STEP;
+            boolean firstHalf = i < (n + 1) / 2;
+            SkillTreeBranch br = firstHalf ? branchA : branchB;
+            String iconFile = firstHalf ? iconA : iconB;
+            String folder = iconFile.substring(0, 3);
+            ResourceLocation icon = EpicFightMod.identifier("textures/gui/skilltree/" + folder + "/" + iconFile + ".png");
+
+            String nodeId = "br_" + prefix + "_" + (i + 1);
+            String label = branchA.getDisplayName() + "–" + branchB.getDisplayName() + " Link " + (i + 1);
+            SkillTreeStatType stat = pickStatType(br, firstHalf ? (sx < 0 ? -1 : 1) : (sy < 0 ? -1 : 1));
+            double amt = pickStatAmount(stat, PassiveNode.Tier.SMALL);
+
+            addNode(new PassiveNode(nodeId, label, br, stat, amt, wx, wy, PassiveNode.Tier.SMALL, icon));
+            connect(prevId, nodeId);
+            prevId = nodeId;
+        }
+        connect(prevId, idB);
     }
 
     private PassiveSkillTree() {

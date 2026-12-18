@@ -90,9 +90,11 @@ public class PassiveSkillTreeScreen extends Screen {
                     PassiveNode neighbor = PassiveSkillTree.getNode(neighborId);
                     if (neighbor == null) continue;
 
-                    boolean isCrossBranch = node.getBranch() != SkillTreeBranch.CORE
+                    boolean isCrossBranch = node.getId().startsWith("br_")
+                            || neighborId.startsWith("br_")
+                            || (node.getBranch() != SkillTreeBranch.CORE
                             && neighbor.getBranch() != SkillTreeBranch.CORE
-                            && node.getBranch() != neighbor.getBranch();
+                            && node.getBranch() != neighbor.getBranch());
                     SkillTreeBranch wireBranch = node.getBranch() != SkillTreeBranch.CORE ? node.getBranch() : neighbor.getBranch();
                     boolean bothAllocated = allocated.contains(node.getId()) && allocated.contains(neighborId);
                     boolean oneAllocated = allocated.contains(node.getId()) || allocated.contains(neighborId);
@@ -123,7 +125,7 @@ public class PassiveSkillTreeScreen extends Screen {
                     int y0 = Math.round(node.getY());
                     int x1 = Math.round(neighbor.getX());
                     int y1 = Math.round(neighbor.getY());
-                    drawZigzagRedstone(guiGraphics, x0, y0, x1, y1, r, g, b, a, isCrossBranch);
+                    drawZigzagRedstone(guiGraphics, x0, y0, x1, y1, r, g, b, a, false);
                 }
             }
         }
@@ -226,7 +228,7 @@ public class PassiveSkillTreeScreen extends Screen {
         guiGraphics.renderOutline(10, 10, 176, 52, 0xFF3E4658);
         guiGraphics.drawString(this.font, "PASSIVE SKILL TREE", 18, 17, 0xFFE6C200, true);
         guiGraphics.drawString(this.font, "Skill Points: " + points, 18, 31, points > 0 ? 0xFF40C057 : 0xFFAAAAAA, true);
-        guiGraphics.drawString(this.font, "Allocated: " + unlocked + " / 252", 18, 45, 0xFF9AA4B8, true);
+        guiGraphics.drawString(this.font, "Allocated: " + unlocked + " / 292", 18, 45, 0xFF9AA4B8, true);
 
         // Top-right 4-branch color legend
         int lx = this.width - 102;
