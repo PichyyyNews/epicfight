@@ -15,12 +15,14 @@ import yesman.epicfight.main.EpicFightMod;
 
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public final class CustomHudOverlay {
-    private static final ResourceLocation HUD_TEXTURE = EpicFightMod.identifier("textures/gui/hud_bars.png");
-    private static final int TEX_SIZE = 1024;
-    private static final float SCALE = 0.15F;
+    private static final ResourceLocation BAR_BACKGROUND = ResourceLocation.withDefaultNamespace("boss_bar/white_background");
+    private static final ResourceLocation BAR_PROGRESS = ResourceLocation.withDefaultNamespace("boss_bar/white_progress");
 
-    private static final int HUD_X = 8;
-    private static final int HUD_Y = 8;
+    private static final int SPRITE_W = 182;
+    private static final int SPRITE_H = 5;
+
+    private static final int HUD_X = 10;
+    private static final int HUD_Y = 10;
 
     private static float displayedHealthRatio = 1.0F;
     private static float displayedFoodRatio = 1.0F;
@@ -52,49 +54,48 @@ public final class CustomHudOverlay {
         displayedHealthRatio = Mth.lerp(easeFactor, displayedHealthRatio, targetHealthRatio);
         displayedFoodRatio = Mth.lerp(easeFactor, displayedFoodRatio, targetFoodRatio);
 
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(HUD_X, HUD_Y, 0.0F);
-        guiGraphics.pose().scale(SCALE, SCALE, 1.0F);
-
-        // 1. Health bar (Frame: 0,6, 1024x113 | Inner hole: x=150..975, y=35..88)
-        int healthY = 0;
-        guiGraphics.fill(150, healthY + 35, 975, healthY + 88, 0xFF282828);
-        int healthFillW = Math.round((975 - 150) * displayedHealthRatio);
-        if (healthFillW > 0) {
-            drawGradientRect(guiGraphics, 150, healthY + 35, 150 + healthFillW, healthY + 88, getHeatmapColor(displayedHealthRatio));
-            guiGraphics.setColor(1.0F, 1.0F, 1.0F, 0.55F);
-            guiGraphics.blit(HUD_TEXTURE, 150, healthY + 35, 150, 150, healthFillW, 53, TEX_SIZE, TEX_SIZE);
-            guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        }
-        guiGraphics.blit(HUD_TEXTURE, 0, healthY + 6, 0, 6, 1024, 113, TEX_SIZE, TEX_SIZE);
-
-        // 2. Food bar (Frame: 0,245, 553x69 | Fill: 0,323, 550x57)
-        int foodY = 128;
-        guiGraphics.fill(85, foodY + 16, 535, foodY + 54, 0xFF282828);
-        int foodFillW = Math.round((535 - 85) * displayedFoodRatio);
-        if (foodFillW > 0) {
-            guiGraphics.blit(HUD_TEXTURE, 85, foodY + 6, 85, 323, foodFillW, 57, TEX_SIZE, TEX_SIZE);
-        }
-        guiGraphics.blit(HUD_TEXTURE, 0, foodY, 0, 245, 553, 69, TEX_SIZE, TEX_SIZE);
-
-        // 3. Stamina bar (Frame: 0,411, 553x72 | Fill: 0,499, 548x49)
-        int staminaY = 205;
-        guiGraphics.fill(85, staminaY + 18, 535, staminaY + 54, 0xFF282828);
-        int staminaFillW = Math.round((535 - 85) * staminaRatio);
-        if (staminaFillW > 0) {
-            guiGraphics.blit(HUD_TEXTURE, 85, staminaY + 12, 85, 499, staminaFillW, 49, TEX_SIZE, TEX_SIZE);
-        }
-        guiGraphics.blit(HUD_TEXTURE, 0, staminaY, 0, 411, 553, 72, TEX_SIZE, TEX_SIZE);
-
-        guiGraphics.pose().popPose();
-
-        // 4. Crisp animated 20/20 numbers
+        // 1. Health bar (Heatmap: Green -> Yellow -> Red)
+        int healthY = HUD_Y;
+        int healthW = 140;
+        int healthH = 8;
+        int healthColor = getHeatmapColor(displayedHealthRatio);
+        drawMinecraftBar(guiGraphics, HUD_X, healthY, healthW, healthH, displayedHealthRatio, healthColor);
         int shownHealth = Math.round(displayedHealthRatio * player.getMaxHealth());
         int maxHealth = Math.round(player.getMaxHealth());
-        drawBarText(guiGraphics, minecraft, shownHealth + "/" + maxHealth, HUD_X + Math.round(562 * SCALE), HUD_Y + Math.round(45 * SCALE), 0.7F);
+        drawBarText(guiGraphics, minecraft, shownHealth + "/" + maxHealth, HUD_X + healthW / 2, healthY + 1, 0.65F);
 
+        // 2. Food bar (Warm Brown/Amber)
+        int foodY = healthY + 11;
+        int foodW = 95;
+        int foodH = 6;
+        drawMinecraftBar(guiGraphics, HUD_X, foodY, foodW, foodH, displayedFoodRatio, 0xFFB87000);
         int shownFood = Math.round(displayedFoodRatio * 20.0F);
-        drawBarText(guiGraphics, minecraft, shownFood + "/20", HUD_X + Math.round(310 * SCALE), HUD_Y + Math.round(145 * SCALE), 0.55F);
+        drawBarText(guiGraphics, minecraft, shownFood + "/20", HUD_X + foodW / 2, foodY + 1, 0.52F);
+
+        // 3. Stamina bar (Cyan/Blue placeholder)
+        int staminaY = foodY + 9;
+        int staminaW = 95;
+        int staminaH = 6;
+        drawMinecraftBar(guiGraphics, HUD_X, staminaY, staminaW, staminaH, staminaRatio, 0xFF00C8F0);
+    }
+
+    private static void drawMinecraftBar(GuiGraphics guiGraphics, int x, int y, int width, int height, float ratio, int argb) {
+        // Dark background
+        guiGraphics.setColor(0.25F, 0.25F, 0.25F, 0.9F);
+        guiGraphics.blitSprite(BAR_BACKGROUND, SPRITE_W, SPRITE_H, 0, 0, x, y, width, height);
+
+        // Colored progress
+        int fillW = Math.round(width * Mth.clamp(ratio, 0.0F, 1.0F));
+        if (fillW > 0) {
+            float r = ((argb >> 16) & 0xFF) / 255.0F;
+            float g = ((argb >> 8) & 0xFF) / 255.0F;
+            float b = (argb & 0xFF) / 255.0F;
+            guiGraphics.setColor(r, g, b, 1.0F);
+            int uW = Math.max(1, Math.round(SPRITE_W * Mth.clamp(ratio, 0.0F, 1.0F)));
+            guiGraphics.blitSprite(BAR_PROGRESS, SPRITE_W, SPRITE_H, 0, 0, x, y, fillW, height);
+        }
+
+        guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private static void drawBarText(GuiGraphics guiGraphics, Minecraft minecraft, String text, int centerX, int y, float scale) {
@@ -106,34 +107,19 @@ public final class CustomHudOverlay {
         guiGraphics.pose().popPose();
     }
 
-    private static void drawGradientRect(GuiGraphics guiGraphics, int x1, int y1, int x2, int y2, int baseArgb) {
-        int baseR = (baseArgb >> 16) & 0xFF;
-        int baseG = (baseArgb >> 8) & 0xFF;
-        int baseB = baseArgb & 0xFF;
-        int topColor = (0xFF << 24)
-                | (Mth.clamp(Math.round(baseR * 1.25F), 0, 255) << 16)
-                | (Mth.clamp(Math.round(baseG * 1.25F), 0, 255) << 8)
-                | Mth.clamp(Math.round(baseB * 1.25F), 0, 255);
-        int bottomColor = (0xFF << 24)
-                | (Mth.clamp(Math.round(baseR * 0.65F), 0, 255) << 16)
-                | (Mth.clamp(Math.round(baseG * 0.65F), 0, 255) << 8)
-                | Mth.clamp(Math.round(baseB * 0.65F), 0, 255);
-        guiGraphics.fillGradient(x1, y1, x2, y2, topColor, bottomColor);
-    }
-
     private static int getHeatmapColor(float ratio) {
         float t = Mth.clamp(ratio, 0.0F, 1.0F);
         int r, g, b;
         if (t >= 0.5F) {
             float local = (t - 0.5F) * 2.0F;
             r = Math.round(Mth.lerp(local, 230, 0));
-            g = Math.round(Mth.lerp(local, 195, 185));
+            g = Math.round(Mth.lerp(local, 200, 200));
             b = 0;
         } else {
             float local = t * 2.0F;
-            r = Math.round(Mth.lerp(local, 220, 230));
-            g = Math.round(Mth.lerp(local, 30, 195));
-            b = Math.round(Mth.lerp(local, 30, 0));
+            r = Math.round(Mth.lerp(local, 225, 230));
+            g = Math.round(Mth.lerp(local, 35, 200));
+            b = Math.round(Mth.lerp(local, 35, 0));
         }
         return (0xFF << 24) | (r << 16) | (g << 8) | b;
     }
