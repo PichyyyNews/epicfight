@@ -16,7 +16,7 @@ public enum CharacterRace {
     DARK_ELF("dark_elf", "Dark Elf", List.of(SkinTone.OBSIDIAN), "models/ears/elf_ears_large.glb", null),
     GOBLIN("goblin", "Goblin", List.of(SkinTone.GREEN), "models/ears/goblin_ears.glb", null),
     OGRE("ogre", "Ogre", List.of(SkinTone.GREY), "models/ears/ogre_ears.glb", null),
-    DEMON("demon", "Demon", List.of(SkinTone.CRIMSON), null, "models/horns/horns_small.glb"),
+    DEMON("demon", "Demon", List.of(SkinTone.CRIMSON), null, "models/horns/horns_small.gltf"),
     FROSTKIN("frostkin", "Frostkin", List.of(SkinTone.BLUE), "models/ears/elf_ears_large_down.glb", null),
     FEY("fey", "Fey", List.of(SkinTone.FEY), "models/ears/elf_ears_small.glb", null);
 

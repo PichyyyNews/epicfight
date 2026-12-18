@@ -192,7 +192,7 @@ public class CharacterCreationScreen extends Screen {
         CharacterRace activeRace = CharacterRace.fromSkinTone(this.selectedTone);
         int raceGridW = 2 * RACE_CELL_W + RACE_GAP;
         int raceGridX = lpX + (LEFT_PANEL_W - raceGridW) / 2;
-        int raceGridY = pTop + 26;
+        int raceGridY = pTop + 31;
         CharacterRace[] races = CharacterRace.values();
         for (int i = 0; i < races.length; i++) {
             int col = i % 2;
@@ -403,10 +403,10 @@ public class CharacterCreationScreen extends Screen {
         drawPanel(guiGraphics, lpX, pTop, LEFT_PANEL_W, pBot - pTop, "RACE & BODY");
         CharacterRace activeRace = CharacterRace.fromSkinTone(this.selectedTone);
 
-        guiGraphics.drawCenteredString(this.font, "RACE: " + activeRace.getDisplayName().toUpperCase(), lpX + LEFT_PANEL_W / 2, pTop + 15, 0xFFE6C200);
+        guiGraphics.drawCenteredString(this.font, "RACE: " + activeRace.getDisplayName().toUpperCase(), lpX + LEFT_PANEL_W / 2, pTop + 19, 0xFFE6C200);
         int raceGridW = 2 * RACE_CELL_W + RACE_GAP;
         int raceGridX = lpX + (LEFT_PANEL_W - raceGridW) / 2;
-        int raceGridY = pTop + 26;
+        int raceGridY = pTop + 31;
         CharacterRace hoveredRace = null;
         SkinTone hoveredHumanTone = null;
         CharacterRace[] races = CharacterRace.values();
