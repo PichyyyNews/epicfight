@@ -48,6 +48,8 @@ public interface ManagedCustomPacketPayload extends CustomPacketPayload {
 	// Server bound payloads
 	CustomPacketPayload.Type<CPAnimatorControl> SERVER_BOUND_ANIMATOR_CONTROL = registerPayloadType(CPAnimatorControl.class, EpicFightMod.MODID, "server_bound_animator_control");
 	CustomPacketPayload.Type<CPChangePlayerMode> SERVER_BOUND_CHANGE_PLAYER_MODE = registerPayloadType(CPChangePlayerMode.class, EpicFightMod.MODID, "server_bound_change_player_mode");
+	CustomPacketPayload.Type<CPAllocateSkillNode> SERVER_BOUND_ALLOCATE_SKILL_NODE = registerPayloadType(CPAllocateSkillNode.class, EpicFightMod.MODID, "server_bound_allocate_skill_node");
+	CustomPacketPayload.Type<SPSkillTreeSync> CLIENT_BOUND_SKILL_TREE_SYNC = registerPayloadType(SPSkillTreeSync.class, EpicFightMod.MODID, "client_bound_skill_tree_sync");
 	CustomPacketPayload.Type<CPChangeSkill> SERVER_BOUND_CHANGE_SKILL = registerPayloadType(CPChangeSkill.class, EpicFightMod.MODID, "server_bound_change_skill");
 	CustomPacketPayload.Type<CPSkillRequest> SERVER_BOUND_EXECUTE_SKILL = registerPayloadType(CPSkillRequest.class, EpicFightMod.MODID, "server_bound_skill_request");
 	CustomPacketPayload.Type<CPModifyEntityModelYRot> SERVER_BOUND_MODIFY_ENTITY_PATCH_Y_ROT = registerPayloadType(CPModifyEntityModelYRot.class, EpicFightMod.MODID, "server_bound_modify_entitypatch_y_rot");

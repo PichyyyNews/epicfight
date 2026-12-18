@@ -97,6 +97,15 @@ public class EpicFightKeyMappings {
                     EpicFightInputCategories.COMBAT
             );
 
+    public static final KeyMapping OPEN_SKILL_TREE =
+            registerKey(new KeyMapping(
+                    "key.epicfight.open_skill_tree",
+                    KeyConflictContext.IN_GAME,
+                    InputConstants.Type.KEYSYM,
+                    InputConstants.KEY_K,
+                    EpicFightInputCategories.COMBAT
+            ));
+
     public static final KeyMapping LOCK_ON =
             registerKey(new KeyMapping(
                     LangKeys.KEY_LOCK_ON,

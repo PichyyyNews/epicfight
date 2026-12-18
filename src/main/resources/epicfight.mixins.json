@@ -35,6 +35,7 @@
     "common.MixinMob",
     "common.MixinPlayer",
     "common.MixinProjectile",
+    "common.MixinRangedAttribute",
     "common.MixinRangedAttackGoal",
     "common.MixinRangedBowAttackGoal",
     "common.MixinRangedCrossbowAttackGoal",
