@@ -10,12 +10,13 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import yesman.epicfight.network.ManagedCustomPacketPayload;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
+import yesman.epicfight.world.character.HairStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
 import java.util.UUID;
 
-public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyleId, String eyeColorId, boolean customized) implements ManagedCustomPacketPayload {
+public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId, boolean customized) implements ManagedCustomPacketPayload {
     public static final StreamCodec<ByteBuf, SPSkinToneSync> STREAM_CODEC = StreamCodec.composite(
             UUIDUtil.STREAM_CODEC,
             SPSkinToneSync::playerUuid,
@@ -25,6 +26,8 @@ public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyl
             SPSkinToneSync::faceStyleId,
             ByteBufCodecs.STRING_UTF8,
             SPSkinToneSync::eyeColorId,
+            ByteBufCodecs.STRING_UTF8,
+            SPSkinToneSync::hairStyleId,
             ByteBufCodecs.BOOL,
             SPSkinToneSync::customized,
             SPSkinToneSync::new
@@ -43,6 +46,7 @@ public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyl
                 SkinTone.byId(this.skinToneId),
                 FaceStyle.byId(this.faceStyleId),
                 EyeColor.byId(this.eyeColorId),
+                HairStyle.byId(this.hairStyleId),
                 this.customized,
                 isLocal
         );

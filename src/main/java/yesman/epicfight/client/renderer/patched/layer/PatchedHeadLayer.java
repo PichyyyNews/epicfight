@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HeadedModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -13,7 +14,10 @@ import net.minecraft.world.item.ItemStack;
 import yesman.epicfight.api.utils.math.MathUtils;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
 import yesman.epicfight.api.utils.math.Vec3f;
+import yesman.epicfight.client.renderer.hair.GltfHairModel;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
+import yesman.epicfight.world.character.HairStyle;
+import yesman.epicfight.world.character.PlayerCharacterData;
 
 public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E> & HeadedModel> extends PatchedLayer<E, T, M, CustomHeadLayer<E, M>> {
 	@Override
@@ -42,6 +46,18 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 			
 			vanillaLayer.render(postStack, buffer, packedLightIn, entity, entity.walkAnimation.position(), entity.walkAnimation.speed(), packedLightIn, entity.tickCount, yRot, xRot);
 			postStack.popPose();
+		}
+
+		if (entityliving instanceof AbstractClientPlayer player) {
+			HairStyle hair = PlayerCharacterData.getClientHairStyle(player.getUUID());
+			if (hair.getModelLocation() != null) {
+				postStack.pushPose();
+				MathUtils.mulStack(postStack, poses[9]);
+				postStack.translate(0.0F, 0.25F, 0.0F);
+				postStack.scale(0.26F, 0.26F, 0.26F);
+				GltfHairModel.getOrLoad(hair.getModelLocation()).render(postStack, buffer, packedLightIn);
+				postStack.popPose();
+			}
 		}
 	}
 }

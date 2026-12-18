@@ -11,10 +11,11 @@ import yesman.epicfight.network.ManagedCustomPacketPayload;
 import yesman.epicfight.network.server.SPSkinToneSync;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
+import yesman.epicfight.world.character.HairStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
-public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeColorId) implements ManagedCustomPacketPayload {
+public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId) implements ManagedCustomPacketPayload {
     public static final StreamCodec<ByteBuf, CPSetSkinTone> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8,
             CPSetSkinTone::skinToneId,
@@ -22,6 +23,8 @@ public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeCol
             CPSetSkinTone::faceStyleId,
             ByteBufCodecs.STRING_UTF8,
             CPSetSkinTone::eyeColorId,
+            ByteBufCodecs.STRING_UTF8,
+            CPSetSkinTone::hairStyleId,
             CPSetSkinTone::new
     );
 
@@ -35,9 +38,10 @@ public record CPSetSkinTone(String skinToneId, String faceStyleId, String eyeCol
             SkinTone tone = SkinTone.byId(this.skinToneId);
             FaceStyle face = FaceStyle.byId(this.faceStyleId);
             EyeColor eyeColor = EyeColor.byId(this.eyeColorId);
-            PlayerCharacterData.setAppearance(serverPlayer, tone, face, eyeColor);
+            HairStyle hair = HairStyle.byId(this.hairStyleId);
+            PlayerCharacterData.setAppearance(serverPlayer, tone, face, eyeColor, hair);
             EpicFightNetworkManager.sendToAllPlayerTrackingThisEntityWithSelf(
-                    new SPSkinToneSync(serverPlayer.getUUID(), tone.getId(), face.getId(), eyeColor.getId(), true),
+                    new SPSkinToneSync(serverPlayer.getUUID(), tone.getId(), face.getId(), eyeColor.getId(), hair.getId(), true),
                     serverPlayer
             );
         }

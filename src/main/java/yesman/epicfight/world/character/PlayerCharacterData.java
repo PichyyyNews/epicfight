@@ -13,11 +13,13 @@ public final class PlayerCharacterData {
     private static final String TAG_SKIN_TONE = "skin_tone";
     private static final String TAG_FACE_STYLE = "face_style";
     private static final String TAG_EYE_COLOR = "eye_color";
+    private static final String TAG_HAIR_STYLE = "hair_style";
     private static final String TAG_CUSTOMIZED = "customized";
 
     private static final Map<UUID, SkinTone> CLIENT_SKIN_TONES = new ConcurrentHashMap<>();
     private static final Map<UUID, FaceStyle> CLIENT_FACE_STYLES = new ConcurrentHashMap<>();
     private static final Map<UUID, EyeColor> CLIENT_EYE_COLORS = new ConcurrentHashMap<>();
+    private static final Map<UUID, HairStyle> CLIENT_HAIR_STYLES = new ConcurrentHashMap<>();
     private static boolean clientCustomized = true;
 
     private PlayerCharacterData() {
@@ -30,6 +32,7 @@ public final class PlayerCharacterData {
             tag.putString(TAG_SKIN_TONE, SkinTone.NORMAL.getId());
             tag.putString(TAG_FACE_STYLE, FaceStyle.FACE_01.getId());
             tag.putString(TAG_EYE_COLOR, EyeColor.BLACK.getId());
+            tag.putString(TAG_HAIR_STYLE, HairStyle.MORNING.getId());
             tag.putBoolean(TAG_CUSTOMIZED, false);
             persistent.put(TAG_ROOT, tag);
         }
@@ -50,22 +53,29 @@ public final class PlayerCharacterData {
         return tag.contains(TAG_EYE_COLOR) ? EyeColor.byId(tag.getString(TAG_EYE_COLOR)) : EyeColor.BLACK;
     }
 
+    public static HairStyle getHairStyle(Player player) {
+        CompoundTag tag = getOrCreateTag(player);
+        return tag.contains(TAG_HAIR_STYLE) ? HairStyle.byId(tag.getString(TAG_HAIR_STYLE)) : HairStyle.MORNING;
+    }
+
     public static boolean isCustomized(Player player) {
         return getOrCreateTag(player).getBoolean(TAG_CUSTOMIZED);
     }
 
-    public static void setAppearance(Player player, SkinTone tone, FaceStyle face, EyeColor eyeColor) {
+    public static void setAppearance(Player player, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair) {
         CompoundTag tag = getOrCreateTag(player);
         tag.putString(TAG_SKIN_TONE, tone.getId());
         tag.putString(TAG_FACE_STYLE, face.getId());
         tag.putString(TAG_EYE_COLOR, eyeColor.getId());
+        tag.putString(TAG_HAIR_STYLE, hair.getId());
         tag.putBoolean(TAG_CUSTOMIZED, true);
     }
 
-    public static void updateClient(UUID uuid, SkinTone tone, FaceStyle face, EyeColor eyeColor, boolean customized, boolean isLocalPlayer) {
+    public static void updateClient(UUID uuid, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair, boolean customized, boolean isLocalPlayer) {
         CLIENT_SKIN_TONES.put(uuid, tone);
         CLIENT_FACE_STYLES.put(uuid, face);
         CLIENT_EYE_COLORS.put(uuid, eyeColor);
+        CLIENT_HAIR_STYLES.put(uuid, hair);
         if (isLocalPlayer) {
             clientCustomized = customized;
         }
@@ -81,6 +91,10 @@ public final class PlayerCharacterData {
 
     public static EyeColor getClientEyeColor(UUID uuid) {
         return CLIENT_EYE_COLORS.getOrDefault(uuid, EyeColor.BLACK);
+    }
+
+    public static HairStyle getClientHairStyle(UUID uuid) {
+        return CLIENT_HAIR_STYLES.getOrDefault(uuid, HairStyle.MORNING);
     }
 
     public static boolean isClientCustomized() {

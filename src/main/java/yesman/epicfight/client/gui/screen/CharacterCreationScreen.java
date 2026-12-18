@@ -19,6 +19,7 @@ import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
+import yesman.epicfight.world.character.HairStyle;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
@@ -35,6 +36,7 @@ public class CharacterCreationScreen extends Screen {
 
     private SkinTone selectedTone = SkinTone.NORMAL;
     private FaceStyle selectedFace = FaceStyle.FACE_01;
+    private HairStyle selectedHair = HairStyle.MORNING;
     private final Map<SkinTone, RemotePlayer> tonePreviewEntities = new EnumMap<>(SkinTone.class);
     private RemotePlayer largePreviewEntity;
 
@@ -57,6 +59,7 @@ public class CharacterCreationScreen extends Screen {
         if (mc != null && mc.player != null) {
             this.selectedTone = PlayerCharacterData.getClientSkinTone(mc.player.getUUID());
             this.selectedFace = PlayerCharacterData.getClientFaceStyle(mc.player.getUUID());
+            this.selectedHair = PlayerCharacterData.getClientHairStyle(mc.player.getUUID());
         }
 
         if (mc != null && mc.level != null) {
@@ -65,37 +68,49 @@ public class CharacterCreationScreen extends Screen {
                 UUID previewUuid = UUID.nameUUIDFromBytes(("epicfight_preview_" + tone.getId()).getBytes());
                 RemotePlayer dummy = new RemotePlayer(mc.level, new GameProfile(previewUuid, ""));
                 dummy.setCustomNameVisible(false);
-                PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, EyeColor.BLACK, true, false);
+                PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, EyeColor.BLACK, this.selectedHair, true, false);
                 this.tonePreviewEntities.put(tone, dummy);
             }
 
             UUID largeUuid = UUID.nameUUIDFromBytes("epicfight_preview_large".getBytes());
             this.largePreviewEntity = new RemotePlayer(mc.level, new GameProfile(largeUuid, ""));
             this.largePreviewEntity.setCustomNameVisible(false);
-            PlayerCharacterData.updateClient(largeUuid, this.selectedTone, this.selectedFace, EyeColor.BLACK, true, false);
+            PlayerCharacterData.updateClient(largeUuid, this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, true, false);
         }
 
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
         int centerX = left + PANEL_W / 2;
 
+        // Left < and Right > loop buttons for Hair below Face
+        int hairBtnY = top + 148;
+        this.addRenderableWidget(Button.builder(Component.literal("<"), btn -> {
+            this.selectedHair = this.selectedHair.prev();
+            this.syncPreviewAppearances();
+        }).bounds(centerX + 5, hairBtnY, 18, 18).build());
+
+        this.addRenderableWidget(Button.builder(Component.literal(">"), btn -> {
+            this.selectedHair = this.selectedHair.next();
+            this.syncPreviewAppearances();
+        }).bounds(centerX + 125, hairBtnY, 18, 18).build());
+
         // Left < and Right > loop buttons for Face below center preview
         int faceBtnY = top + 148;
         this.addRenderableWidget(Button.builder(Component.literal("<"), btn -> {
             this.selectedFace = this.selectedFace.prev();
             this.syncPreviewAppearances();
-        }).bounds(centerX - 85, faceBtnY, 22, 18).build());
+        }).bounds(centerX - 143, faceBtnY, 18, 18).build());
 
         this.addRenderableWidget(Button.builder(Component.literal(">"), btn -> {
             this.selectedFace = this.selectedFace.next();
             this.syncPreviewAppearances();
-        }).bounds(centerX + 63, faceBtnY, 22, 18).build());
+        }).bounds(centerX - 23, faceBtnY, 18, 18).build());
 
         // Confirm button at bottom
         this.addRenderableWidget(Button.builder(Component.literal("Confirm"), btn -> {
             if (this.minecraft != null && this.minecraft.player != null) {
-                PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, true, true);
-                EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId(), this.selectedFace.getId(), EyeColor.BLACK.getId()));
+                PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, true, true);
+                EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId(), this.selectedFace.getId(), EyeColor.BLACK.getId(), this.selectedHair.getId()));
             }
             this.onClose();
         }).bounds(centerX - 60, top + PANEL_H - 28, 120, 20).build());
@@ -104,10 +119,10 @@ public class CharacterCreationScreen extends Screen {
     private void syncPreviewAppearances() {
         for (SkinTone tone : SkinTone.values()) {
             UUID previewUuid = UUID.nameUUIDFromBytes(("epicfight_preview_" + tone.getId()).getBytes());
-            PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, EyeColor.BLACK, true, false);
+            PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, EyeColor.BLACK, this.selectedHair, true, false);
         }
         if (this.largePreviewEntity != null) {
-            PlayerCharacterData.updateClient(this.largePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, true, false);
+            PlayerCharacterData.updateClient(this.largePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, true, false);
         }
     }
 
@@ -194,8 +209,9 @@ public class CharacterCreationScreen extends Screen {
             );
         }
 
-        // Face label between < and >
-        guiGraphics.drawCenteredString(this.font, this.selectedFace.getDisplayName(), centerX, top + 153, 0xFFE6C200);
+        // Face & Hair labels between < and >
+        guiGraphics.drawCenteredString(this.font, this.selectedFace.getDisplayName(), centerX - 74, top + 153, 0xFFE6C200);
+        guiGraphics.drawCenteredString(this.font, "Hair: " + this.selectedHair.getDisplayName(), centerX + 74, top + 153, 0xFF74C0FC);
 
         // Bottom 2 rows x 5 cols Skin Tone Grid
         int gridW = 5 * CELL_SIZE + 4 * CELL_GAP;
