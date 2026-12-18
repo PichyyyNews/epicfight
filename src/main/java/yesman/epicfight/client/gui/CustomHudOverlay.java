@@ -56,11 +56,16 @@ public final class CustomHudOverlay {
         int healthColor = getHeatmapColor(displayedHealthRatio);
         drawSlantedGradientFill(guiGraphics, HUD_X, healthY, 9, 128, 12, displayedHealthRatio, healthColor);
         guiGraphics.blit(HUD_TEXTURE, HUD_X, healthY, 0, 0, 128, 12, TEX_SIZE, TEX_SIZE);
+        int shownHealth = Math.round(displayedHealthRatio * player.getMaxHealth());
+        int maxHealth = Math.round(player.getMaxHealth());
+        drawBarText(guiGraphics, minecraft, shownHealth + "/" + maxHealth, HUD_X + 68, healthY + 3, 0.7F);
 
         // 2. Food bar (Warm Brown/Amber with vertical gradient): 69x7
         int foodY = healthY + 14;
         drawSlantedGradientFill(guiGraphics, HUD_X, foodY, 3, 69, 7, displayedFoodRatio, 0xFF9E6200);
         guiGraphics.blit(HUD_TEXTURE, HUD_X, foodY, 0, 31, 69, 7, TEX_SIZE, TEX_SIZE);
+        int shownFood = Math.round(displayedFoodRatio * 20.0F);
+        drawBarText(guiGraphics, minecraft, shownFood + "/20", HUD_X + 35, foodY + 1, 0.55F);
 
         // 3. Stamina bar (Cyan/Blue with vertical gradient): 69x7
         int staminaY = foodY + 9;
@@ -89,12 +94,21 @@ public final class CustomHudOverlay {
             int b = Mth.clamp(Math.round(baseB * shade), 0, 255);
             int rowColor = (0xFF << 24) | (r << 16) | (g << 8) | b;
 
-            int maxRowWidth = Math.min(width - 1, Math.max(0, width - row + 2));
+            int maxRowWidth = Math.min(width - 1, Math.max(0, width - row + 3));
             int rowEnd = Math.min(targetEnd, maxRowWidth);
             if (rowEnd > leftInset) {
                 guiGraphics.fill(x + leftInset, y + row, x + rowEnd, y + row + 1, rowColor);
             }
         }
+    }
+
+    private static void drawBarText(GuiGraphics guiGraphics, Minecraft minecraft, String text, int centerX, int y, float scale) {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(centerX, y, 0);
+        guiGraphics.pose().scale(scale, scale, 1.0F);
+        int textWidth = minecraft.font.width(text);
+        guiGraphics.drawString(minecraft.font, text, -textWidth / 2, 0, 0xFFFFFFFF, true);
+        guiGraphics.pose().popPose();
     }
 
     private static int getHeatmapColor(float ratio) {
