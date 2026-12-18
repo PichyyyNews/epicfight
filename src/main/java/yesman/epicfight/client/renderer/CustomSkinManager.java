@@ -33,18 +33,105 @@ public final class CustomSkinManager {
         return CACHE.computeIfAbsent(key, k -> createRecoloredSkin(safeTone, safeFace, safeEye));
     }
 
+    /**
+     * Edge-preserving 2x upscale (64x64 -> 128x128) with alpha-aware sub-pixel shading
+     * and subtle 16-bit micro-grain so UV edges stay razor-sharp while shading looks smooth.
+     */
+    private static NativeImage upscaleTo128Soft16Bit(NativeImage src) {
+        int sw = src.getWidth();
+        int sh = src.getHeight();
+        if (sw >= 128 && sh >= 128) {
+            return src;
+        }
+        int dw = sw * 2;
+        int dh = sh * 2;
+        NativeImage dst = new NativeImage(dstFormat(src), dw, dh, false);
+
+        for (int sy = 0; sy < sh; sy++) {
+            for (int sx = 0; sx < sw; sx++) {
+                int c = src.getPixelRGBA(sx, sy);
+                int ca = FastColor.ABGR32.alpha(c);
+                if (ca == 0) {
+                    continue;
+                }
+                int cr = FastColor.ABGR32.red(c);
+                int cg = FastColor.ABGR32.green(c);
+                int cb = FastColor.ABGR32.blue(c);
+
+                for (int oy = 0; oy < 2; oy++) {
+                    for (int ox = 0; ox < 2; ox++) {
+                        int nx = sx + (ox == 0 ? -1 : 1);
+                        int ny = sy + (oy == 0 ? -1 : 1);
+
+                        float sumR = cr * 0.68F;
+                        float sumG = cg * 0.68F;
+                        float sumB = cb * 0.68F;
+                        float wSum = 0.68F;
+
+                        // Horizontal opaque neighbor (softens only similar-tone shading, preserves hard seams)
+                        if (nx >= 0 && nx < sw) {
+                            int h = src.getPixelRGBA(nx, sy);
+                            if (FastColor.ABGR32.alpha(h) > 0 && colorDist(cr, cg, cb, h) < 42) {
+                                sumR += FastColor.ABGR32.red(h) * 0.16F;
+                                sumG += FastColor.ABGR32.green(h) * 0.16F;
+                                sumB += FastColor.ABGR32.blue(h) * 0.16F;
+                                wSum += 0.16F;
+                            }
+                        }
+                        // Vertical opaque neighbor
+                        if (ny >= 0 && ny < sh) {
+                            int v = src.getPixelRGBA(sx, ny);
+                            if (FastColor.ABGR32.alpha(v) > 0 && colorDist(cr, cg, cb, v) < 42) {
+                                sumR += FastColor.ABGR32.red(v) * 0.16F;
+                                sumG += FastColor.ABGR32.green(v) * 0.16F;
+                                sumB += FastColor.ABGR32.blue(v) * 0.16F;
+                                wSum += 0.16F;
+                            }
+                        }
+
+                        int dx = sx * 2 + ox;
+                        int dy = sy * 2 + oy;
+                        // Subtle deterministic micro-grain (+/- ~1.5%) for richer 16-bit skin feel
+                        int hash = (dx * 374761393 + dy * 668265263) ^ (dx * dy);
+                        float grain = (((hash & 0xFF) / 255.0F) - 0.5F) * 0.03F;
+
+                        int outR = Mth.clamp(Math.round((sumR / wSum) * (1.0F + grain)), 0, 255);
+                        int outG = Mth.clamp(Math.round((sumG / wSum) * (1.0F + grain)), 0, 255);
+                        int outB = Mth.clamp(Math.round((sumB / wSum) * (1.0F + grain)), 0, 255);
+                        dst.setPixelRGBA(dx, dy, FastColor.ABGR32.color(ca, outB, outG, outR));
+                    }
+                }
+            }
+        }
+        src.close();
+        return dst;
+    }
+
+    private static NativeImage.Format dstFormat(NativeImage src) {
+        return src.format();
+    }
+
+    private static int colorDist(int r, int g, int b, int abgr) {
+        return Math.abs(r - FastColor.ABGR32.red(abgr))
+                + Math.abs(g - FastColor.ABGR32.green(abgr))
+                + Math.abs(b - FastColor.ABGR32.blue(abgr));
+    }
+
     private static ResourceLocation createRecoloredSkin(SkinTone tone, FaceStyle face, EyeColor eyeColor) {
         try {
             Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(BASE_SKIN);
             if (res.isEmpty()) {
                 return BASE_SKIN;
             }
-            NativeImage image;
+            NativeImage rawImage;
             try (InputStream is = res.get().open()) {
-                image = NativeImage.read(is);
+                rawImage = NativeImage.read(is);
             }
 
-            // 1. Grayscale-first recoloring of base skin
+            // 1. Upscale base skin 64x64 -> 128x128 with soft edge-preserving 16-bit shading
+            NativeImage image = upscaleTo128Soft16Bit(rawImage);
+
+            // 2. Grayscale-first recoloring of base skin at full 128x128 resolution
             for (int y = 0; y < image.getHeight(); y++) {
                 for (int x = 0; x < image.getWidth(); x++) {
                     int abgr = image.getPixelRGBA(x, y);
@@ -63,7 +150,7 @@ public final class CustomSkinManager {
                 }
             }
 
-            // 2. Composite face overlay on top if present (recoloring dark eye pixels with EyeColor while preserving white sclera)
+            // 3. Composite 128x128 HD face overlay directly on top
             if (face.getTexture() != null) {
                 Optional<Resource> faceRes = Minecraft.getInstance().getResourceManager().getResource(face.getTexture());
                 if (faceRes.isPresent()) {

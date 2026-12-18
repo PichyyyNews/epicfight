@@ -252,7 +252,8 @@ public class CharacterCreationScreen extends Screen {
 
         drawArrowButton(guiGraphics, centerX - 198, selectorY, "<", mouseX, mouseY);
         drawArrowButton(guiGraphics, centerX - 88, selectorY, ">", mouseX, mouseY);
-        drawScaledCenteredString(guiGraphics, this.selectedFace.getDisplayName(), centerX - 134, labelY, 0xFFE6C200, 0.78F);
+        String faceLabel = this.selectedFace.getDisplayName() + " (" + (this.selectedFace.getIndex() + 1) + "/" + FaceStyle.count() + ")";
+        drawScaledCenteredString(guiGraphics, faceLabel, centerX - 134, labelY, 0xFFE6C200, 0.65F);
 
         drawArrowButton(guiGraphics, centerX - 64, selectorY, "<", mouseX, mouseY);
         drawArrowButton(guiGraphics, centerX + 46, selectorY, ">", mouseX, mouseY);
