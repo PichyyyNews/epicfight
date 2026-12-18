@@ -184,6 +184,16 @@ public class EpicFightNetworkManager {
 	    		, EpicFightServerBoundPayloadHandler::handleChangePlayerMode
 	    	)
 	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_ALLOCATE_SKILL_NODE
+	    		, yesman.epicfight.network.client.CPAllocateSkillNode.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPAllocateSkillNode::handle
+	    	)
+	    	.playToClient(
+	    		  ManagedCustomPacketPayload.CLIENT_BOUND_SKILL_TREE_SYNC
+	    		, yesman.epicfight.network.server.SPSkillTreeSync.STREAM_CODEC
+	    		, yesman.epicfight.network.server.SPSkillTreeSync::handle
+	    	)
+	    	.playToServer(
 	    		  ManagedCustomPacketPayload.SERVER_BOUND_CHANGE_SKILL
 	    		, CPChangeSkill.STREAM_CODEC
 	    		, EpicFightServerBoundPayloadHandler::handleChangeSkill
