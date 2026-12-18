@@ -54,6 +54,7 @@ public final class CustomHudOverlay {
         // 1. Health bar (Heatmap: Green -> Yellow -> Red with vertical gradient): 128x12
         int healthY = HUD_Y;
         int healthColor = getHeatmapColor(displayedHealthRatio);
+        drawSlantedGradientFill(guiGraphics, HUD_X, healthY, 9, 128, 12, 1.0F, 0xFF282828);
         drawSlantedGradientFill(guiGraphics, HUD_X, healthY, 9, 128, 12, displayedHealthRatio, healthColor);
         guiGraphics.blit(HUD_TEXTURE, HUD_X, healthY, 0, 0, 128, 12, TEX_SIZE, TEX_SIZE);
         int shownHealth = Math.round(displayedHealthRatio * player.getMaxHealth());
@@ -62,6 +63,7 @@ public final class CustomHudOverlay {
 
         // 2. Food bar (Warm Brown/Amber with vertical gradient): 69x7
         int foodY = healthY + 14;
+        drawSlantedGradientFill(guiGraphics, HUD_X, foodY, 3, 69, 7, 1.0F, 0xFF282828);
         drawSlantedGradientFill(guiGraphics, HUD_X, foodY, 3, 69, 7, displayedFoodRatio, 0xFF9E6200);
         guiGraphics.blit(HUD_TEXTURE, HUD_X, foodY, 0, 31, 69, 7, TEX_SIZE, TEX_SIZE);
         int shownFood = Math.round(displayedFoodRatio * 20.0F);
@@ -69,6 +71,7 @@ public final class CustomHudOverlay {
 
         // 3. Stamina bar (Cyan/Blue with vertical gradient): 69x7
         int staminaY = foodY + 9;
+        drawSlantedGradientFill(guiGraphics, HUD_X, staminaY, 3, 69, 7, 1.0F, 0xFF282828);
         drawSlantedGradientFill(guiGraphics, HUD_X, staminaY, 3, 69, 7, staminaRatio, 0xFF00C8F0);
         guiGraphics.blit(HUD_TEXTURE, HUD_X, staminaY, 0, 52, 69, 7, TEX_SIZE, TEX_SIZE);
     }
