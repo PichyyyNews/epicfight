@@ -56,14 +56,12 @@ public final class CustomHudOverlay {
         guiGraphics.pose().translate(HUD_X, HUD_Y, 0.0F);
         guiGraphics.pose().scale(SCALE, SCALE, 1.0F);
 
-        // 1. Health bar (Frame: 0,0, 1024x119 | Fill: 0,131, 1024x92)
+        // 1. Health bar (Frame: 0,0, 1024x119 | Inner hole: x=150..975, y=35..88)
         int healthY = 0;
         guiGraphics.fill(150, healthY + 35, 975, healthY + 88, 0xFF282828);
         int healthFillW = Math.round((975 - 150) * displayedHealthRatio);
         if (healthFillW > 0) {
-            setHeatmapTint(guiGraphics, displayedHealthRatio);
-            guiGraphics.blit(HUD_TEXTURE, 150, healthY + 14, 150, 131, healthFillW, 92, TEX_SIZE, TEX_SIZE);
-            guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+            drawGradientRect(guiGraphics, 150, healthY + 35, 150 + healthFillW, healthY + 88, getHeatmapColor(displayedHealthRatio));
         }
         guiGraphics.blit(HUD_TEXTURE, 0, healthY, 0, 0, 1024, 119, TEX_SIZE, TEX_SIZE);
 
@@ -105,22 +103,35 @@ public final class CustomHudOverlay {
         guiGraphics.pose().popPose();
     }
 
-    private static void setHeatmapTint(GuiGraphics guiGraphics, float ratio) {
+    private static void drawGradientRect(GuiGraphics guiGraphics, int x1, int y1, int x2, int y2, int baseArgb) {
+        int baseR = (baseArgb >> 16) & 0xFF;
+        int baseG = (baseArgb >> 8) & 0xFF;
+        int baseB = baseArgb & 0xFF;
+        int topColor = (0xFF << 24)
+                | (Mth.clamp(Math.round(baseR * 1.25F), 0, 255) << 16)
+                | (Mth.clamp(Math.round(baseG * 1.25F), 0, 255) << 8)
+                | Mth.clamp(Math.round(baseB * 1.25F), 0, 255);
+        int bottomColor = (0xFF << 24)
+                | (Mth.clamp(Math.round(baseR * 0.65F), 0, 255) << 16)
+                | (Mth.clamp(Math.round(baseG * 0.65F), 0, 255) << 8)
+                | Mth.clamp(Math.round(baseB * 0.65F), 0, 255);
+        guiGraphics.fillGradient(x1, y1, x2, y2, topColor, bottomColor);
+    }
+
+    private static int getHeatmapColor(float ratio) {
         float t = Mth.clamp(ratio, 0.0F, 1.0F);
-        float r, g, b;
+        int r, g, b;
         if (t >= 0.5F) {
-            // Green -> Yellow-Orange
             float local = (t - 0.5F) * 2.0F;
-            r = Mth.lerp(local, 1.0F, 0.85F);
-            g = 1.0F;
-            b = Mth.lerp(local, 0.25F, 0.85F);
+            r = Math.round(Mth.lerp(local, 230, 0));
+            g = Math.round(Mth.lerp(local, 195, 185));
+            b = 0;
         } else {
-            // Red -> Yellow-Orange
             float local = t * 2.0F;
-            r = 1.0F;
-            g = Mth.lerp(local, 0.25F, 0.85F);
-            b = Mth.lerp(local, 0.25F, 0.25F);
+            r = Math.round(Mth.lerp(local, 220, 230));
+            g = Math.round(Mth.lerp(local, 30, 195));
+            b = Math.round(Mth.lerp(local, 30, 0));
         }
-        guiGraphics.setColor(r, g, b, 1.0F);
+        return (0xFF << 24) | (r << 16) | (g << 8) | b;
     }
 }
