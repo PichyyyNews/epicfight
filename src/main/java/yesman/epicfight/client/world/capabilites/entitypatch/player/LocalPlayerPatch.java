@@ -142,6 +142,9 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 	
 	@Override
 	public void toVanillaMode(boolean synchronize) {
+		if (!this.canSwitchToVanillaMode()) {
+			return;
+		}
 		RenderEngine.getInstance().battleModeHUD.slideDown();
 		
 		if (this.playerMode != PlayerMode.VANILLA) {

@@ -89,13 +89,13 @@ public class EpicFightKeyMappings {
             ));
 
     public static final KeyMapping SWITCH_MODE =
-            registerKey(new KeyMapping(
+            new KeyMapping(
                     LangKeys.KEY_SWITCH_MODE,
                     KeyConflictContext.IN_GAME,
                     InputConstants.Type.KEYSYM,
                     InputConstants.KEY_R,
                     EpicFightInputCategories.COMBAT
-            ));
+            );
 
     public static final KeyMapping LOCK_ON =
             registerKey(new KeyMapping(

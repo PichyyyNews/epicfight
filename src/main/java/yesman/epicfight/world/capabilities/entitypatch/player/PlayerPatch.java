@@ -638,7 +638,14 @@ public abstract class PlayerPatch<T extends Player> extends LivingEntityPatch<T>
 		return this.playerMode;
 	}
 	
+	public boolean canSwitchToVanillaMode() {
+		return this.original != null && (this.original.isCreative() || this.original.hasPermissions(2));
+	}
+
 	public void toVanillaMode(boolean synchronize) {
+		if (!this.canSwitchToVanillaMode()) {
+			return;
+		}
 		if (this.playerMode == PlayerMode.VANILLA) {
 			return;
 		}
