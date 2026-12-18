@@ -203,6 +203,11 @@ public class EpicFightNetworkManager {
 	    		, yesman.epicfight.network.server.SPSkinToneSync.STREAM_CODEC
 	    		, yesman.epicfight.network.server.SPSkinToneSync::handle
 	    	)
+	    	.playToClient(
+	    		  ManagedCustomPacketPayload.CLIENT_BOUND_DAMAGE_INDICATOR
+	    		, yesman.epicfight.network.server.SPDamageIndicator.STREAM_CODEC
+	    		, yesman.epicfight.network.server.SPDamageIndicator::handle
+	    	)
 	    	.playToServer(
 	    		  ManagedCustomPacketPayload.SERVER_BOUND_CHANGE_SKILL
 	    		, CPChangeSkill.STREAM_CODEC

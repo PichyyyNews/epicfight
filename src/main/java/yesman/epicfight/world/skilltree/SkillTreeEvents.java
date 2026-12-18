@@ -2,21 +2,30 @@ package yesman.epicfight.world.skilltree;
 
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
+import yesman.epicfight.network.server.SPDamageIndicator;
 import yesman.epicfight.network.server.SPSkillTreeSync;
 import yesman.epicfight.network.server.SPSkinToneSync;
 import yesman.epicfight.world.character.PlayerCharacterData;
 
 import java.util.ArrayList;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @EventBusSubscriber(modid = EpicFightMod.MODID)
 public final class SkillTreeEvents {
+    private static final Map<UUID, Boolean> PENDING_CRITS = new ConcurrentHashMap<>();
+
     private SkillTreeEvents() {
     }
 
@@ -70,12 +79,73 @@ public final class SkillTreeEvents {
 
     @SubscribeEvent
     public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        LivingEntity victim = event.getEntity();
         if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
-            double critRate = PlayerSkillTreeData.getCritRate(attacker);
+            double critRate = Math.min(1.0D, PlayerSkillTreeData.getCritRate(attacker));
             if (critRate > 0.0 && attacker.getRandom().nextDouble() < critRate) {
                 double critMultiplier = 1.5 + PlayerSkillTreeData.getCritDamageBonus(attacker);
                 event.setAmount((float) (event.getAmount() * critMultiplier));
+                PENDING_CRITS.put(victim.getUUID(), Boolean.TRUE);
+                return;
             }
+        }
+        PENDING_CRITS.remove(victim.getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onLivingDamagePost(LivingDamageEvent.Post event) {
+        LivingEntity victim = event.getEntity();
+        if (victim.level().isClientSide()) {
+            return;
+        }
+        float dealt = event.getNewDamage();
+        boolean wasCrit = Boolean.TRUE.equals(PENDING_CRITS.remove(victim.getUUID()));
+        if (dealt <= 0.01F) {
+            return;
+        }
+
+        byte type;
+        if (victim instanceof ServerPlayer) {
+            type = SPDamageIndicator.TYPE_PLAYER_HURT;
+        } else if (wasCrit) {
+            type = SPDamageIndicator.TYPE_CRIT;
+        } else {
+            type = SPDamageIndicator.TYPE_NORMAL;
+        }
+
+        sendIndicator(victim, new SPDamageIndicator(
+                victim.getX(),
+                victim.getY() + victim.getBbHeight() * 0.72D + 0.15D,
+                victim.getZ(),
+                dealt,
+                type
+        ));
+    }
+
+    @SubscribeEvent
+    public static void onLivingHeal(LivingHealEvent event) {
+        LivingEntity entity = event.getEntity();
+        if (entity.level().isClientSide()) {
+            return;
+        }
+        float amount = event.getAmount();
+        if (amount < 0.5F) {
+            return;
+        }
+        sendIndicator(entity, new SPDamageIndicator(
+                entity.getX(),
+                entity.getY() + entity.getBbHeight() + 0.15D,
+                entity.getZ(),
+                amount,
+                SPDamageIndicator.TYPE_HEAL
+        ));
+    }
+
+    private static void sendIndicator(LivingEntity entity, SPDamageIndicator packet) {
+        if (entity instanceof ServerPlayer serverPlayer) {
+            EpicFightNetworkManager.sendToAllPlayerTrackingThisEntityWithSelf(packet, serverPlayer);
+        } else {
+            EpicFightNetworkManager.sendToAllPlayerTrackingThisEntity(packet, entity);
         }
     }
 

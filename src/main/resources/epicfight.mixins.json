@@ -33,6 +33,7 @@
     "common.MixinDamageSources",
     "common.MixinEntity",
     "common.MixinLivingEntity",
+    "common.MixinLivingEntityArmor",
     "common.MixinMob",
     "common.MixinPlayer",
     "common.MixinProjectile",

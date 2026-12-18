@@ -5,7 +5,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -21,6 +28,7 @@ public final class CustomHudOverlay {
     private static final ResourceLocation ICON_HEART = ResourceLocation.withDefaultNamespace("hud/heart/full");
     private static final ResourceLocation ICON_FOOD = ResourceLocation.withDefaultNamespace("hud/food_full");
     private static final ResourceLocation ICON_STAMINA = ResourceLocation.withDefaultNamespace("hud/air");
+    private static final ResourceLocation ICON_ARMOR = ResourceLocation.withDefaultNamespace("hud/armor_full");
 
     private static final int SPRITE_W = 182;
     private static final int SPRITE_H = 5;
@@ -31,12 +39,20 @@ public final class CustomHudOverlay {
     private static float displayedHealthRatio = 1.0F;
     private static float displayedFoodRatio = 1.0F;
 
+    // Target monster frame state (smooth easing + brief grace window so frame never flickers in combos)
+    private static LivingEntity lastTarget = null;
+    private static long lastTargetSeenMs = 0L;
+    private static float displayedTargetRatio = 1.0F;
+
     private CustomHudOverlay() {
     }
 
     @SubscribeEvent
     public static void onRenderGuiLayerPre(RenderGuiLayerEvent.Pre event) {
-        if (event.getName().equals(VanillaGuiLayers.PLAYER_HEALTH) || event.getName().equals(VanillaGuiLayers.FOOD_LEVEL)) {
+        ResourceLocation name = event.getName();
+        if (name.equals(VanillaGuiLayers.PLAYER_HEALTH)
+                || name.equals(VanillaGuiLayers.FOOD_LEVEL)
+                || name.equals(VanillaGuiLayers.ARMOR_LEVEL)) {
             event.setCanceled(true);
         }
     }
@@ -58,7 +74,7 @@ public final class CustomHudOverlay {
         displayedHealthRatio = Mth.lerp(easeFactor, displayedHealthRatio, targetHealthRatio);
         displayedFoodRatio = Mth.lerp(easeFactor, displayedFoodRatio, targetFoodRatio);
 
-        // 1. Health bar (XP tile + Heatmap + Heart icon)
+        // 1. Health bar (Heatmap + Heart icon)
         int healthY = HUD_Y;
         int healthW = 136;
         int healthH = 9;
@@ -70,7 +86,7 @@ public final class CustomHudOverlay {
         int maxHealth = Math.round(player.getMaxHealth());
         drawBarText(guiGraphics, minecraft, shownHealth + "/" + maxHealth, barX + healthW / 2, healthY + 3, 0.68F);
 
-        // 2. Food bar (Boss bar tile + Warm Brown + Food icon)
+        // 2. Food bar (Warm Brown + Food icon)
         int foodY = healthY + 16;
         int foodW = 92;
         int foodH = 7;
@@ -79,12 +95,107 @@ public final class CustomHudOverlay {
         int shownFood = Math.round(displayedFoodRatio * 20.0F);
         drawBarText(guiGraphics, minecraft, shownFood + "/20", barX + foodW / 2, foodY + 3, 0.54F);
 
-        // 3. Stamina bar (Boss bar tile + Cyan + Air/Stamina icon)
+        // 3. Stamina bar (Cyan + Air/Stamina icon)
         int staminaY = foodY + 14;
         int staminaW = 92;
         int staminaH = 7;
         drawIconBox(guiGraphics, HUD_X, staminaY, 11, ICON_STAMINA);
         drawStyledBar(guiGraphics, barX, staminaY + 2, staminaW, staminaH, staminaRatio, 0xFF00C8F0, BAR_BACKGROUND, BAR_PROGRESS);
+
+        // 4. Player Armor & Hyperbolic Damage Reduction badge (replaces vanilla chestplates!)
+        int armorY = staminaY + 14;
+        drawArmorBadge(guiGraphics, minecraft, HUD_X, armorY, player.getAttributeValue(Attributes.ARMOR));
+
+        // 5. Compact Target Monster Frame (top-left, right beneath player HUD — shows hovered mob HP + Armor!)
+        renderTargetFrame(guiGraphics, minecraft, player, HUD_X, armorY + 20, easeFactor);
+    }
+
+    private static void renderTargetFrame(GuiGraphics guiGraphics, Minecraft mc, Player player, int x, int y, float easeFactor) {
+        LivingEntity hovered = findCrosshairLivingEntity(mc, player, 24.0D);
+        long now = System.currentTimeMillis();
+        if (hovered != null) {
+            if (hovered != lastTarget) {
+                displayedTargetRatio = Mth.clamp(hovered.getHealth() / Math.max(hovered.getMaxHealth(), 1.0F), 0.0F, 1.0F);
+            }
+            lastTarget = hovered;
+            lastTargetSeenMs = now;
+        } else if (lastTarget != null && (!lastTarget.isAlive() || lastTarget.isRemoved() || now - lastTargetSeenMs > 1000L)) {
+            lastTarget = null;
+        }
+
+        if (lastTarget == null) {
+            return;
+        }
+
+        LivingEntity target = lastTarget;
+        float maxHp = Math.max(target.getMaxHealth(), 1.0F);
+        float hp = Mth.clamp(target.getHealth(), 0.0F, maxHp);
+        float targetRatio = hp / maxHp;
+        displayedTargetRatio = Mth.lerp(easeFactor, displayedTargetRatio, targetRatio);
+
+        // Subtle dark backing card matching the RPG frame theme
+        int cardW = 132;
+        int cardH = 29;
+        guiGraphics.fill(x - 1, y - 1, x + cardW + 1, y + cardH + 1, 0xB80E1015);
+        guiGraphics.renderOutline(x, y, cardW, cardH, 0xFF4A5263);
+
+        // Name (left) + Armor badge (right)
+        String mobName = target.getDisplayName().getString();
+        if (mobName.length() > 16) {
+            mobName = mobName.substring(0, 15) + "…";
+        }
+        drawScaledString(guiGraphics, mc, mobName, x + 4, y + 4, 0xFFFFE57F, 0.72F);
+
+        double mobArmor = Math.max(0.0D, target.getAttributeValue(Attributes.ARMOR));
+        int mobDr = (int) Math.round((mobArmor / (mobArmor + 100.0D)) * 100.0D);
+        String armorTxt = String.valueOf(Math.round(mobArmor)) + (mobDr > 0 ? " (" + mobDr + "%)" : "");
+        int armorTextW = Math.round(mc.font.width(armorTxt) * 0.64F);
+        int armorIconX = x + cardW - armorTextW - 14;
+        guiGraphics.blitSprite(ICON_ARMOR, armorIconX, y + 3, 8, 8);
+        drawScaledString(guiGraphics, mc, armorTxt, armorIconX + 10, y + 4, 0xFF9AC5FF, 0.64F);
+
+        // Compact HP bar matching player's food/health style
+        int barX = x + 4;
+        int barY = y + 15;
+        int barW = cardW - 8;
+        int barH = 8;
+        int color = getHeatmapColor(displayedTargetRatio);
+        drawStyledBar(guiGraphics, barX, barY, barW, barH, displayedTargetRatio, color, BAR_BACKGROUND, BAR_PROGRESS);
+        drawBarText(guiGraphics, mc, Math.round(hp) + "/" + Math.round(maxHp), barX + barW / 2, barY + 1, 0.60F);
+    }
+
+    private static LivingEntity findCrosshairLivingEntity(Minecraft mc, Player player, double maxDist) {
+        if (mc.crosshairPickEntity instanceof LivingEntity living && living.isAlive()) {
+            return living;
+        }
+        Vec3 eye = player.getEyePosition(1.0F);
+        Vec3 look = player.getViewVector(1.0F);
+        Vec3 end = eye.add(look.scale(maxDist));
+        AABB box = player.getBoundingBox().expandTowards(look.scale(maxDist)).inflate(1.0D);
+        EntityHitResult hit = ProjectileUtil.getEntityHitResult(
+                player,
+                eye,
+                end,
+                box,
+                (Entity e) -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator() && e.isPickable(),
+                maxDist * maxDist
+        );
+        if (hit != null && hit.getEntity() instanceof LivingEntity living) {
+            return living;
+        }
+        return null;
+    }
+
+    private static void drawArmorBadge(GuiGraphics guiGraphics, Minecraft mc, int x, int y, double rawArmor) {
+        double armor = Math.max(0.0D, rawArmor);
+        int drPct = (int) Math.round((armor / (armor + 100.0D)) * 100.0D);
+        drawIconBox(guiGraphics, x, y, 11, ICON_ARMOR);
+        String label = Math.round(armor) + " (" + drPct + "% DR)";
+        int pillX = x + 15;
+        int pillW = Math.round(mc.font.width(label) * 0.68F) + 8;
+        guiGraphics.fill(pillX, y, pillX + pillW, y + 11, 0xCC0E1015);
+        guiGraphics.renderOutline(pillX, y, pillW, 11, 0xFF555D6E);
+        drawScaledString(guiGraphics, mc, label, pillX + 4, y + 3, 0xFF9AC5FF, 0.68F);
     }
 
     private static void drawIconBox(GuiGraphics guiGraphics, int x, int y, int size, ResourceLocation iconSprite) {
@@ -120,6 +231,14 @@ public final class CustomHudOverlay {
         guiGraphics.pose().popPose();
     }
 
+    private static void drawScaledString(GuiGraphics guiGraphics, Minecraft minecraft, String text, int x, int y, int color, float scale) {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(x, y, 0);
+        guiGraphics.pose().scale(scale, scale, 1.0F);
+        guiGraphics.drawString(minecraft.font, text, 0, 0, color, true);
+        guiGraphics.pose().popPose();
+    }
+
     private static void drawBarText(GuiGraphics guiGraphics, Minecraft minecraft, String text, int centerX, int y, float scale) {
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(centerX, y, 0);
@@ -139,9 +258,9 @@ public final class CustomHudOverlay {
             b = 0;
         } else {
             float local = t * 2.0F;
-            r = Math.round(Mth.lerp(local, 225, 230));
-            g = Math.round(Mth.lerp(local, 35, 200));
-            b = Math.round(Mth.lerp(local, 35, 0));
+            r = Math.round(Mth.lerp(local, 220, 230));
+            g = Math.round(Mth.lerp(local, 30, 200));
+            b = 0;
         }
         return (0xFF << 24) | (r << 16) | (g << 8) | b;
     }
