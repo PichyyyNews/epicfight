@@ -56,14 +56,17 @@ public final class CustomHudOverlay {
         guiGraphics.pose().translate(HUD_X, HUD_Y, 0.0F);
         guiGraphics.pose().scale(SCALE, SCALE, 1.0F);
 
-        // 1. Health bar (Frame: 0,0, 1024x119 | Inner hole: x=150..975, y=35..88)
+        // 1. Health bar (Frame: 0,6, 1024x113 | Inner hole: x=150..975, y=35..88)
         int healthY = 0;
         guiGraphics.fill(150, healthY + 35, 975, healthY + 88, 0xFF282828);
         int healthFillW = Math.round((975 - 150) * displayedHealthRatio);
         if (healthFillW > 0) {
             drawGradientRect(guiGraphics, 150, healthY + 35, 150 + healthFillW, healthY + 88, getHeatmapColor(displayedHealthRatio));
+            guiGraphics.setColor(1.0F, 1.0F, 1.0F, 0.55F);
+            guiGraphics.blit(HUD_TEXTURE, 150, healthY + 35, 150, 150, healthFillW, 53, TEX_SIZE, TEX_SIZE);
+            guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
-        guiGraphics.blit(HUD_TEXTURE, 0, healthY, 0, 0, 1024, 119, TEX_SIZE, TEX_SIZE);
+        guiGraphics.blit(HUD_TEXTURE, 0, healthY + 6, 0, 6, 1024, 113, TEX_SIZE, TEX_SIZE);
 
         // 2. Food bar (Frame: 0,245, 553x69 | Fill: 0,323, 550x57)
         int foodY = 128;
