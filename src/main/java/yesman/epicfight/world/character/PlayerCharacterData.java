@@ -28,7 +28,7 @@ public final class PlayerCharacterData {
         if (!persistent.contains(TAG_ROOT, Tag.TAG_COMPOUND)) {
             CompoundTag tag = new CompoundTag();
             tag.putString(TAG_SKIN_TONE, SkinTone.NORMAL.getId());
-            tag.putString(TAG_FACE_STYLE, FaceStyle.SHARP_EYES.getId());
+            tag.putString(TAG_FACE_STYLE, FaceStyle.FACE_01.getId());
             tag.putString(TAG_EYE_COLOR, EyeColor.BLACK.getId());
             tag.putBoolean(TAG_CUSTOMIZED, false);
             persistent.put(TAG_ROOT, tag);
@@ -42,7 +42,7 @@ public final class PlayerCharacterData {
 
     public static FaceStyle getFaceStyle(Player player) {
         CompoundTag tag = getOrCreateTag(player);
-        return tag.contains(TAG_FACE_STYLE) ? FaceStyle.byId(tag.getString(TAG_FACE_STYLE)) : FaceStyle.SHARP_EYES;
+        return tag.contains(TAG_FACE_STYLE) ? FaceStyle.byId(tag.getString(TAG_FACE_STYLE)) : FaceStyle.FACE_01;
     }
 
     public static EyeColor getEyeColor(Player player) {
@@ -76,7 +76,7 @@ public final class PlayerCharacterData {
     }
 
     public static FaceStyle getClientFaceStyle(UUID uuid) {
-        return CLIENT_FACE_STYLES.getOrDefault(uuid, FaceStyle.SHARP_EYES);
+        return CLIENT_FACE_STYLES.getOrDefault(uuid, FaceStyle.FACE_01);
     }
 
     public static EyeColor getClientEyeColor(UUID uuid) {

@@ -27,7 +27,7 @@ public final class CustomSkinManager {
 
     public static ResourceLocation getSkinTexture(SkinTone tone, FaceStyle face, EyeColor eyeColor) {
         SkinTone safeTone = tone != null ? tone : SkinTone.NORMAL;
-        FaceStyle safeFace = face != null ? face : FaceStyle.SHARP_EYES;
+        FaceStyle safeFace = face != null ? face : FaceStyle.FACE_01;
         EyeColor safeEye = eyeColor != null ? eyeColor : EyeColor.BLACK;
         String key = safeTone.getId() + "_" + safeFace.getId() + "_" + safeEye.getId();
         return CACHE.computeIfAbsent(key, k -> createRecoloredSkin(safeTone, safeFace, safeEye));
@@ -79,17 +79,11 @@ public final class CustomSkinManager {
                                     int srcR = FastColor.ABGR32.red(srcAbgr);
                                     int srcG = FastColor.ABGR32.green(srcAbgr);
                                     int srcB = FastColor.ABGR32.blue(srcAbgr);
-                                    float lum = (0.299F * srcR + 0.587F * srcG + 0.114F * srcB) / 255.0F;
-                                    // Dark pixels take EyeColor; white sclera stays bright white
-                                    int tintedR = Mth.clamp(Math.round(Mth.lerp(lum, eyeColor.getR(), 255)), 0, 255);
-                                    int tintedG = Mth.clamp(Math.round(Mth.lerp(lum, eyeColor.getG(), 255)), 0, 255);
-                                    int tintedB = Mth.clamp(Math.round(Mth.lerp(lum, eyeColor.getB(), 255)), 0, 255);
-
                                     int dstAbgr = image.getPixelRGBA(x, y);
                                     float alpha = srcA / 255.0F;
-                                    int outR = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.red(dstAbgr), tintedR)), 0, 255);
-                                    int outG = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.green(dstAbgr), tintedG)), 0, 255);
-                                    int outB = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.blue(dstAbgr), tintedB)), 0, 255);
+                                    int outR = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.red(dstAbgr), srcR)), 0, 255);
+                                    int outG = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.green(dstAbgr), srcG)), 0, 255);
+                                    int outB = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.blue(dstAbgr), srcB)), 0, 255);
                                     int outA = Math.max(FastColor.ABGR32.alpha(dstAbgr), srcA);
                                     image.setPixelRGBA(x, y, FastColor.ABGR32.color(outA, outB, outG, outR));
                                 }

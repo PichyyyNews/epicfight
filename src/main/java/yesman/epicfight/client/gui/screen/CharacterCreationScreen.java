@@ -28,14 +28,13 @@ import java.util.UUID;
 
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public class CharacterCreationScreen extends Screen {
-    private static final int PANEL_W = 390;
-    private static final int PANEL_H = 264;
-    private static final int CELL_SIZE = 34;
+    private static final int PANEL_W = 360;
+    private static final int PANEL_H = 276;
+    private static final int CELL_SIZE = 32;
     private static final int CELL_GAP = 6;
 
     private SkinTone selectedTone = SkinTone.NORMAL;
-    private FaceStyle selectedFace = FaceStyle.SHARP_EYES;
-    private EyeColor selectedEyeColor = EyeColor.BLACK;
+    private FaceStyle selectedFace = FaceStyle.FACE_01;
     private final Map<SkinTone, RemotePlayer> tonePreviewEntities = new EnumMap<>(SkinTone.class);
     private RemotePlayer largePreviewEntity;
 
@@ -58,7 +57,6 @@ public class CharacterCreationScreen extends Screen {
         if (mc != null && mc.player != null) {
             this.selectedTone = PlayerCharacterData.getClientSkinTone(mc.player.getUUID());
             this.selectedFace = PlayerCharacterData.getClientFaceStyle(mc.player.getUUID());
-            this.selectedEyeColor = PlayerCharacterData.getClientEyeColor(mc.player.getUUID());
         }
 
         if (mc != null && mc.level != null) {
@@ -67,56 +65,49 @@ public class CharacterCreationScreen extends Screen {
                 UUID previewUuid = UUID.nameUUIDFromBytes(("epicfight_preview_" + tone.getId()).getBytes());
                 RemotePlayer dummy = new RemotePlayer(mc.level, new GameProfile(previewUuid, ""));
                 dummy.setCustomNameVisible(false);
-                PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, this.selectedEyeColor, true, false);
+                PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, EyeColor.BLACK, true, false);
                 this.tonePreviewEntities.put(tone, dummy);
             }
 
             UUID largeUuid = UUID.nameUUIDFromBytes("epicfight_preview_large".getBytes());
             this.largePreviewEntity = new RemotePlayer(mc.level, new GameProfile(largeUuid, ""));
             this.largePreviewEntity.setCustomNameVisible(false);
-            PlayerCharacterData.updateClient(largeUuid, this.selectedTone, this.selectedFace, this.selectedEyeColor, true, false);
+            PlayerCharacterData.updateClient(largeUuid, this.selectedTone, this.selectedFace, EyeColor.BLACK, true, false);
         }
 
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
+        int centerX = left + PANEL_W / 2;
 
-        // Face selector button
-        this.addRenderableWidget(Button.builder(
-                Component.literal("Face: " + this.selectedFace.getDisplayName()),
-                btn -> {
-                    this.selectedFace = this.selectedFace.next();
-                    btn.setMessage(Component.literal("Face: " + this.selectedFace.getDisplayName()));
-                    this.syncPreviewAppearances();
-                }
-        ).bounds(left + PANEL_W - 195, top + PANEL_H - 82, 175, 20).build());
+        // Left < and Right > loop buttons for Face below center preview
+        int faceBtnY = top + 148;
+        this.addRenderableWidget(Button.builder(Component.literal("<"), btn -> {
+            this.selectedFace = this.selectedFace.prev();
+            this.syncPreviewAppearances();
+        }).bounds(centerX - 85, faceBtnY, 22, 18).build());
 
-        // Eye Color selector button
-        this.addRenderableWidget(Button.builder(
-                Component.literal("Eye Color: " + this.selectedEyeColor.getDisplayName()),
-                btn -> {
-                    this.selectedEyeColor = this.selectedEyeColor.next();
-                    btn.setMessage(Component.literal("Eye Color: " + this.selectedEyeColor.getDisplayName()));
-                    this.syncPreviewAppearances();
-                }
-        ).bounds(left + PANEL_W - 195, top + PANEL_H - 58, 175, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal(">"), btn -> {
+            this.selectedFace = this.selectedFace.next();
+            this.syncPreviewAppearances();
+        }).bounds(centerX + 63, faceBtnY, 22, 18).build());
 
-        // Confirm button
+        // Confirm button at bottom
         this.addRenderableWidget(Button.builder(Component.literal("Confirm"), btn -> {
             if (this.minecraft != null && this.minecraft.player != null) {
-                PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), this.selectedTone, this.selectedFace, this.selectedEyeColor, true, true);
-                EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId(), this.selectedFace.getId(), this.selectedEyeColor.getId()));
+                PlayerCharacterData.updateClient(this.minecraft.player.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, true, true);
+                EpicFightNetworkManager.sendToServer(new CPSetSkinTone(this.selectedTone.getId(), this.selectedFace.getId(), EyeColor.BLACK.getId()));
             }
             this.onClose();
-        }).bounds(left + PANEL_W - 195, top + PANEL_H - 32, 175, 22).build());
+        }).bounds(centerX - 60, top + PANEL_H - 28, 120, 20).build());
     }
 
     private void syncPreviewAppearances() {
         for (SkinTone tone : SkinTone.values()) {
             UUID previewUuid = UUID.nameUUIDFromBytes(("epicfight_preview_" + tone.getId()).getBytes());
-            PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, this.selectedEyeColor, true, false);
+            PlayerCharacterData.updateClient(previewUuid, tone, this.selectedFace, EyeColor.BLACK, true, false);
         }
         if (this.largePreviewEntity != null) {
-            PlayerCharacterData.updateClient(this.largePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, this.selectedEyeColor, true, false);
+            PlayerCharacterData.updateClient(this.largePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, true, false);
         }
     }
 
@@ -139,13 +130,14 @@ public class CharacterCreationScreen extends Screen {
         if (button == 0) {
             int left = (this.width - PANEL_W) / 2;
             int top = (this.height - PANEL_H) / 2;
-            int gridX = left + 20;
-            int gridY = top + 34;
+            int gridW = 5 * CELL_SIZE + 4 * CELL_GAP;
+            int gridX = left + (PANEL_W - gridW) / 2;
+            int gridY = top + 172;
 
             SkinTone[] tones = SkinTone.values();
             for (int i = 0; i < tones.length; i++) {
-                int col = i % 2;
-                int row = i / 2;
+                int col = i % 5;
+                int row = i / 5;
                 int boxLeft = gridX + col * (CELL_SIZE + CELL_GAP);
                 int boxTop = gridY + row * (CELL_SIZE + CELL_GAP);
                 if (mouseX >= boxLeft && mouseX <= boxLeft + CELL_SIZE && mouseY >= boxTop && mouseY <= boxTop + CELL_SIZE) {
@@ -164,22 +156,58 @@ public class CharacterCreationScreen extends Screen {
 
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
+        int centerX = left + PANEL_W / 2;
 
         // Minecraft-style Panel
         guiGraphics.fill(left, top, left + PANEL_W, top + PANEL_H, 0xCC101010);
         guiGraphics.renderOutline(left, top, PANEL_W, PANEL_H, 0xFF8B8B8B);
-        guiGraphics.drawCenteredString(this.font, "Character Customization", left + PANEL_W / 2, top + 12, 0xFFFFFFFF);
+        guiGraphics.drawCenteredString(this.font, "Character Customization", centerX, top + 10, 0xFFFFFFFF);
 
-        // 2x5 Clickable 3D Display Entity Grid
-        int gridX = left + 20;
-        int gridY = top + 34;
+        // Center Large 3D Entity Preview
+        int previewW = 130;
+        int previewLeft = centerX - previewW / 2;
+        int previewTop = top + 26;
+        int previewRight = centerX + previewW / 2;
+        int previewBottom = top + 142;
+        guiGraphics.fill(previewLeft, previewTop, previewRight, previewBottom, 0xFF0C0E14);
+        guiGraphics.renderOutline(previewLeft, previewTop, previewW, previewBottom - previewTop, 0xFF555D6E);
+
+        if (this.largePreviewEntity != null) {
+            float f = (float) Math.atan((centerX - mouseX) / 40.0F);
+            float bodyRot = 180.0F + f * 25.0F;
+            PlayerPatch<?> patch = EpicFightCapabilities.getEntityPatch(this.largePreviewEntity, PlayerPatch.class);
+            if (patch != null) {
+                patch.setModelYRot(bodyRot, false);
+                patch.setYRotO(bodyRot);
+            }
+            InventoryScreen.renderEntityInInventoryFollowsMouse(
+                    guiGraphics,
+                    previewLeft,
+                    previewTop,
+                    previewRight,
+                    previewBottom,
+                    48,
+                    0.0625F,
+                    (float) mouseX,
+                    (float) mouseY,
+                    this.largePreviewEntity
+            );
+        }
+
+        // Face label between < and >
+        guiGraphics.drawCenteredString(this.font, this.selectedFace.getDisplayName(), centerX, top + 153, 0xFFE6C200);
+
+        // Bottom 2 rows x 5 cols Skin Tone Grid
+        int gridW = 5 * CELL_SIZE + 4 * CELL_GAP;
+        int gridX = left + (PANEL_W - gridW) / 2;
+        int gridY = top + 172;
         SkinTone hoveredTone = null;
         SkinTone[] tones = SkinTone.values();
 
         for (int i = 0; i < tones.length; i++) {
             SkinTone tone = tones[i];
-            int col = i % 2;
-            int row = i / 2;
+            int col = i % 5;
+            int row = i / 5;
             int boxLeft = gridX + col * (CELL_SIZE + CELL_GAP);
             int boxTop = gridY + row * (CELL_SIZE + CELL_GAP);
             int boxRight = boxLeft + CELL_SIZE;
@@ -204,41 +232,9 @@ public class CharacterCreationScreen extends Screen {
                 }
                 InventoryScreen.renderEntityInInventoryFollowsMouse(
                         guiGraphics, boxLeft, boxTop, boxRight, boxBottom,
-                        15, 0.0625F, (boxLeft + boxRight) / 2.0F, (boxTop + boxBottom) / 2.0F, dummy
+                        14, 0.0625F, (boxLeft + boxRight) / 2.0F, (boxTop + boxBottom) / 2.0F, dummy
                 );
             }
-        }
-
-        // Large 3D Entity Preview box on the right
-        int previewLeft = left + PANEL_W - 195;
-        int previewTop = top + 34;
-        int previewRight = left + PANEL_W - 20;
-        int previewBottom = top + PANEL_H - 90;
-        guiGraphics.fill(previewLeft, previewTop, previewRight, previewBottom, 0xFF0C0E14);
-        guiGraphics.renderOutline(previewLeft, previewTop, previewRight - previewLeft, previewBottom - previewTop, 0xFF555D6E);
-        guiGraphics.drawCenteredString(this.font, this.selectedTone.getDisplayName(), (previewLeft + previewRight) / 2, previewTop + 8, 0xFFE6C200);
-
-        if (this.largePreviewEntity != null) {
-            float centerX = (previewLeft + previewRight) / 2.0F;
-            float f = (float) Math.atan((centerX - mouseX) / 40.0F);
-            float bodyRot = 180.0F + f * 25.0F;
-            PlayerPatch<?> patch = EpicFightCapabilities.getEntityPatch(this.largePreviewEntity, PlayerPatch.class);
-            if (patch != null) {
-                patch.setModelYRot(bodyRot, false);
-                patch.setYRotO(bodyRot);
-            }
-            InventoryScreen.renderEntityInInventoryFollowsMouse(
-                    guiGraphics,
-                    previewLeft,
-                    previewTop,
-                    previewRight,
-                    previewBottom,
-                    50,
-                    0.0625F,
-                    (float) mouseX,
-                    (float) mouseY,
-                    this.largePreviewEntity
-            );
         }
 
         super.render(guiGraphics, mouseX, mouseY, partialTick);
