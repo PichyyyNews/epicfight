@@ -8,7 +8,8 @@ public enum SkillTreeStatType {
     ARMOR("Armor", false),
     CRIT_RATE("Crit Rate", true),
     ATTACK_SPEED("Attack Speed", false),
-    INT_PLACEHOLDER("Intelligence (Coming Soon)", false);
+    SPELL_POWER("Spell Power (Soon)", true),
+    MANA_COOLDOWN("Mana & Cooldown (Soon)", true);
 
     private final String displayName;
     private final boolean percentage;

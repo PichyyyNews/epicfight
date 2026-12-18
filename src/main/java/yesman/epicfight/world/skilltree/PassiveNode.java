@@ -8,6 +8,22 @@ import java.util.Collections;
 import java.util.List;
 
 public class PassiveNode {
+    public enum Tier {
+        SMALL(10),
+        MEDIUM(15),
+        LARGE(21);
+
+        private final int halfSize;
+
+        Tier(int halfSize) {
+            this.halfSize = halfSize;
+        }
+
+        public int getHalfSize() {
+            return this.halfSize;
+        }
+    }
+
     private final String id;
     private final String name;
     private final SkillTreeBranch branch;
@@ -15,16 +31,16 @@ public class PassiveNode {
     private final double amount;
     private final float x;
     private final float y;
-    private final boolean notable;
+    private final Tier tier;
     @Nullable
     private final ResourceLocation icon;
     private final List<String> neighbors = new ArrayList<>();
 
     public PassiveNode(String id, String name, SkillTreeBranch branch, SkillTreeStatType statType, double amount, float x, float y, boolean notable) {
-        this(id, name, branch, statType, amount, x, y, notable, null);
+        this(id, name, branch, statType, amount, x, y, notable ? Tier.LARGE : Tier.MEDIUM, null);
     }
 
-    public PassiveNode(String id, String name, SkillTreeBranch branch, SkillTreeStatType statType, double amount, float x, float y, boolean notable, @Nullable ResourceLocation icon) {
+    public PassiveNode(String id, String name, SkillTreeBranch branch, SkillTreeStatType statType, double amount, float x, float y, Tier tier, @Nullable ResourceLocation icon) {
         this.id = id;
         this.name = name;
         this.branch = branch;
@@ -32,7 +48,7 @@ public class PassiveNode {
         this.amount = amount;
         this.x = x;
         this.y = y;
-        this.notable = notable;
+        this.tier = tier != null ? tier : Tier.SMALL;
         this.icon = icon;
     }
 
@@ -70,8 +86,12 @@ public class PassiveNode {
         return this.y;
     }
 
+    public Tier getTier() {
+        return this.tier;
+    }
+
     public boolean isNotable() {
-        return this.notable;
+        return this.tier == Tier.LARGE;
     }
 
     @Nullable
