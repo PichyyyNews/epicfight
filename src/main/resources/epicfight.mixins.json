@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "package": "yesman.epicfight.mixin",
   "client": [
+    "client.MixinAbstractClientPlayer",
     "client.MixinAbstractContainerEventHandler",
     "client.MixinAgeableListModel",
     "client.MixinCamera",
