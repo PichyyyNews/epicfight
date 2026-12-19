@@ -1,0 +1,9 @@
+{
+  "sources": [
+    {
+      "type": "directory",
+      "source": "martial_artist_texture",
+      "prefix": "martial_artist_texture/"
+    }
+  ]
+}
