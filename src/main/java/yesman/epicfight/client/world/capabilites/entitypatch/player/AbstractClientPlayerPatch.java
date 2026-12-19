@@ -161,10 +161,14 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
                     currentCompositeMotion = currentLivingMotion;
             }
 
-            ModifyPlayerLivingMotionEvent.CompositeLayer compositeLayerEvent = new ModifyPlayerLivingMotionEvent.CompositeLayer(this, this.currentCompositeMotion);
-            EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE.postWithListener(compositeLayerEvent, this.getEventListener());
+            if (this.original == Minecraft.getInstance().player && yesman.epicfight.world.inventory.WeaponSheatheManager.isClientSheathed()) {
+                currentCompositeMotion = LivingMotions.NONE;
+            } else {
+                ModifyPlayerLivingMotionEvent.CompositeLayer compositeLayerEvent = new ModifyPlayerLivingMotionEvent.CompositeLayer(this, this.currentCompositeMotion);
+                EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE.postWithListener(compositeLayerEvent, this.getEventListener());
 
-            this.currentCompositeMotion = compositeLayerEvent.getMotion();
+                this.currentCompositeMotion = compositeLayerEvent.getMotion();
+            }
         }
     }
 

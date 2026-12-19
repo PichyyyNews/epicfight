@@ -3,6 +3,7 @@ package yesman.epicfight.client.gui.screen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -25,6 +26,7 @@ import yesman.epicfight.network.client.CPUseQuickSlot;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
 import yesman.epicfight.world.inventory.MmoInventoryMenu;
+import yesman.epicfight.world.inventory.WeaponSheatheManager;
 import yesman.epicfight.world.item.AppearanceTicketItem;
 import yesman.epicfight.world.item.PassiveResetScrollItem;
 
@@ -55,6 +57,7 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
 
     private int closeBtnX;
     private int closeBtnY;
+    private Button sheatheButton;
     private float previewYaw = 180.0F;
     private boolean draggingPortrait = false;
 
@@ -67,6 +70,18 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
     @Override
     protected void init() {
         super.init();
+        this.sheatheButton = this.addRenderableWidget(
+                Button.builder(getSheatheLabel(), b -> {
+                            WeaponSheatheManager.toggleSheathe();
+                            b.setMessage(getSheatheLabel());
+                        })
+                        .bounds(this.leftPos + 12, this.topPos + 128, 60, 18)
+                        .build()
+        );
+    }
+
+    private static Component getSheatheLabel() {
+        return Component.literal(WeaponSheatheManager.isClientSheathed() ? "Draw (Z)" : "Sheathe (Z)");
     }
 
     @Override
@@ -178,7 +193,7 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
 
     private void drawAccessoryPlaceholder(GuiGraphics g, int x, int y, ResourceLocation icon, int mouseX, int mouseY) {
         RpgGuiTheme.drawSlot(g, x, y, 18, 18);
-        drawGhostIcon(g, icon, x + 1, y + 1, 0.42F);
+        drawGhostIcon(g, icon, x + 1, y + 1, 0.48F);
         if (inside(mouseX, mouseY, x, y, 18, 18)) {
             g.renderOutline(x, y, 18, 18, 0x88D9C7B4);
         }
@@ -246,6 +261,11 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (this.sheatheButton != null) {
+            this.sheatheButton.setMessage(getSheatheLabel());
+            LocalPlayer p = Minecraft.getInstance().player;
+            this.sheatheButton.active = p != null && !p.getMainHandItem().isEmpty();
+        }
         super.render(g, mouseX, mouseY, partialTick);
 
         // Tooltip for placeholder accessory slots

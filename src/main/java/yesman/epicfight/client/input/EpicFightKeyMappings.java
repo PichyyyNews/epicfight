@@ -115,6 +115,15 @@ public class EpicFightKeyMappings {
                     EpicFightInputCategories.GUI
             ));
 
+    public static final KeyMapping TOGGLE_SHEATHE =
+            registerKey(new KeyMapping(
+                    "key.epicfight.toggle_sheathe",
+                    KeyConflictContext.IN_GAME,
+                    InputConstants.Type.KEYSYM,
+                    InputConstants.KEY_Z,
+                    EpicFightInputCategories.COMBAT
+            ));
+
     public static final KeyMapping LOCK_ON =
             registerKey(new KeyMapping(
                     LangKeys.KEY_LOCK_ON,

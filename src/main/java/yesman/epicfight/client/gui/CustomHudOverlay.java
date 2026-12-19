@@ -136,13 +136,22 @@ public final class CustomHudOverlay {
         // Main Weapon slot (locked slot 0)
         int wx = bx + 5;
         int wy = by + (barH - wepSize) / 2;
+        boolean sheathed = yesman.epicfight.world.inventory.WeaponSheatheManager.isClientSheathed();
         RpgGuiTheme.drawSlot(g, wx, wy, wepSize, wepSize);
-        g.renderOutline(wx, wy, wepSize, wepSize, 0xBBF2C94C);
+        g.renderOutline(wx, wy, wepSize, wepSize, sheathed ? 0x668C7860 : 0xBBF2C94C);
         var weapon = player.getInventory().getItem(0);
         if (!weapon.isEmpty()) {
             g.renderItem(weapon, wx + 3, wy + 3);
             g.renderItemDecorations(mc.font, weapon, wx + 3, wy + 3);
+            if (sheathed) {
+                g.fill(wx + 2, wy + 2, wx + wepSize - 2, wy + wepSize - 2, 0x66000000);
+            }
         }
+        g.pose().pushPose();
+        g.pose().translate(wx + 2, wy + 1, 200.0F);
+        g.pose().scale(0.55F, 0.55F, 1.0F);
+        g.drawString(mc.font, "Z", 0, 0, sheathed ? 0xFFB09E8B : 0xFFF2C94C, true);
+        g.pose().popPose();
 
         // Divider
         g.fill(wx + wepSize + 4, by + 5, wx + wepSize + 5, by + barH - 5, 0xFF281E1A);
