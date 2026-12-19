@@ -16,6 +16,9 @@ import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 public class PatchedItemInHandLayer<E extends LivingEntity, T extends LivingEntityPatch<E>, M extends EntityModel<E>> extends PatchedLayer<E, T, M, RenderLayer<E, M>> {
 	@Override
 	protected void renderLayer(T entitypatch, E entityliving, RenderLayer<E, M> vanillaLayer, PoseStack postStack, MultiBufferSource buffer, int packedLight, OpenMatrix4f[] poses, float bob, float yRot, float xRot, float partialTicks) {
+		if (entityliving instanceof net.minecraft.world.entity.player.Player && entityliving.isInvisible()) {
+			return;
+		}
 		ItemStack mainHandStack = entitypatch.getOriginal().getMainHandItem();
 		ItemStack consumeOverride = yesman.epicfight.world.inventory.QuickSlotUseManager.getClientRenderOverride(entityliving);
 

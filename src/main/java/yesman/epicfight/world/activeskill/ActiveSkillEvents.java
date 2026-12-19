@@ -199,7 +199,7 @@ public final class ActiveSkillEvents {
             if (event.getAction() != GLFW.GLFW_PRESS) return;
             Minecraft mc = Minecraft.getInstance();
             LocalPlayer player = mc.player;
-            if (mc.screen != null || player == null || player.isCreative() || player.isSpectator()) {
+            if (mc.screen != null || player == null || player.isCreative() || player.isSpectator() || player.isInvisible()) {
                 return;
             }
             int slot = switch (event.getKey()) {

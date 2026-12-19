@@ -25,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.registry.entries.EpicFightItems;
@@ -81,6 +82,12 @@ public final class MartialArtistVfxManager {
     private static final Map<UUID, Long> EVASION_UNTIL = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> FALL_IMMUNE_UNTIL = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> UPPERCUT_COMBO_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> SKILL_LOCK_UNTIL = new ConcurrentHashMap<>();
+
+    public static boolean isServerLocked(ServerPlayer player) {
+        Long until = SKILL_LOCK_UNTIL.get(player.getUUID());
+        return until != null && player.level().getGameTime() <= until;
+    }
 
     private MartialArtistVfxManager() {}
 
@@ -436,7 +443,8 @@ public final class MartialArtistVfxManager {
     }
 
     public static void castMultiStrike(ServerPlayer player, ServerLevel level) {
-        // Match MythicMobs: root player + hide player so shadow afterimages appear as you teleporting!
+        // Match MythicMobs: root player + hide player + lock other skills/attacks during Multi Strike!
+        SKILL_LOCK_UNTIL.put(player.getUUID(), level.getGameTime() + 70L);
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 4, false, false));
         player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 70, 0, false, false));
 
@@ -560,6 +568,13 @@ public final class MartialArtistVfxManager {
         }
         Long fallUntil = FALL_IMMUNE_UNTIL.get(player.getUUID());
         if (fallUntil != null && now <= fallUntil && event.getSource().is(DamageTypeTags.IS_FALL)) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onAttackEntity(AttackEntityEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && isServerLocked(player)) {
             event.setCanceled(true);
         }
     }

@@ -48,6 +48,7 @@ public record CPCastActiveSkill(int slot) implements ManagedCustomPacketPayload 
     public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player) || !player.isAlive()) return;
+            if (yesman.epicfight.world.activeskill.MartialArtistVfxManager.isServerLocked(player)) return;
             if (this.slot < 0 || this.slot >= ActiveSkillCatalog.SLOT_COUNT) return;
 
             List<String> slots = PlayerActiveSkillData.getSlots(player);
