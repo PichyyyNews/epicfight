@@ -205,12 +205,14 @@ public final class BloodmoonVampireVfxManager {
         double oy = switch (st) {
             case BLADES -> 2.4D;
             case NEEDLES -> 3.0D;
-            case GRIMOIRE, SCYTHE -> 4.0D;
+            case GRIMOIRE -> 4.0D;
+            case SCYTHE -> 1.8D;
         };
-        sendBbVfx(level, weaponModel, "spawn", player.position(), oy, player.getYRot(), 1.0F, 0.5F, 1.0F, player.getId());
+        float stanceScale = (st == Stance.SCYTHE) ? 0.45F : 1.0F;
+        sendBbVfx(level, weaponModel, "spawn", player.position(), oy, player.getYRot(), stanceScale, 0.5F, 1.0F, player.getId());
         schedule(10, () -> {
             if (player.isAlive()) {
-                sendBbVfx(level, weaponModel, "idle", player.position(), oy, player.getYRot(), 1.0F, 4.0F, 1.0F, player.getId());
+                sendBbVfx(level, weaponModel, "idle", player.position(), oy, player.getYRot(), stanceScale, 4.0F, 1.0F, player.getId());
             }
         });
         for (int t = 0; t < 90; t += 1) {
@@ -312,14 +314,25 @@ public final class BloodmoonVampireVfxManager {
         });
     }
 
-    /** 5. Bloodborne Scythe (Epic): Twin horizontal 8-frame slashes (sideOffset -2.2/+2.2) + spinning scythe */
+    /** 5. Bloodborne Scythe (Epic): 1:1 changepart spin (0..10t) -> idle scythe (10..38t) + twin horizontal 8-frame slashes */
     public static void castScythe(ServerPlayer player, ServerLevel level) {
         PLAYER_STANCE.put(player.getUUID(), Stance.SCYTHE);
         float yaw = player.getYRot();
         Vec3 c = player.position();
-        level.playSound(null, c.x, c.y, c.z, SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.8F, 0.7F);
-        sendBbVfx(level, "vfx_bloodborne_scythe.bbmodel", "skill1", c, 2.0D, yaw, 1.0F, 1.1F, 1.0F, player.getId());
-        sendBbVfx(level, "vfx_bloodborne_scythe_spin.bbmodel", "skill3", c, 1.0D, yaw, 1.0F, 1.2F, 1.0F, player.getId());
+        Vec3 fwd = flatLook(player);
+        // Gentle forward dash matching YAML lunge{velocity=0.28}
+        player.setDeltaMovement(fwd.x * 0.42D, 0.05D, fwd.z * 0.42D);
+        player.hurtMarked = true;
+        level.playSound(null, c.x, c.y, c.z, SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.8F, 0.9F);
+        level.playSound(null, c.x, c.y, c.z, SoundEvents.WITHER_AMBIENT, SoundSource.PLAYERS, 0.45F, 1.6F);
+        // Phase 1 (0..10t): Spinning scythe ONLY (exact changepart — never overlap both models!)
+        // Scaled down from embedded bone scale=3.0 (13.3 blocks) to crisp ~6-block radius matching r=5 hitbox
+        sendBbVfx(level, "vfx_bloodborne_scythe_spin.bbmodel", "skill1", c, 1.1D, yaw, 0.52F, 0.55F, 1.0F, player.getId());
+        // Phase 2 (10t): Swap cleanly back to the resting Bloodborne Scythe floating beside the player
+        schedule(10, () -> {
+            if (!player.isAlive()) return;
+            sendBbVfx(level, "vfx_bloodborne_scythe.bbmodel", "idle", player.position(), 1.8D, player.getYRot(), 0.45F, 1.4F, 1.0F, player.getId());
+        });
 
         schedule(5, () -> {
             if (!player.isAlive()) return;
