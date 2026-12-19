@@ -139,7 +139,8 @@ public class ComboAttacks extends Skill {
 		ServerPlayer player = executor.getOriginal();
 		SkillDataManager dataManager = skillContainer.getDataManager();
 		int comboCounter = dataManager.getDataValue(EpicFightSkillDataKeys.COMBO_COUNTER);
-        boolean dashAttack = player.isSprinting() && executor.getSprintTickCount() >= MIN_SPRINT_TICKS_FOR_DASH;
+        // Sprint/dash special attacks disabled — will be converted into active press-to-use skills
+        boolean dashAttack = false;
         boolean airAttack = !skillContainer.getExecutor().getOriginal().onGround() && !skillContainer.getExecutor().getOriginal().isInWater() && skillContainer.getExecutor().getOriginal().getDeltaMovement().y() > MIN_AIR_ATTACK_Y_VELOCITY;
 
         if (player.isPassenger()) {
