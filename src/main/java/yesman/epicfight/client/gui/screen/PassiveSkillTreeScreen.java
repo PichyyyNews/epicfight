@@ -60,8 +60,8 @@ public class PassiveSkillTreeScreen extends Screen {
 
     private static final int WIRE_THICKNESS = 14;
     private static final int CORE_GEM_HALF = 64;
-    private static final int AMBIENT_DUST_COUNT = 68;
-    private static final int AMBIENT_MIST_COUNT = 16;
+    private static final int AMBIENT_DUST_COUNT = 28;
+    private static final int AMBIENT_MIST_COUNT = 10;
 
     private record CachedEdge(PassiveNode a, PassiveNode b, SkillTreeBranch branch, boolean crossBranch) {
         boolean connects(String id1, String id2) {
@@ -179,11 +179,11 @@ public class PassiveSkillTreeScreen extends Screen {
             AmbientParticle p = new AmbientParticle();
             p.nx = rng.nextFloat();
             p.ny = rng.nextFloat();
-            p.vx = (rng.nextFloat() - 0.5F) * 0.012F;
-            p.vy = -0.008F - rng.nextFloat() * 0.018F;
-            p.size = 1.2F + rng.nextFloat() * 2.2F;
+            p.vx = (rng.nextFloat() - 0.5F) * 0.009F;
+            p.vy = -0.006F - rng.nextFloat() * 0.012F;
+            p.size = 0.7F + rng.nextFloat() * 0.9F;
             p.phase = rng.nextFloat() * Mth.TWO_PI;
-            p.alpha = 0.25F + rng.nextFloat() * 0.45F;
+            p.alpha = 0.14F + rng.nextFloat() * 0.20F;
             p.color = dustPalette[i % dustPalette.length];
             this.ambientDust[i] = p;
         }
@@ -192,11 +192,11 @@ public class PassiveSkillTreeScreen extends Screen {
             AmbientParticle m = new AmbientParticle();
             m.nx = rng.nextFloat();
             m.ny = rng.nextFloat();
-            m.vx = 0.006F + rng.nextFloat() * 0.010F;
+            m.vx = 0.005F + rng.nextFloat() * 0.008F;
             m.vy = -0.002F + rng.nextFloat() * 0.004F;
-            m.size = 95.0F + rng.nextFloat() * 90.0F;
+            m.size = 85.0F + rng.nextFloat() * 75.0F;
             m.phase = rng.nextFloat() * Mth.TWO_PI;
-            m.alpha = 0.06F + rng.nextFloat() * 0.05F;
+            m.alpha = 0.035F + rng.nextFloat() * 0.030F;
             m.color = mistPalette[i % mistPalette.length];
             this.ambientMist[i] = m;
         }
@@ -868,19 +868,8 @@ public class PassiveSkillTreeScreen extends Screen {
             int cr = (p.color >> 16) & 0xFF;
             int cg = (p.color >> 8) & 0xFF;
             int cb = p.color & 0xFF;
-            float s = p.size * (0.8F + 0.25F * twinkle);
-            // Soft outer halo quad
-            int ha = Math.round(a * 0.28F);
-            float hs = s * 2.2F;
-            bb.addVertex(mat, x - hs, y + hs, 0.0F).setColor(cr, cg, cb, ha);
-            bb.addVertex(mat, x + hs, y + hs, 0.0F).setColor(cr, cg, cb, ha);
-            bb.addVertex(mat, x + hs, y - hs, 0.0F).setColor(cr, cg, cb, ha);
-            bb.addVertex(mat, x - hs, y - hs, 0.0F).setColor(cr, cg, cb, ha);
-            // Bright crisp core speck
-            bb.addVertex(mat, x - s * 0.5F, y + s * 0.5F, 0.0F).setColor(cr, cg, cb, a);
-            bb.addVertex(mat, x + s * 0.5F, y + s * 0.5F, 0.0F).setColor(cr, cg, cb, a);
-            bb.addVertex(mat, x + s * 0.5F, y - s * 0.5F, 0.0F).setColor(cr, cg, cb, a);
-            bb.addVertex(mat, x - s * 0.5F, y - s * 0.5F, 0.0F).setColor(cr, cg, cb, a);
+            float s = p.size * (0.85F + 0.2F * twinkle);
+            emitDiamond(bb, mat, x, y, s, (a << 24) | (cr << 16) | (cg << 8) | cb);
         }
         BufferUploader.drawWithShader(bb.buildOrThrow());
         RenderSystem.disableBlend();
@@ -901,19 +890,16 @@ public class PassiveSkillTreeScreen extends Screen {
             int cr = (col >> 16) & 0xFF;
             int cg = (col >> 8) & 0xFF;
             int cb = col & 0xFF;
-            for (int i = 0; i < 6; i++) {
-                float cycle = (time * 0.55F + i / 6.0F + b * 0.13F) % 1.0F;
-                float dist = 36.0F + cycle * 64.0F;
-                float ang = baseAngles[b] + Mth.sin(time * 2.0F + i * 1.7F + b) * 0.34F;
+            for (int i = 0; i < 3; i++) {
+                float cycle = (time * 0.42F + i / 3.0F + b * 0.17F) % 1.0F;
+                float dist = 48.0F + cycle * 42.0F;
+                float ang = baseAngles[b] + Mth.sin(time * 1.6F + i * 2.1F + b) * 0.22F;
                 float px = Mth.cos(ang) * dist;
                 float py = Mth.sin(ang) * dist;
                 float fade = Mth.sin(cycle * Mth.PI);
-                int a = Math.round(fade * 195.0F);
-                float sp = 2.0F + 1.8F * fade;
-                bb.addVertex(mat, px - sp, py + sp, 0.0F).setColor(cr, cg, cb, a);
-                bb.addVertex(mat, px + sp, py + sp, 0.0F).setColor(cr, cg, cb, a);
-                bb.addVertex(mat, px + sp, py - sp, 0.0F).setColor(cr, cg, cb, a);
-                bb.addVertex(mat, px - sp, py - sp, 0.0F).setColor(cr, cg, cb, a);
+                int a = Math.round(fade * 130.0F);
+                float sp = 1.1F + 1.0F * fade;
+                emitDiamond(bb, mat, px, py, sp, (a << 24) | (cr << 16) | (cg << 8) | cb);
             }
         }
         BufferUploader.drawWithShader(bb.buildOrThrow());
