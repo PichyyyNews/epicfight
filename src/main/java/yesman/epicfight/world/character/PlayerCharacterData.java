@@ -22,6 +22,9 @@ public final class PlayerCharacterData {
     private static final String TAG_HAIR_COLOR = "hair_color";
     private static final String TAG_FACIAL_HAIR = "facial_hair";
     private static final String TAG_HEIGHT = "height";
+    private static final String TAG_SHIRT_COLOR = "shirt_color";
+    private static final String TAG_PANTS_COLOR = "pants_color";
+    private static final String TAG_SHOES_COLOR = "shoes_color";
     private static final String TAG_CUSTOMIZED = "customized";
     private static final ResourceLocation MOD_SCALE = EpicFightMod.identifier("character_height_scale");
 
@@ -32,6 +35,9 @@ public final class PlayerCharacterData {
     private static final Map<UUID, HairColor> CLIENT_HAIR_COLORS = new ConcurrentHashMap<>();
     private static final Map<UUID, FacialHairStyle> CLIENT_FACIAL_HAIRS = new ConcurrentHashMap<>();
     private static final Map<UUID, CharacterHeight> CLIENT_HEIGHTS = new ConcurrentHashMap<>();
+    private static final Map<UUID, OutfitColor> CLIENT_SHIRT_COLORS = new ConcurrentHashMap<>();
+    private static final Map<UUID, OutfitColor> CLIENT_PANTS_COLORS = new ConcurrentHashMap<>();
+    private static final Map<UUID, OutfitColor> CLIENT_SHOES_COLORS = new ConcurrentHashMap<>();
     private static boolean clientCustomized = true;
 
     private PlayerCharacterData() {
@@ -48,6 +54,9 @@ public final class PlayerCharacterData {
             tag.putString(TAG_HAIR_COLOR, HairColor.NATURAL.getId());
             tag.putString(TAG_FACIAL_HAIR, FacialHairStyle.NONE.getId());
             tag.putString(TAG_HEIGHT, CharacterHeight.MEDIUM.getId());
+            tag.putString(TAG_SHIRT_COLOR, OutfitColor.LINEN.getId());
+            tag.putString(TAG_PANTS_COLOR, OutfitColor.CHARCOAL.getId());
+            tag.putString(TAG_SHOES_COLOR, OutfitColor.WARM_BROWN.getId());
             tag.putBoolean(TAG_CUSTOMIZED, false);
             persistent.put(TAG_ROOT, tag);
         }
@@ -88,6 +97,21 @@ public final class PlayerCharacterData {
         return tag.contains(TAG_HEIGHT) ? CharacterHeight.byId(tag.getString(TAG_HEIGHT)) : CharacterHeight.MEDIUM;
     }
 
+    public static OutfitColor getShirtColor(Player player) {
+        CompoundTag tag = getOrCreateTag(player);
+        return tag.contains(TAG_SHIRT_COLOR) ? OutfitColor.byId(tag.getString(TAG_SHIRT_COLOR), OutfitColor.LINEN) : OutfitColor.LINEN;
+    }
+
+    public static OutfitColor getPantsColor(Player player) {
+        CompoundTag tag = getOrCreateTag(player);
+        return tag.contains(TAG_PANTS_COLOR) ? OutfitColor.byId(tag.getString(TAG_PANTS_COLOR), OutfitColor.CHARCOAL) : OutfitColor.CHARCOAL;
+    }
+
+    public static OutfitColor getShoesColor(Player player) {
+        CompoundTag tag = getOrCreateTag(player);
+        return tag.contains(TAG_SHOES_COLOR) ? OutfitColor.byId(tag.getString(TAG_SHOES_COLOR), OutfitColor.WARM_BROWN) : OutfitColor.WARM_BROWN;
+    }
+
     public static void applyHeight(Player player) {
         AttributeInstance instance = player.getAttribute(Attributes.SCALE);
         if (instance == null) return;
@@ -102,7 +126,7 @@ public final class PlayerCharacterData {
         return getOrCreateTag(player).getBoolean(TAG_CUSTOMIZED);
     }
 
-    public static void setAppearance(Player player, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair, HairColor hairColor, FacialHairStyle facialHair, CharacterHeight height) {
+    public static void setAppearance(Player player, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair, HairColor hairColor, FacialHairStyle facialHair, CharacterHeight height, OutfitColor shirtColor, OutfitColor pantsColor, OutfitColor shoesColor) {
         CharacterHeight resolvedHeight = CharacterRace.fromSkinTone(tone).resolveHeight(height);
         CompoundTag tag = getOrCreateTag(player);
         tag.putString(TAG_SKIN_TONE, tone.getId());
@@ -112,11 +136,14 @@ public final class PlayerCharacterData {
         tag.putString(TAG_HAIR_COLOR, hairColor.getId());
         tag.putString(TAG_FACIAL_HAIR, facialHair.getId());
         tag.putString(TAG_HEIGHT, resolvedHeight.getId());
+        tag.putString(TAG_SHIRT_COLOR, shirtColor.getId());
+        tag.putString(TAG_PANTS_COLOR, pantsColor.getId());
+        tag.putString(TAG_SHOES_COLOR, shoesColor.getId());
         tag.putBoolean(TAG_CUSTOMIZED, true);
         applyHeight(player);
     }
 
-    public static void updateClient(UUID uuid, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair, HairColor hairColor, FacialHairStyle facialHair, CharacterHeight height, boolean customized, boolean isLocalPlayer) {
+    public static void updateClient(UUID uuid, SkinTone tone, FaceStyle face, EyeColor eyeColor, HairStyle hair, HairColor hairColor, FacialHairStyle facialHair, CharacterHeight height, OutfitColor shirtColor, OutfitColor pantsColor, OutfitColor shoesColor, boolean customized, boolean isLocalPlayer) {
         CLIENT_SKIN_TONES.put(uuid, tone);
         CLIENT_FACE_STYLES.put(uuid, face);
         CLIENT_EYE_COLORS.put(uuid, eyeColor);
@@ -124,6 +151,9 @@ public final class PlayerCharacterData {
         CLIENT_HAIR_COLORS.put(uuid, hairColor);
         CLIENT_FACIAL_HAIRS.put(uuid, facialHair);
         CLIENT_HEIGHTS.put(uuid, height);
+        CLIENT_SHIRT_COLORS.put(uuid, shirtColor);
+        CLIENT_PANTS_COLORS.put(uuid, pantsColor);
+        CLIENT_SHOES_COLORS.put(uuid, shoesColor);
         if (isLocalPlayer) {
             clientCustomized = customized;
         }
@@ -155,6 +185,18 @@ public final class PlayerCharacterData {
 
     public static CharacterHeight getClientHeight(UUID uuid) {
         return CLIENT_HEIGHTS.getOrDefault(uuid, CharacterHeight.MEDIUM);
+    }
+
+    public static OutfitColor getClientShirtColor(UUID uuid) {
+        return CLIENT_SHIRT_COLORS.getOrDefault(uuid, OutfitColor.LINEN);
+    }
+
+    public static OutfitColor getClientPantsColor(UUID uuid) {
+        return CLIENT_PANTS_COLORS.getOrDefault(uuid, OutfitColor.CHARCOAL);
+    }
+
+    public static OutfitColor getClientShoesColor(UUID uuid) {
+        return CLIENT_SHOES_COLORS.getOrDefault(uuid, OutfitColor.WARM_BROWN);
     }
 
     public static boolean isClientCustomized() {

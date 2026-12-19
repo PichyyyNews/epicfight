@@ -30,6 +30,7 @@ import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.FacialHairStyle;
 import yesman.epicfight.world.character.HairColor;
 import yesman.epicfight.world.character.HairStyle;
+import yesman.epicfight.world.character.OutfitColor;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
@@ -42,7 +43,7 @@ import java.util.UUID;
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public class CharacterCreationScreen extends Screen {
     private static final int LEFT_PANEL_W = 122;
-    private static final int RIGHT_PANEL_W = 148;
+    private static final int RIGHT_PANEL_W = 156;
     private static final int PANEL_MARGIN = 12;
 
     private static final int RACE_CELL_W = 40;
@@ -54,6 +55,8 @@ public class CharacterCreationScreen extends Screen {
     private static final int HEAD_BOX_H = 38;
     private static final int SWATCH_SIZE = 15;
     private static final int SWATCH_GAP = 3;
+    private static final int OUTFIT_SWATCH = 9;
+    private static final int OUTFIT_GAP = 2;
     private static final int CLOSE_SIZE = 18;
 
     private static final int COLOR_TITLE = 0xFFF2D69A;
@@ -68,6 +71,9 @@ public class CharacterCreationScreen extends Screen {
     private HairColor selectedHairColor = HairColor.NATURAL;
     private FacialHairStyle selectedFacialHair = FacialHairStyle.NONE;
     private CharacterHeight selectedHeight = CharacterHeight.MEDIUM;
+    private OutfitColor selectedShirtColor = OutfitColor.LINEN;
+    private OutfitColor selectedPantsColor = OutfitColor.CHARCOAL;
+    private OutfitColor selectedShoesColor = OutfitColor.WARM_BROWN;
     private final Random random = new Random();
 
     // Interactive center camera (drag to rotate hero in place, scroll to smoothly zoom camera to face)
@@ -113,6 +119,9 @@ public class CharacterCreationScreen extends Screen {
             this.selectedHairColor = PlayerCharacterData.getClientHairColor(uuid);
             this.selectedFacialHair = PlayerCharacterData.getClientFacialHairStyle(uuid);
             this.selectedHeight = CharacterRace.fromSkinTone(this.selectedTone).resolveHeight(PlayerCharacterData.getClientHeight(uuid));
+            this.selectedShirtColor = PlayerCharacterData.getClientShirtColor(uuid);
+            this.selectedPantsColor = PlayerCharacterData.getClientPantsColor(uuid);
+            this.selectedShoesColor = PlayerCharacterData.getClientShoesColor(uuid);
             if (this.selectedFace == FaceStyle.NONE) this.selectedFace = FaceStyle.FACE_01;
             if (this.selectedHair == HairStyle.NONE) this.selectedHair = HairStyle.MORNING;
         }
@@ -225,20 +234,20 @@ public class CharacterCreationScreen extends Screen {
             RemotePlayer dummy = this.racePreviewEntities.get(race);
             if (dummy != null) {
                 SkinTone cardTone = (race == activeRace) ? this.selectedTone : race.getDefaultTone();
-                PlayerCharacterData.updateClient(dummy.getUUID(), cardTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, CharacterHeight.MEDIUM, true, false);
+                PlayerCharacterData.updateClient(dummy.getUUID(), cardTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, CharacterHeight.MEDIUM, this.selectedShirtColor, this.selectedPantsColor, this.selectedShoesColor, true, false);
             }
         }
         if (this.heroEntity != null) {
-            PlayerCharacterData.updateClient(this.heroEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, this.selectedHeight, true, false);
+            PlayerCharacterData.updateClient(this.heroEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, this.selectedHeight, this.selectedShirtColor, this.selectedPantsColor, this.selectedShoesColor, true, false);
         }
         if (this.facePreviewEntity != null) {
-            PlayerCharacterData.updateClient(this.facePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, HairStyle.NONE, this.selectedHairColor, FacialHairStyle.NONE, CharacterHeight.MEDIUM, true, false);
+            PlayerCharacterData.updateClient(this.facePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, HairStyle.NONE, this.selectedHairColor, FacialHairStyle.NONE, CharacterHeight.MEDIUM, this.selectedShirtColor, this.selectedPantsColor, this.selectedShoesColor, true, false);
         }
         if (this.hairPreviewEntity != null) {
-            PlayerCharacterData.updateClient(this.hairPreviewEntity.getUUID(), this.selectedTone, FaceStyle.NONE, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, FacialHairStyle.NONE, CharacterHeight.MEDIUM, true, false);
+            PlayerCharacterData.updateClient(this.hairPreviewEntity.getUUID(), this.selectedTone, FaceStyle.NONE, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, FacialHairStyle.NONE, CharacterHeight.MEDIUM, this.selectedShirtColor, this.selectedPantsColor, this.selectedShoesColor, true, false);
         }
         if (this.beardPreviewEntity != null) {
-            PlayerCharacterData.updateClient(this.beardPreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, HairStyle.NONE, this.selectedHairColor, this.selectedFacialHair, CharacterHeight.MEDIUM, true, false);
+            PlayerCharacterData.updateClient(this.beardPreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, HairStyle.NONE, this.selectedHairColor, this.selectedFacialHair, CharacterHeight.MEDIUM, this.selectedShirtColor, this.selectedPantsColor, this.selectedShoesColor, true, false);
         }
     }
 
@@ -353,6 +362,27 @@ public class CharacterCreationScreen extends Screen {
             }
         }
 
+        // --- RIGHT PANEL: Outfit Base-Tone Color Swatches (Shirt, Pants, Shoes) ---
+        OutfitColor[] outfitColors = OutfitColor.values();
+        int osRowW = outfitColors.length * OUTFIT_SWATCH + (outfitColors.length - 1) * OUTFIT_GAP;
+        int osX = rpX + RIGHT_PANEL_W - 8 - osRowW;
+        int[] rowYs = { pTop + 259, pTop + 272, pTop + 285 };
+        for (int r = 0; r < 3; r++) {
+            int ry = rowYs[r];
+            for (int i = 0; i < outfitColors.length; i++) {
+                int sx = osX + i * (OUTFIT_SWATCH + OUTFIT_GAP);
+                if (inside(mouseX, mouseY, sx, ry, OUTFIT_SWATCH, OUTFIT_SWATCH)) {
+                    OutfitColor picked = outfitColors[i];
+                    if (r == 0) this.selectedShirtColor = picked;
+                    else if (r == 1) this.selectedPantsColor = picked;
+                    else this.selectedShoesColor = picked;
+                    this.syncPreviewAppearances();
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.05F, 0.5F));
+                    return true;
+                }
+            }
+        }
+
         // --- CENTER STAGE: Start drag to rotate ---
         int stageLeft = lpX + LEFT_PANEL_W;
         int stageRight = rpX;
@@ -397,6 +427,7 @@ public class CharacterCreationScreen extends Screen {
         List<FacialHairStyle> beards = FacialHairStyle.values();
         HairColor[] colors = HairColor.values();
         CharacterHeight[] heights = CharacterHeight.values();
+        OutfitColor[] outfitColors = OutfitColor.values();
 
         this.selectedTone = raceTones.get(this.random.nextInt(raceTones.size()));
         this.selectedFace = faces.get(this.random.nextInt(faces.size()));
@@ -404,6 +435,9 @@ public class CharacterCreationScreen extends Screen {
         this.selectedFacialHair = beards.get(this.random.nextInt(beards.size()));
         this.selectedHairColor = colors[this.random.nextInt(colors.length)];
         this.selectedHeight = race.resolveHeight(heights[this.random.nextInt(heights.length)]);
+        this.selectedShirtColor = outfitColors[this.random.nextInt(outfitColors.length)];
+        this.selectedPantsColor = outfitColors[this.random.nextInt(outfitColors.length)];
+        this.selectedShoesColor = outfitColors[this.random.nextInt(outfitColors.length)];
         this.syncPreviewAppearances();
         this.updateHeightButtonStates();
     }
@@ -411,7 +445,7 @@ public class CharacterCreationScreen extends Screen {
     private void confirmAndClose() {
         if (this.minecraft != null && this.minecraft.player != null) {
             UUID uuid = this.minecraft.player.getUUID();
-            PlayerCharacterData.updateClient(uuid, this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, this.selectedHeight, true, true);
+            PlayerCharacterData.updateClient(uuid, this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, this.selectedHeight, this.selectedShirtColor, this.selectedPantsColor, this.selectedShoesColor, true, true);
             EpicFightNetworkManager.sendToServer(new CPSetSkinTone(
                     this.selectedTone.getId(),
                     this.selectedFace.getId(),
@@ -419,7 +453,10 @@ public class CharacterCreationScreen extends Screen {
                     this.selectedHair.getId(),
                     this.selectedHairColor.getId(),
                     this.selectedFacialHair.getId(),
-                    this.selectedHeight.getId()
+                    this.selectedHeight.getId(),
+                    this.selectedShirtColor.getId(),
+                    this.selectedPantsColor.getId(),
+                    this.selectedShoesColor.getId()
             ));
         }
         this.onClose();
@@ -566,6 +603,30 @@ public class CharacterCreationScreen extends Screen {
             guiGraphics.renderOutline(sx, sy, SWATCH_SIZE, SWATCH_SIZE, c == this.selectedHairColor ? COLOR_SELECTED : (hovered ? 0xFFFFFFFF : COLOR_BORDER_DARK));
         }
 
+        // Outfit Color Swatches (Base/Earthy Tones: Shirt+Sleeves, Pants, Shoes)
+        guiGraphics.fill(rpX + 8, pTop + 244, rpX + RIGHT_PANEL_W - 8, pTop + 245, COLOR_BORDER_DARK);
+        drawScaledCenteredString(guiGraphics, "OUTFIT COLOR", rCenter, pTop + 248, COLOR_LABEL, 0.72F);
+        OutfitColor[] outfitColors = OutfitColor.values();
+        int osRowW = outfitColors.length * OUTFIT_SWATCH + (outfitColors.length - 1) * OUTFIT_GAP;
+        int osX = rpX + RIGHT_PANEL_W - 8 - osRowW;
+        String[] rowLabels = { "SHIRT", "PANTS", "SHOES" };
+        OutfitColor[] selectedOutfits = { this.selectedShirtColor, this.selectedPantsColor, this.selectedShoesColor };
+        int[] rowYs = { pTop + 259, pTop + 272, pTop + 285 };
+        for (int r = 0; r < 3; r++) {
+            int ry = rowYs[r];
+            drawScaledLeftString(guiGraphics, rowLabels[r], rpX + 8, ry + 2, COLOR_MUTED, 0.65F);
+            for (int i = 0; i < outfitColors.length; i++) {
+                OutfitColor oc = outfitColors[i];
+                int sx = osX + i * (OUTFIT_SWATCH + OUTFIT_GAP);
+                boolean hovered = inside(mouseX, mouseY, sx, ry, OUTFIT_SWATCH, OUTFIT_SWATCH);
+                if (hovered) {
+                    hoveredTooltip = Component.literal(rowLabels[r] + ": " + oc.getDisplayName());
+                }
+                guiGraphics.fill(sx, ry, sx + OUTFIT_SWATCH, ry + OUTFIT_SWATCH, oc.getArgb());
+                guiGraphics.renderOutline(sx, ry, OUTFIT_SWATCH, OUTFIT_SWATCH, oc == selectedOutfits[r] ? COLOR_SELECTED : (hovered ? 0xFFFFFFFF : COLOR_BORDER_DARK));
+            }
+        }
+
         // Control hint above vanilla bottom buttons
         drawScaledCenteredString(guiGraphics, "Drag: Rotate  |  Scroll: Zoom (" + Math.round(this.previewZoom * 100) + "%)", stageCenter, this.height - 44, COLOR_LABEL, 0.75F);
 
@@ -660,6 +721,14 @@ public class CharacterCreationScreen extends Screen {
         guiGraphics.pose().scale(scale, scale, 1.0F);
         int w = this.font.width(text);
         guiGraphics.drawString(this.font, text, -w / 2, 0, color, true);
+        guiGraphics.pose().popPose();
+    }
+
+    private void drawScaledLeftString(GuiGraphics guiGraphics, String text, int x, int y, int color, float scale) {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(x, y, 0.0F);
+        guiGraphics.pose().scale(scale, scale, 1.0F);
+        guiGraphics.drawString(this.font, text, 0, 0, color, true);
         guiGraphics.pose().popPose();
     }
 }

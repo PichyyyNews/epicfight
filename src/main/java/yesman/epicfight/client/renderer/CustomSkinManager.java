@@ -10,6 +10,7 @@ import net.minecraft.util.Mth;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.world.character.EyeColor;
 import yesman.epicfight.world.character.FaceStyle;
+import yesman.epicfight.world.character.OutfitColor;
 import yesman.epicfight.world.character.SkinTone;
 
 import java.io.IOException;
@@ -20,17 +21,24 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class CustomSkinManager {
     private static final ResourceLocation BASE_SKIN = EpicFightMod.identifier("textures/entity/default_player_skin.png");
+    private static final ResourceLocation OUTFIT_SHIRT = EpicFightMod.identifier("textures/entity/outfit/tunic_shirt.png");
+    private static final ResourceLocation OUTFIT_PANTS = EpicFightMod.identifier("textures/entity/outfit/tunic_pants.png");
+    private static final ResourceLocation OUTFIT_SHOES = EpicFightMod.identifier("textures/entity/outfit/tunic_shoes.png");
     private static final Map<String, ResourceLocation> CACHE = new ConcurrentHashMap<>();
 
     private CustomSkinManager() {
     }
 
-    public static ResourceLocation getSkinTexture(SkinTone tone, FaceStyle face, EyeColor eyeColor) {
+    public static ResourceLocation getSkinTexture(SkinTone tone, FaceStyle face, EyeColor eyeColor, OutfitColor shirt, OutfitColor pants, OutfitColor shoes) {
         SkinTone safeTone = tone != null ? tone : SkinTone.NORMAL;
         FaceStyle safeFace = face != null ? face : FaceStyle.FACE_01;
         EyeColor safeEye = eyeColor != null ? eyeColor : EyeColor.BLACK;
-        String key = safeTone.getId() + "_" + safeFace.getId() + "_" + safeEye.getId();
-        return CACHE.computeIfAbsent(key, k -> createRecoloredSkin(safeTone, safeFace, safeEye));
+        OutfitColor safeShirt = shirt != null ? shirt : OutfitColor.LINEN;
+        OutfitColor safePants = pants != null ? pants : OutfitColor.CHARCOAL;
+        OutfitColor safeShoes = shoes != null ? shoes : OutfitColor.WARM_BROWN;
+        String key = safeTone.getId() + "_" + safeFace.getId() + "_" + safeEye.getId()
+                + "_" + safeShirt.getId() + "_" + safePants.getId() + "_" + safeShoes.getId();
+        return CACHE.computeIfAbsent(key, k -> createRecoloredSkin(safeTone, safeFace, safeEye, safeShirt, safePants, safeShoes));
     }
 
     /**
@@ -121,7 +129,7 @@ public final class CustomSkinManager {
                 + Math.abs(b - FastColor.ABGR32.blue(abgr));
     }
 
-    private static ResourceLocation createRecoloredSkin(SkinTone tone, FaceStyle face, EyeColor eyeColor) {
+    private static ResourceLocation createRecoloredSkin(SkinTone tone, FaceStyle face, EyeColor eyeColor, OutfitColor shirt, OutfitColor pants, OutfitColor shoes) {
         try {
             Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(BASE_SKIN);
             if (res.isEmpty()) {
@@ -185,12 +193,56 @@ public final class CustomSkinManager {
                 }
             }
 
+            // 4. Composite tinted grayscale outfit layers (shirt + sleeves, pants, shoes)
+            compositeGrayscaleLayer(image, OUTFIT_SHIRT, shirt);
+            compositeGrayscaleLayer(image, OUTFIT_PANTS, pants);
+            compositeGrayscaleLayer(image, OUTFIT_SHOES, shoes);
+
             DynamicTexture texture = new DynamicTexture(image);
-            ResourceLocation id = EpicFightMod.identifier("dynamic_skin_" + tone.getId() + "_" + face.getId() + "_" + eyeColor.getId());
+            ResourceLocation id = EpicFightMod.identifier("dynamic_skin_" + tone.getId() + "_" + face.getId() + "_" + eyeColor.getId()
+                    + "_" + shirt.getId() + "_" + pants.getId() + "_" + shoes.getId());
             Minecraft.getInstance().getTextureManager().register(id, texture);
             return id;
         } catch (IOException e) {
             return BASE_SKIN;
+        }
+    }
+
+    private static void compositeGrayscaleLayer(NativeImage dst, ResourceLocation layerLoc, OutfitColor color) {
+        if (color == null) return;
+        Optional<Resource> layerRes = Minecraft.getInstance().getResourceManager().getResource(layerLoc);
+        if (layerRes.isEmpty()) return;
+        try (InputStream is = layerRes.get().open()) {
+            NativeImage layer = NativeImage.read(is);
+            int w = Math.min(dst.getWidth(), layer.getWidth());
+            int h = Math.min(dst.getHeight(), layer.getHeight());
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int srcAbgr = layer.getPixelRGBA(x, y);
+                    int srcA = FastColor.ABGR32.alpha(srcAbgr);
+                    if (srcA > 0) {
+                        int srcR = FastColor.ABGR32.red(srcAbgr);
+                        int srcG = FastColor.ABGR32.green(srcAbgr);
+                        int srcB = FastColor.ABGR32.blue(srcAbgr);
+                        float lum = (0.299F * srcR + 0.587F * srcG + 0.114F * srcB) / 255.0F;
+                        // Preserve fabric folds & shadows while keeping base-tone colors true to swatch
+                        float shade = Mth.clamp(lum * 1.45F, 0.0F, 1.15F);
+                        int tr = Mth.clamp(Math.round(color.getR() * shade), 0, 255);
+                        int tg = Mth.clamp(Math.round(color.getG() * shade), 0, 255);
+                        int tb = Mth.clamp(Math.round(color.getB() * shade), 0, 255);
+
+                        int dstAbgr = dst.getPixelRGBA(x, y);
+                        float alpha = srcA / 255.0F;
+                        int outR = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.red(dstAbgr), tr)), 0, 255);
+                        int outG = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.green(dstAbgr), tg)), 0, 255);
+                        int outB = Mth.clamp(Math.round(Mth.lerp(alpha, FastColor.ABGR32.blue(dstAbgr), tb)), 0, 255);
+                        int outA = Math.max(FastColor.ABGR32.alpha(dstAbgr), srcA);
+                        dst.setPixelRGBA(x, y, FastColor.ABGR32.color(outA, outB, outG, outR));
+                    }
+                }
+            }
+            layer.close();
+        } catch (IOException ignored) {
         }
     }
 }

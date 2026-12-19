@@ -184,6 +184,9 @@ public final class SkillTreeEvents {
                         PlayerCharacterData.getHairColor(serverPlayer).getId(),
                         PlayerCharacterData.getFacialHairStyle(serverPlayer).getId(),
                         PlayerCharacterData.getHeight(serverPlayer).getId(),
+                        PlayerCharacterData.getShirtColor(serverPlayer).getId(),
+                        PlayerCharacterData.getPantsColor(serverPlayer).getId(),
+                        PlayerCharacterData.getShoesColor(serverPlayer).getId(),
                         PlayerCharacterData.isCustomized(serverPlayer)
                 ),
                 serverPlayer

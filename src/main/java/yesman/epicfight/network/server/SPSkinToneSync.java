@@ -14,17 +14,34 @@ import yesman.epicfight.world.character.FaceStyle;
 import yesman.epicfight.world.character.FacialHairStyle;
 import yesman.epicfight.world.character.HairColor;
 import yesman.epicfight.world.character.HairStyle;
+import yesman.epicfight.world.character.OutfitColor;
 import yesman.epicfight.world.character.PlayerCharacterData;
 import yesman.epicfight.world.character.SkinTone;
 
 import java.util.UUID;
 
-public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyleId, String eyeColorId, String hairStyleId, String hairColorId, String facialHairId, String heightId, boolean customized) implements ManagedCustomPacketPayload {
+public record SPSkinToneSync(
+        UUID playerUuid,
+        String skinToneId,
+        String faceStyleId,
+        String eyeColorId,
+        String hairStyleId,
+        String hairColorId,
+        String facialHairId,
+        String heightId,
+        String shirtColorId,
+        String pantsColorId,
+        String shoesColorId,
+        boolean customized
+) implements ManagedCustomPacketPayload {
     public static final StreamCodec<ByteBuf, SPSkinToneSync> STREAM_CODEC = new StreamCodec<>() {
         @Override
         public SPSkinToneSync decode(ByteBuf buf) {
             return new SPSkinToneSync(
                     UUIDUtil.STREAM_CODEC.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
                     ByteBufCodecs.STRING_UTF8.decode(buf),
@@ -46,6 +63,9 @@ public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyl
             ByteBufCodecs.STRING_UTF8.encode(buf, value.hairColorId);
             ByteBufCodecs.STRING_UTF8.encode(buf, value.facialHairId);
             ByteBufCodecs.STRING_UTF8.encode(buf, value.heightId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.shirtColorId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.pantsColorId);
+            ByteBufCodecs.STRING_UTF8.encode(buf, value.shoesColorId);
             ByteBufCodecs.BOOL.encode(buf, value.customized);
         }
     };
@@ -67,6 +87,9 @@ public record SPSkinToneSync(UUID playerUuid, String skinToneId, String faceStyl
                 HairColor.byId(this.hairColorId),
                 FacialHairStyle.byId(this.facialHairId),
                 CharacterHeight.byId(this.heightId),
+                OutfitColor.byId(this.shirtColorId, OutfitColor.LINEN),
+                OutfitColor.byId(this.pantsColorId, OutfitColor.CHARCOAL),
+                OutfitColor.byId(this.shoesColorId, OutfitColor.WARM_BROWN),
                 this.customized,
                 isLocal
         );
