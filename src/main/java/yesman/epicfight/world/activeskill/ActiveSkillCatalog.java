@@ -77,12 +77,82 @@ public final class ActiveSkillCatalog {
         public Supplier<AnimationAccessor<? extends StaticAnimation>> firstAnim() {
             return this.chain.get(0);
         }
+
+        public String description() {
+            return DESCRIPTIONS.getOrDefault(this.id, "Active combat skill.");
+        }
     }
 
     public static final String[] SLOT_KEYS = { "Q", "E", "R", "T", "G" };
     public static final int SLOT_COUNT = 5;
 
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>();
+    private static final Map<String, String> DESCRIPTIONS = new LinkedHashMap<>();
+
+    static {
+        // ---- COMMON (12) ----
+        DESCRIPTIONS.put("step", "Quick directional dash with brief evasion. Stores up to 3 charges.");
+        DESCRIPTIONS.put("roll", "Tumble forward to dodge incoming attacks. Stores up to 3 charges.");
+        DESCRIPTIONS.put("fist_dash", "Surge forward and strike with a rapid bare-handed lunge.");
+        DESCRIPTIONS.put("tool_dash", "Close the gap quickly with a swinging utility rush.");
+        DESCRIPTIONS.put("dagger_dash", "Dart ahead for a swift piercing dagger strike.");
+        DESCRIPTIONS.put("sword_dash", "Lunge forward with a clean horizontal blade slash.");
+        DESCRIPTIONS.put("axe_dash", "Charge ahead and deliver a heavy chopping axe blow.");
+        DESCRIPTIONS.put("spear_dash", "Dash forward into an extended piercing spear thrust.");
+        DESCRIPTIONS.put("ma_evasion", "Sidestep backward with wind aura to evade danger.");
+        DESCRIPTIONS.put("ma_double_strike", "Unleash a quick 2-hit martial punch combo of fire and wind.");
+        DESCRIPTIONS.put("ac_sacred_combo", "4-stage holy combo: twin mace swings, bash, and healing ground smash.");
+        DESCRIPTIONS.put("bv_bloodbending", "Summon crimson helices and draw out your active Bloodborne weapon.");
+
+        // ---- RARE (18) ----
+        DESCRIPTIONS.put("dagger_dual_dash", "Blink forward slicing enemies with twin crossing daggers.");
+        DESCRIPTIONS.put("sword_dual_dash", "Rush ahead executing a fluid dual-sword scissor cut.");
+        DESCRIPTIONS.put("longsword_dash", "Step in with a wide sweeping longsword cleave.");
+        DESCRIPTIONS.put("tachi_dash", "Slide forward into a graceful diagonal tachi slash.");
+        DESCRIPTIONS.put("uchigatana_dash", "Dash straight through foes with a razor-sharp katana draw.");
+        DESCRIPTIONS.put("uchigatana_sheathing_dash", "Flash forward from the sheath for a lethal iaijutsu cut.");
+        DESCRIPTIONS.put("battojutsu_dash", "High-speed unsheathing dash that cuts everything in your path.");
+        DESCRIPTIONS.put("greatsword_dash", "Sprint ahead and slam your greatsword into the ground.");
+        DESCRIPTIONS.put("sharp_stab", "Precision thrust targeting weak points for crisp pierce damage.");
+        DESCRIPTIONS.put("relentless_combo", "Flurry of swift consecutive slashes that keep foes staggered.");
+        DESCRIPTIONS.put("phantom_ascent", "Vault high into the air with an agile phantom double-jump.");
+        DESCRIPTIONS.put("demolition_leap", "Launch skyward and crash down, shattering the earth.");
+        DESCRIPTIONS.put("ma_agile_strike", "Lightning-fast spinning kick with cyan shockwave trail.");
+        DESCRIPTIONS.put("ma_uppercut", "Rising fiery uppercut that launches enemies upward.");
+        DESCRIPTIONS.put("ac_divine_revelation", "Send a radiant golden wave forward that harms foes and heals allies.");
+        DESCRIPTIONS.put("ac_orbs_of_benediction", "Scatter 5 glowing healing orbs across the battlefield for 8s.");
+        DESCRIPTIONS.put("bv_blades", "Stance shift: unleash dual diagonal crimson slashes with lifesteal.");
+        DESCRIPTIONS.put("bv_needles", "Stance shift: fire a rapid barrage of blood needles that stick in foes.");
+
+        // ---- EPIC (16) ----
+        DESCRIPTIONS.put("sweeping_edge", "Wide circular cleave hitting all enemies around the front arc.");
+        DESCRIPTIONS.put("dancing_edge", "Acrobatic spinning blade dance striking nearby targets.");
+        DESCRIPTIONS.put("heartpiercer", "Focused lethal thrust aimed straight through armor.");
+        DESCRIPTIONS.put("steel_whirlwind", "Whirl continuously like a cyclone of steel slashing nearby foes.");
+        DESCRIPTIONS.put("battojutsu", "Instantaneous draw-cut releasing a delayed razor slash.");
+        DESCRIPTIONS.put("grasping_spire", "2-hit spear thrust that pulls foes in and pierces deeply.");
+        DESCRIPTIONS.put("eviscerate", "2-hit brutal dagger rend designed to tear open stunned enemies.");
+        DESCRIPTIONS.put("rushing_tempo", "3-hit accelerating strike sequence building relentless momentum.");
+        DESCRIPTIONS.put("liechtenauer", "3-hit classical longsword guard-and-counter fencing chain.");
+        DESCRIPTIONS.put("blade_rush", "3-hit high-speed dashing barrage slashing back and forth.");
+        DESCRIPTIONS.put("ma_diving_strike", "Plunge down from above in flames, shattering the ground on impact.");
+        DESCRIPTIONS.put("ma_deadly_squash", "Colossal flaming slam crushing foes with heavy shockwaves.");
+        DESCRIPTIONS.put("ac_cruciform_judgement", "Hurl a golden X-wave that detonates into a stunning holy blast.");
+        DESCRIPTIONS.put("ac_bell_of_absolution", "Ring a sacred bell 3 times: heal, cleanse & slow, then golden shield.");
+        DESCRIPTIONS.put("bv_grimoire", "Stance shift: erupt S/M/B blood spikes and an expanding crimson ring.");
+        DESCRIPTIONS.put("bv_scythe", "Stance shift: spin a blood scythe into twin sweeping slashes with lifesteal.");
+
+        // ---- LEGENDARY (9) ----
+        DESCRIPTIONS.put("the_guillotine", "Colossal overhead execution cleave with devastating stagger.");
+        DESCRIPTIONS.put("meteor_slam", "Instant crushing meteor impact fracturing terrain around you.");
+        DESCRIPTIONS.put("tsunami", "Surge forward unleashing a sweeping wave that knocks foes away.");
+        DESCRIPTIONS.put("wrathful_lighting", "Call down crackling storm energy to obliterate surrounding foes.");
+        DESCRIPTIONS.put("ma_multi_strike", "Vanish into a blazing barrage of rapid fire-and-wind punches.");
+        DESCRIPTIONS.put("ac_sanctuary_beam", "Summon a giant pillar of light (7s) healing allies and slowing enemies.");
+        DESCRIPTIONS.put("ac_divine_cathedral", "Unfurl angel wings, soar above a radiant cross, buff allies and weaken foes.");
+        DESCRIPTIONS.put("bv_bloodmoon_combo", "3-stage blood combo: cross slash, heavy thrust, and backstep big slash.");
+        DESCRIPTIONS.put("bv_vampiric_surge", "Transform under a blood moon with bats, meteor, spikes, and lifesteal nova.");
+    }
 
     static {
         // ==================== COMMON (Tier 1 — 1 pt) ====================

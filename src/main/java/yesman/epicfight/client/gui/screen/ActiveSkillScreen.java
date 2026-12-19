@@ -298,23 +298,24 @@ public class ActiveSkillScreen extends Screen {
             boolean unlocked = PlayerActiveSkillData.isClientUnlocked(hoveredEntry.id());
             boolean canAfford = pts >= hoveredEntry.pointCost();
             String cdStr = (hoveredEntry.cooldownTicks() % 20 == 0) ? (hoveredEntry.cooldownTicks() / 20) + "s" : String.format("%.1fs", hoveredEntry.cooldownSeconds());
-            List<Component> tip = new ArrayList<>();
-            tip.add(Component.literal(hoveredEntry.displayName() + " [" + hoveredEntry.tier().getDisplayName() + "]").withColor(hoveredEntry.tier().getColor()));
+            List<net.minecraft.util.FormattedCharSequence> tip = new ArrayList<>();
+            tip.add(Component.literal(hoveredEntry.displayName() + " [" + hoveredEntry.tier().getDisplayName() + "]").withColor(hoveredEntry.tier().getColor()).getVisualOrderText());
             if (hoveredEntry.maxCharges() > 1) {
                 String fullCdStr = String.format("%.1fs", hoveredEntry.fullLockoutSeconds());
-                tip.add(Component.literal("Cost: " + hoveredEntry.manaCost() + " Mana  |  " + hoveredEntry.maxCharges() + " Charges").withColor(COLOR_MANA));
-                tip.add(Component.literal("Recharge: " + cdStr + "/charge  |  Empty CD: " + fullCdStr).withColor(COLOR_TITLE));
+                tip.add(Component.literal("Cost: " + hoveredEntry.manaCost() + " Mana  |  " + hoveredEntry.maxCharges() + " Charges").withColor(COLOR_MANA).getVisualOrderText());
+                tip.add(Component.literal("Recharge: " + cdStr + "/charge  |  Empty CD: " + fullCdStr).withColor(COLOR_TITLE).getVisualOrderText());
             } else {
-                tip.add(Component.literal("Cost: " + hoveredEntry.manaCost() + " Mana  |  CD: " + cdStr).withColor(COLOR_MANA));
+                tip.add(Component.literal("Cost: " + hoveredEntry.manaCost() + " Mana  |  CD: " + cdStr).withColor(COLOR_MANA).getVisualOrderText());
             }
             if (hoveredEntry.chain().size() > 1) {
-                tip.add(Component.literal("Full " + hoveredEntry.chain().size() + "-hit combo chain").withColor(COLOR_TITLE));
+                tip.add(Component.literal("Full " + hoveredEntry.chain().size() + "-hit combo chain").withColor(COLOR_TITLE).getVisualOrderText());
             }
+            tip.addAll(this.font.split(Component.literal(hoveredEntry.description()).withColor(0xFFD8D0C4), 195));
             tip.add(Component.literal(unlocked
                     ? "Unlocked — Click to select & bind to Q/E/R/T/G"
                     : "Locked — Requires " + hoveredEntry.pointCost() + (hoveredEntry.pointCost() == 1 ? " Skill Point" : " Skill Points"))
-                    .withColor(unlocked ? COLOR_GOOD : (canAfford ? COLOR_GOOD : 0xFFFF7777)));
-            g.renderTooltip(this.font, tip, Optional.empty(), mouseX, mouseY);
+                    .withColor(unlocked ? COLOR_GOOD : (canAfford ? COLOR_GOOD : 0xFFFF7777)).getVisualOrderText());
+            g.renderTooltip(this.font, tip, mouseX, mouseY);
         }
     }
 
