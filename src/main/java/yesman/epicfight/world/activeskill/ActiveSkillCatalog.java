@@ -99,6 +99,7 @@ public final class ActiveSkillCatalog {
                 List.of(() -> Animations.FIST_AUTO1, () -> Animations.FIST_AUTO2));
         regChain("ac_sacred_combo", "Sacred Combo", Tier.COMMON, 16, 100,
                 List.of(() -> Animations.SWORD_AUTO1, () -> Animations.SWORD_AUTO2, () -> Animations.SWORD_AUTO3));
+        reg("bv_bloodbending", "Bloodbending", Tier.COMMON, 14, 100, () -> Animations.BIPED_STEP_FORWARD);
 
         // ==================== RARE (Tier 2 — 2 pts) ====================
         reg("dagger_dual_dash", "Dual Dagger Dash", Tier.RARE, 18, 72, () -> Animations.DAGGER_DUAL_DASH);
@@ -117,6 +118,8 @@ public final class ActiveSkillCatalog {
         reg("ma_uppercut", "Uppercut", Tier.RARE, 22, 140, () -> Animations.FIST_AIR_SLASH);
         reg("ac_divine_revelation", "Divine Revelation", Tier.RARE, 22, 140, () -> Animations.SPEAR_ONEHAND_AUTO);
         reg("ac_orbs_of_benediction", "Orbs of Benediction", Tier.RARE, 24, 180, () -> Animations.BIPED_STEP_FORWARD);
+        reg("bv_blades", "Bloodborne Blades", Tier.RARE, 20, 110, () -> Animations.DAGGER_DUAL_DASH);
+        reg("bv_needles", "Bloodborne Needles", Tier.RARE, 22, 130, () -> Animations.SPEAR_ONEHAND_AUTO);
 
         // ==================== EPIC (Tier 3 — 3 pts) ====================
         reg("sweeping_edge", "Sweeping Edge", Tier.EPIC, 28, 140, () -> Animations.SWEEPING_EDGE);
@@ -139,6 +142,8 @@ public final class ActiveSkillCatalog {
         reg("ma_deadly_squash", "Deadly Squash", Tier.EPIC, 34, 220, () -> Animations.THE_GUILLOTINE);
         reg("ac_cruciform_judgement", "Cruciform Judgement", Tier.EPIC, 32, 200, () -> Animations.THE_GUILLOTINE);
         reg("ac_bell_of_absolution", "Bell of Absolution", Tier.EPIC, 34, 240, () -> Animations.STEEL_WHIRLWIND);
+        reg("bv_grimoire", "Bloodborne Grimoire", Tier.EPIC, 32, 200, () -> Animations.STEEL_WHIRLWIND);
+        reg("bv_scythe", "Bloodborne Scythe", Tier.EPIC, 34, 210, () -> Animations.SWEEPING_EDGE);
 
         // ==================== LEGENDARY (Tier 4 — 4 pts) ====================
         reg("the_guillotine", "The Guillotine", Tier.LEGENDARY, 42, 260, () -> Animations.THE_GUILLOTINE);
@@ -149,6 +154,9 @@ public final class ActiveSkillCatalog {
                 List.of(() -> Animations.FIST_AUTO1, () -> Animations.FIST_AUTO2, () -> Animations.FIST_AUTO3));
         reg("ac_sanctuary_beam", "Sanctuary Beam", Tier.LEGENDARY, 44, 280, () -> Animations.WRATHFUL_LIGHTING);
         reg("ac_divine_cathedral", "Divine Cathedral", Tier.LEGENDARY, 52, 360, () -> Animations.TSUNAMI);
+        regChain("bv_bloodmoon_combo", "Bloodmoon Combo", Tier.LEGENDARY, 44, 240,
+                List.of(() -> Animations.BLADE_RUSH_COMBO1, () -> Animations.BLADE_RUSH_COMBO2, () -> Animations.BLADE_RUSH_COMBO3));
+        reg("bv_vampiric_surge", "Vampiric Surge", Tier.LEGENDARY, 50, 340, () -> Animations.THE_GUILLOTINE);
     }
 
     private ActiveSkillCatalog() {}
