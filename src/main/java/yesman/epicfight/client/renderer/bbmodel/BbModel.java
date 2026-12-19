@@ -190,12 +190,23 @@ public final class BbModel {
         float y1 = cube.to[1] / 16.0F;
         float z1 = cube.to[2] / 16.0F;
 
+        boolean flatX = Math.abs(x1 - x0) < 0.002F;
+        boolean flatY = Math.abs(y1 - y0) < 0.002F;
+        boolean flatZ = Math.abs(z1 - z0) < 0.002F;
+        // Deterministic tiny bias per cube instance prevents Z-fighting on overlapping layered planes
+        float bias = cube.depthBias;
+
         PoseStack.Pose pose = ps.last();
         Matrix4f mat = pose.pose();
 
         for (Face face : cube.faces) {
             if (face.texIdx < 0 || face.texIdx >= this.textures.size()) continue;
             if (Math.abs(face.u1 - face.u0) < 0.001F || Math.abs(face.v1 - face.v0) < 0.001F) continue;
+
+            // Both RenderTypes are NO_CULL (double-sided); drawing both faces of a flat plane causes severe Z-fighting!
+            if (flatX && face.dir != Dir.EAST) continue;
+            if (flatY && face.dir != Dir.UP) continue;
+            if (flatZ && face.dir != Dir.SOUTH) continue;
 
             TexEntry tex = this.textures.get(face.texIdx);
             ResourceLocation loc = glowPass ? tex.glowLoc : tex.opaqueLoc;
@@ -219,12 +230,12 @@ public final class BbModel {
             };
 
             switch (face.dir) {
-                case NORTH -> quad(vc, mat, pose, x1, y1, z0, x0, y1, z0, x0, y0, z0, x1, y0, z0, uvs, 0, 0, -1);
-                case SOUTH -> quad(vc, mat, pose, x0, y1, z1, x1, y1, z1, x1, y0, z1, x0, y0, z1, uvs, 0, 0, 1);
-                case WEST  -> quad(vc, mat, pose, x0, y1, z0, x0, y1, z1, x0, y0, z1, x0, y0, z0, uvs, -1, 0, 0);
-                case EAST  -> quad(vc, mat, pose, x1, y1, z1, x1, y1, z0, x1, y0, z0, x1, y0, z1, uvs, 1, 0, 0);
-                case UP    -> quad(vc, mat, pose, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1, uvs, 0, 1, 0);
-                case DOWN  -> quad(vc, mat, pose, x0, y0, z1, x1, y0, z1, x1, y0, z0, x0, y0, z0, uvs, 0, -1, 0);
+                case NORTH -> quad(vc, mat, pose, x1, y1, z0 - bias, x0, y1, z0 - bias, x0, y0, z0 - bias, x1, y0, z0 - bias, uvs, 0, 0, -1);
+                case SOUTH -> quad(vc, mat, pose, x0, y1, z1 + bias, x1, y1, z1 + bias, x1, y0, z1 + bias, x0, y0, z1 + bias, uvs, 0, 0, 1);
+                case WEST  -> quad(vc, mat, pose, x0 - bias, y1, z0, x0 - bias, y1, z1, x0 - bias, y0, z1, x0 - bias, y0, z0, uvs, -1, 0, 0);
+                case EAST  -> quad(vc, mat, pose, x1 + bias, y1, z1, x1 + bias, y1, z0, x1 + bias, y0, z0, x1 + bias, y0, z1, uvs, 1, 0, 0);
+                case UP    -> quad(vc, mat, pose, x0, y1 + bias, z0, x1, y1 + bias, z0, x1, y1 + bias, z1, x0, y1 + bias, z1, uvs, 0, 1, 0);
+                case DOWN  -> quad(vc, mat, pose, x0, y0 - bias, z1, x1, y0 - bias, z1, x1, y0 - bias, z0, x0, y0 - bias, z0, uvs, 0, -1, 0);
             }
         }
         ps.popPose();
@@ -382,9 +393,10 @@ public final class BbModel {
                 }
             }
 
-            // 3. Load cube elements
+            // 3. Load cube elements (with deterministic tiny depthBias per cube to eliminate Z-fighting)
             Map<String, Cube> cubes = new HashMap<>();
             if (root.has("elements") && root.get("elements").isJsonArray()) {
+                int cubeCounter = 0;
                 for (JsonElement je : root.getAsJsonArray("elements")) {
                     JsonObject eo = je.getAsJsonObject();
                     String type = eo.has("type") ? eo.get("type").getAsString() : "cube";
@@ -413,7 +425,8 @@ public final class BbModel {
                                     fobj.has("rotation") ? fobj.get("rotation").getAsInt() : 0));
                         }
                     }
-                    cubes.put(uuid, new Cube(from, to, origin, rot, visible, faces));
+                    float bias = (cubeCounter++ % 32) * 0.00045F;
+                    cubes.put(uuid, new Cube(from, to, origin, rot, visible, bias, faces));
                 }
             }
 
@@ -555,15 +568,17 @@ public final class BbModel {
     private static final class Cube {
         final float[] from, to, origin, rotation;
         final boolean hasRotation, visible;
+        final float depthBias;
         final List<Face> faces;
 
-        Cube(float[] from, float[] to, float[] origin, float[] rotation, boolean visible, List<Face> faces) {
+        Cube(float[] from, float[] to, float[] origin, float[] rotation, boolean visible, float depthBias, List<Face> faces) {
             this.from = from;
             this.to = to;
             this.origin = origin;
             this.rotation = rotation;
             this.hasRotation = Math.abs(rotation[0]) > 0.01F || Math.abs(rotation[1]) > 0.01F || Math.abs(rotation[2]) > 0.01F;
             this.visible = visible;
+            this.depthBias = depthBias;
             this.faces = faces;
         }
     }
