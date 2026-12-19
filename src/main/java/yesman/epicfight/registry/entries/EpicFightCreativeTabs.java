@@ -26,7 +26,7 @@ public final class EpicFightCreativeTabs {
 				EpicFightItems.REGISTRY.getEntries().forEach(item -> {
 					// FIXME: bad implement, maybe based protocol better yet.
 					// ignore UCHIGATANA_SHEATH
-					if (item == EpicFightItems.UCHIGATANA_SHEATH || item == EpicFightItems.SKILLBOOK || item == EpicFightItems.APPEARANCE_TICKET) {
+					if (item == EpicFightItems.UCHIGATANA_SHEATH || item == EpicFightItems.SKILLBOOK || item == EpicFightItems.APPEARANCE_TICKET || item == EpicFightItems.TRAINING_DUMMY) {
 						return;
 					}
 					
@@ -43,6 +43,17 @@ public final class EpicFightCreativeTabs {
 			.withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
 			.displayItems((params, output) -> {
 				output.accept(EpicFightItems.APPEARANCE_TICKET.get());
+			})
+			.build()
+		);
+
+	public static final DeferredHolder<CreativeModeTab, CreativeModeTab> BLOCKS = REGISTRY.register("blocks", () ->
+		CreativeModeTab.builder()
+			.title(Component.translatable("itemGroup.epicfight.blocks"))
+			.icon(() -> new ItemStack(EpicFightItems.TRAINING_DUMMY.get()))
+			.withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
+			.displayItems((params, output) -> {
+				output.accept(EpicFightItems.TRAINING_DUMMY.get());
 			})
 			.build()
 		);

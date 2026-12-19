@@ -79,6 +79,7 @@ public final class CommonEntityPatchProvider {
         registerEntityPatch(registry, EntityType.WITHER, WitherPatch::new);
         registerEntityPatch(registry, EpicFightEntityTypes.WITHER_SKELETON_MINION.get(), WitherSkeletonPatch::new);
         registerEntityPatch(registry, EpicFightEntityTypes.WITHER_GHOST_CLONE.get(), WitherGhostPatch::new);
+        registerEntityPatch(registry, EpicFightEntityTypes.TRAINING_DUMMY.get(), ZombiePatch::new);
         registerEntityPatch(registry, EntityType.ARROW, ArrowPatch::new);
         registerEntityPatch(registry, EntityType.SPECTRAL_ARROW, ArrowPatch::new);
         registerEntityPatch(registry, EntityType.WITHER_SKULL, WitherSkullPatch::new);

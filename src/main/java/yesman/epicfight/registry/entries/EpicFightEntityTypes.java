@@ -15,6 +15,7 @@ import yesman.epicfight.world.entity.AreaEffectBreath;
 import yesman.epicfight.world.entity.DeathHarvestOrb;
 import yesman.epicfight.world.entity.DodgeLocationIndicator;
 import yesman.epicfight.world.entity.DroppedNetherStar;
+import yesman.epicfight.world.entity.TrainingDummyEntity;
 import yesman.epicfight.world.entity.WitherGhostClone;
 import yesman.epicfight.world.entity.WitherSkeletonMinion;
 
@@ -51,6 +52,11 @@ public final class EpicFightEntityTypes {
 	public static final DeferredHolder<EntityType<?>, EntityType<DodgeLocationIndicator>> DODGE_LOCATION_INDICATOR = REGISTRY.register("dodge_left", () ->
 		EntityType.Builder.<DodgeLocationIndicator>of(DodgeLocationIndicator::new, MobCategory.MISC)
 			.sized(0.0F, 0.0F).clientTrackingRange(6).updateInterval(1).noSummon().noSave().build("dodge_left")
+		);
+
+	public static final DeferredHolder<EntityType<?>, EntityType<TrainingDummyEntity>> TRAINING_DUMMY = REGISTRY.register("training_dummy", () ->
+		EntityType.Builder.<TrainingDummyEntity>of(TrainingDummyEntity::new, MobCategory.MISC)
+			.fireImmune().sized(0.6F, 1.95F).clientTrackingRange(8).updateInterval(3).build("training_dummy")
 		);
 	
 	public static void registerSpawnPlacementsEvent(final RegisterSpawnPlacementsEvent event) {

@@ -2,6 +2,7 @@ package yesman.epicfight.registry.entries;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SwordItem;
@@ -148,4 +149,5 @@ public final class EpicFightItems {
 	
 	public static final DeferredHolder<Item, SkillBookItem> SKILLBOOK = REGISTRY.register("skillbook", () -> new SkillBookItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(1)));
 	public static final DeferredHolder<Item, AppearanceTicketItem> APPEARANCE_TICKET = REGISTRY.register("appearance_ticket", () -> new AppearanceTicketItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
+	public static final DeferredHolder<Item, BlockItem> TRAINING_DUMMY = REGISTRY.register("training_dummy", () -> new BlockItem(EpicFightBlocks.TRAINING_DUMMY.get(), new Item.Properties()));
 }

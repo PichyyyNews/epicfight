@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "rim": "minecraft:block/polished_deepslate",
+    "top": "minecraft:block/oak_planks",
+    "particle": "minecraft:block/polished_deepslate"
+  },
+  "elements": [
+    {
+      "from": [1, 0, 1],
+      "to": [15, 2, 15],
+      "faces": {
+        "down":  { "texture": "#rim", "cullface": "down" },
+        "up":    { "texture": "#rim" },
+        "north": { "texture": "#rim" },
+        "south": { "texture": "#rim" },
+        "west":  { "texture": "#rim" },
+        "east":  { "texture": "#rim" }
+      }
+    },
+    {
+      "from": [2, 1.8, 2],
+      "to": [14, 2.05, 14],
+      "faces": {
+        "up":    { "texture": "#top" },
+        "north": { "texture": "#top" },
+        "south": { "texture": "#top" },
+        "west":  { "texture": "#top" },
+        "east":  { "texture": "#top" }
+      }
+    }
+  ]
+}

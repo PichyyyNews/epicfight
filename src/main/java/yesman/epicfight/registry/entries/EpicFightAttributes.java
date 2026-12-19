@@ -32,6 +32,7 @@ import yesman.epicfight.world.capabilities.entitypatch.mob.VindicatorPatch;
 import yesman.epicfight.world.capabilities.entitypatch.mob.WitherSkeletonPatch;
 import yesman.epicfight.world.capabilities.entitypatch.mob.ZoglinPatch;
 import yesman.epicfight.world.capabilities.entitypatch.mob.ZombiePatch;
+import yesman.epicfight.world.entity.TrainingDummyEntity;
 import yesman.epicfight.world.entity.WitherGhostClone;
 
 public final class EpicFightAttributes {
@@ -93,6 +94,7 @@ public final class EpicFightAttributes {
 			event.put(EpicFightEntityTypes.WITHER_SKELETON_MINION.get(), AbstractSkeleton.createAttributes().build());
 			event.put(EpicFightEntityTypes.WITHER_GHOST_CLONE.get(), WitherGhostClone.createAttributes().build());
 			event.put(EpicFightEntityTypes.DODGE_LOCATION_INDICATOR.get(), LivingEntity.createLivingAttributes().build());
+			event.put(EpicFightEntityTypes.TRAINING_DUMMY.get(), TrainingDummyEntity.createAttributes().build());
 		}
 		
 		@SubscribeEvent
@@ -120,6 +122,7 @@ public final class EpicFightAttributes {
 			humanoid(EntityType.WITHER_SKELETON, event);
 			humanoid(EntityType.ZOMBIE, event);
 			humanoid(EntityType.ZOMBIE_VILLAGER, event);
+			humanoid(EpicFightEntityTypes.TRAINING_DUMMY.get(), event);
 			humanoid(EntityType.ZOMBIFIED_PIGLIN, event);
 			common(EpicFightEntityTypes.WITHER_SKELETON_MINION.get(), event);
 			player(EntityType.PLAYER, event);

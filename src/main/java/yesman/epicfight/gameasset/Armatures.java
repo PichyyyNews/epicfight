@@ -87,6 +87,7 @@ public class Armatures {
 		registerEntityTypeArmature(EntityType.WITHER, WITHER);
 		registerEntityTypeArmature(EpicFightEntityTypes.WITHER_SKELETON_MINION.get(), SKELETON);
 		registerEntityTypeArmature(EpicFightEntityTypes.WITHER_GHOST_CLONE.get(), WITHER);
+		registerEntityTypeArmature(EpicFightEntityTypes.TRAINING_DUMMY.get(), BIPED);
 	}
 	
 	public static void reload(ResourceManager resourceManager) {

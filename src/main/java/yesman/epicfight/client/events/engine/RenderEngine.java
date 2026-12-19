@@ -751,6 +751,7 @@ public class RenderEngine implements IEventBasedEngine {
         this.entityRendererProvider.put(EntityType.WITHER, (entityType) -> new PWitherRenderer(context, entityType).initLayerLast(context, entityType));
         this.entityRendererProvider.put(EpicFightEntityTypes.WITHER_SKELETON_MINION.get(), (entityType) -> new PWitherSkeletonMinionRenderer(context, entityType).initLayerLast(context, entityType));
         this.entityRendererProvider.put(EpicFightEntityTypes.WITHER_GHOST_CLONE.get(), (entityType) -> new WitherGhostCloneRenderer());
+        this.entityRendererProvider.put(EpicFightEntityTypes.TRAINING_DUMMY.get(), (entityType) -> new PZombieVillagerRenderer(context, entityType).initLayerLast(context, entityType));
 
         this.firstPersonRenderer = new FirstPersonRenderer(context, EntityType.PLAYER);
         this.basicHumanoidRenderer = new PHumanoidRenderer<>(Meshes.BIPED, context, EntityType.PLAYER);

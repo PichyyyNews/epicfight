@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "epicfight:block/training_dummy" },
+    "facing=east":  { "model": "epicfight:block/training_dummy", "y": 90 },
+    "facing=south": { "model": "epicfight:block/training_dummy", "y": 180 },
+    "facing=west":  { "model": "epicfight:block/training_dummy", "y": 270 }
+  }
+}
