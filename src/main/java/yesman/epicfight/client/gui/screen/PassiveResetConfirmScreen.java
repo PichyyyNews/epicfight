@@ -36,6 +36,11 @@ public class PassiveResetConfirmScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        // Disable Minecraft 1.21.1 full-screen menu blur so the modal stays crisp
+    }
+
+    @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, this.width, this.height, 0xAA05070C);
 
@@ -99,8 +104,6 @@ public class PassiveResetConfirmScreen extends Screen {
         g.fill(this.cancelX, this.cancelY, this.cancelX + this.cancelW, this.cancelY + this.cancelH, cancelBg);
         g.renderOutline(this.cancelX, this.cancelY, this.cancelW, this.cancelH, cancelBorder);
         g.drawCenteredString(this.font, "CANCEL", this.cancelX + this.cancelW / 2, this.cancelY + 7, 0xFFE5E7EB);
-
-        super.render(g, mouseX, mouseY, partialTick);
     }
 
     private static boolean isInside(double mx, double my, int x, int y, int w, int h) {
