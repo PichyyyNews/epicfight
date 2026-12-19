@@ -207,6 +207,20 @@ public class PassiveSkillTreeScreen extends Screen {
         }
     }
 
+    public PassiveSkillTreeScreen(SkillTreeBranch focusBranch) {
+        this();
+        if (focusBranch != null) {
+            this.zoom = 0.56F;
+            switch (focusBranch) {
+                case STR -> { this.panX = 0.0F; this.panY = 230.0F; }
+                case VIT -> { this.panX = 0.0F; this.panY = -230.0F; }
+                case AGI -> { this.panX = -230.0F; this.panY = 0.0F; }
+                case INT -> { this.panX = 230.0F; this.panY = 0.0F; }
+                default -> {}
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -239,6 +253,17 @@ public class PassiveSkillTreeScreen extends Screen {
         );
         this.confirmBtn.visible = !this.pendingNodes.isEmpty();
         this.cancelBtn.visible = !this.pendingNodes.isEmpty();
+
+        // Quick shortcut button to open Character Status Screen (matches active resource pack!)
+        this.addRenderableWidget(
+                Button.builder(Component.literal("Status (C)"), b -> {
+                            if (this.minecraft != null) {
+                                this.minecraft.setScreen(new PlayerStatusScreen());
+                            }
+                        })
+                        .bounds(8, 68, 82, 20)
+                        .build()
+        );
     }
 
     @Override
@@ -1308,6 +1333,12 @@ public class PassiveSkillTreeScreen extends Screen {
         }
         if (EpicFightKeyMappings.OPEN_SKILL_TREE.matches(keyCode, scanCode)) {
             this.onClose();
+            return true;
+        }
+        if (EpicFightKeyMappings.OPEN_STATUS.matches(keyCode, scanCode)) {
+            if (this.minecraft != null) {
+                this.minecraft.setScreen(new PlayerStatusScreen());
+            }
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_R) {

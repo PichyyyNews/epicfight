@@ -106,6 +106,15 @@ public class EpicFightKeyMappings {
                     EpicFightInputCategories.COMBAT
             ));
 
+    public static final KeyMapping OPEN_STATUS =
+            registerKey(new KeyMapping(
+                    "key.epicfight.open_status",
+                    KeyConflictContext.IN_GAME,
+                    InputConstants.Type.KEYSYM,
+                    InputConstants.KEY_C,
+                    EpicFightInputCategories.GUI
+            ));
+
     public static final KeyMapping LOCK_ON =
             registerKey(new KeyMapping(
                     LangKeys.KEY_LOCK_ON,
