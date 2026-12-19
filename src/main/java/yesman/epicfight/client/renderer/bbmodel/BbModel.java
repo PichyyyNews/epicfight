@@ -187,6 +187,7 @@ public final class BbModel {
 
         for (Face face : cube.faces) {
             if (face.texIdx < 0 || face.texIdx >= this.textures.size()) continue;
+            if (Math.abs(face.u1 - face.u0) < 0.001F || Math.abs(face.v1 - face.v0) < 0.001F) continue;
             ResourceLocation texLoc = this.textures.get(face.texIdx);
             VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(texLoc));
 
