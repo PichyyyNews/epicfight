@@ -1,0 +1,104 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/paper"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "epicfight:awakened_cleric_model/bell_of_absolution_vfx"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "epicfight:awakened_cleric_model/bell_of_absolution_vfx_shield"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 3
+      },
+      "model": "epicfight:awakened_cleric_model/cruciform_judgment_vfx"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 4
+      },
+      "model": "epicfight:awakened_cleric_model/divine_cathedral_vfx"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 5
+      },
+      "model": "epicfight:awakened_cleric_model/divine_cathedral_vfx_wings"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 6
+      },
+      "model": "epicfight:awakened_cleric_model/divine_revelation_vfx"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 7
+      },
+      "model": "epicfight:awakened_cleric_model/orbs_of_benediction_vfx"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8
+      },
+      "model": "epicfight:awakened_cleric_model/sacred_combo_vfx_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 9
+      },
+      "model": "epicfight:awakened_cleric_model/sacred_combo_vfx_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 10
+      },
+      "model": "epicfight:awakened_cleric_model/sacred_combo_vfx_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 11
+      },
+      "model": "epicfight:awakened_cleric_model/sacred_combo_vfx_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 12
+      },
+      "model": "epicfight:awakened_cleric_model/sacred_combo_vfx_5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 13
+      },
+      "model": "epicfight:awakened_cleric_model/sacred_combo_vfx_6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 14
+      },
+      "model": "epicfight:awakened_cleric_model/sacred_combo_vfx_7"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 15
+      },
+      "model": "epicfight:awakened_cleric_model/sacred_combo_vfx_8"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 16
+      },
+      "model": "epicfight:awakened_cleric_model/sanctuary_beam_vfx"
+    }
+  ]
+}

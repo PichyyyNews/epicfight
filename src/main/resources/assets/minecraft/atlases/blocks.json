@@ -4,6 +4,11 @@
       "type": "directory",
       "source": "martial_artist_texture",
       "prefix": "martial_artist_texture/"
+    },
+    {
+      "type": "directory",
+      "source": "awakened_cleric_texture",
+      "prefix": "awakened_cleric_texture/"
     }
   ]
 }
