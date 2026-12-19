@@ -11,12 +11,15 @@ import yesman.epicfight.main.EpicFightMod;
 public final class RpgGuiTheme {
     public static final ResourceLocation PANEL_TEX = EpicFightMod.identifier("textures/gui/rpg_panel.png");
     public static final ResourceLocation SLOT_TEX = EpicFightMod.identifier("textures/gui/rpg_slot.png");
+    public static final ResourceLocation SLOT_FRAME_TEX = EpicFightMod.identifier("textures/gui/rpg_slot_frame.png");
     public static final ResourceLocation CLOSE_TEX = EpicFightMod.identifier("textures/gui/rpg_close.png");
+    public static final ResourceLocation CLOSE_HOVER_TEX = EpicFightMod.identifier("textures/gui/rpg_close_hover.png");
 
     private static final int PANEL_TEX_SIZE = 32;
     private static final int PANEL_BORDER = 4;
     private static final int SLOT_TEX_SIZE = 18;
-    private static final int CLOSE_TEX_SIZE = 18;
+    private static final int SLOT_FRAME_SIZE = 80;
+    private static final int CLOSE_TEX_SIZE = 12;
 
     private RpgGuiTheme() {
     }
@@ -84,9 +87,21 @@ public final class RpgGuiTheme {
     }
 
     /**
-     * Draws the recessed close 'X' button icon from the sliced resource pack sheet.
+     * Draws the ornate square slot frame from the resource pack (e.g. for featured Weapon/Off-Hand slots).
+     */
+    public static void drawSlotFrame(GuiGraphics g, int x, int y, int size) {
+        g.blit(SLOT_FRAME_TEX, x, y, size, size, 0, 0, SLOT_FRAME_SIZE, SLOT_FRAME_SIZE, SLOT_FRAME_SIZE, SLOT_FRAME_SIZE);
+    }
+
+    /**
+     * Draws the close 'X' button icon from the resource pack.
      */
     public static void drawCloseIcon(GuiGraphics g, int x, int y, int size) {
-        g.blit(CLOSE_TEX, x, y, size, size, 0, 0, CLOSE_TEX_SIZE, CLOSE_TEX_SIZE, CLOSE_TEX_SIZE, CLOSE_TEX_SIZE);
+        drawCloseIcon(g, x, y, size, false);
+    }
+
+    public static void drawCloseIcon(GuiGraphics g, int x, int y, int size, boolean hovered) {
+        ResourceLocation tex = hovered ? CLOSE_HOVER_TEX : CLOSE_TEX;
+        g.blit(tex, x, y, size, size, 0, 0, CLOSE_TEX_SIZE, CLOSE_TEX_SIZE, CLOSE_TEX_SIZE, CLOSE_TEX_SIZE);
     }
 }
