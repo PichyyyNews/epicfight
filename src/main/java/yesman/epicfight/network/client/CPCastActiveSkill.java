@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.types.StaticAnimation;
+import yesman.epicfight.gameasset.Animations;
 import yesman.epicfight.network.ManagedCustomPacketPayload;
 import yesman.epicfight.registry.entries.EpicFightSynchedAnimationVariableKeys;
 import yesman.epicfight.world.activeskill.ActiveSkillCatalog;
@@ -29,7 +30,8 @@ import java.util.List;
 
 /**
  * Casts an active skill bound to hotbar slot 0..4 (Q, E, R, T, G) immediately,
- * regardless of equipped weapon, deducting Mana and starting the slot cooldown.
+ * regardless of equipped weapon, deducting Mana, starting the skill's cooldown,
+ * and queuing any authentic multi-stage follow-up animations.
  */
 public record CPCastActiveSkill(int slot) implements ManagedCustomPacketPayload {
     public static final StreamCodec<ByteBuf, CPCastActiveSkill> STREAM_CODEC = StreamCodec.composite(
@@ -69,21 +71,26 @@ public record CPCastActiveSkill(int slot) implements ManagedCustomPacketPayload 
             ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
             if (patch == null) return;
 
-            AnimationAccessor<? extends StaticAnimation> anim = entry.animationSupplier().get();
+            AnimationAccessor<? extends StaticAnimation> anim = entry.firstAnim().get();
             if (anim == null) return;
 
             PlayerActiveSkillData.setMana(player, mana - entry.manaCost());
             cds[this.slot] = entry.cooldownTicks();
 
-            // Special instant-cast handling for skills that originally required holding/charging/falling
             switch (entry.id()) {
                 case "steel_whirlwind" -> {
-                    // Instant full-charge whirl without holding
                     patch.getAnimator().getVariables().put(EpicFightSynchedAnimationVariableKeys.CHARGING_TICKS.get(), anim, 30);
                     patch.playAnimationSynchronized(anim, 0.0F);
                 }
+                case "battojutsu" -> {
+                    AnimationAccessor<? extends StaticAnimation> chosen = player.isSprinting() ? Animations.BATTOJUTSU_DASH : Animations.BATTOJUTSU;
+                    patch.playAnimationSynchronized(chosen, 0.0F);
+                }
+                case "tsunami" -> {
+                    AnimationAccessor<? extends StaticAnimation> chosen = player.isInWaterOrRain() ? Animations.TSUNAMI_REINFORCED : Animations.TSUNAMI;
+                    patch.playAnimationSynchronized(chosen, 0.0F);
+                }
                 case "meteor_slam" -> {
-                    // Instant ground slam right in front of the player (no high-altitude fall required!)
                     Vec3 look = player.getLookAngle();
                     player.fallDistance = 0.0F;
                     player.setDeltaMovement(look.x * 0.25D, 0.22D, look.z * 0.25D);
@@ -113,7 +120,13 @@ public record CPCastActiveSkill(int slot) implements ManagedCustomPacketPayload 
                     player.hurtMarked = true;
                     patch.playAnimationSynchronized(anim, 0.0F);
                 }
-                default -> patch.playAnimationSynchronized(anim, 0.0F);
+                default -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (entry.chain().size() > 1) {
+                        int delayTicks = Math.max(6, Math.round(anim.get().getTotalTime() * 17.5F));
+                        ActiveSkillEvents.queueChain(player.getUUID(), entry.chain(), delayTicks);
+                    }
+                }
             }
 
             ActiveSkillEvents.sync(player);

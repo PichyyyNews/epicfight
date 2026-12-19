@@ -116,14 +116,16 @@ public final class PlayerActiveSkillData {
     }
 
     public static boolean unlockSkill(Player player, String skillId) {
-        if (ActiveSkillCatalog.get(skillId) == null) return false;
+        ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(skillId);
+        if (entry == null) return false;
         Set<String> unlocked = getUnlocked(player);
         if (unlocked.contains(skillId)) return false;
+        int cost = entry.pointCost();
         int pts = getPoints(player);
-        if (pts <= 0) return false;
+        if (pts < cost) return false;
 
         CompoundTag tag = getOrCreateTag(player);
-        tag.putInt(TAG_POINTS, pts - 1);
+        tag.putInt(TAG_POINTS, pts - cost);
         ListTag list = tag.getList(TAG_UNLOCKED, Tag.TAG_STRING);
         list.add(StringTag.valueOf(skillId));
         tag.put(TAG_UNLOCKED, list);

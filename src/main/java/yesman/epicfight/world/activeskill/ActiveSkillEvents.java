@@ -13,21 +13,52 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.lwjgl.glfw.GLFW;
+import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
+import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.client.CPCastActiveSkill;
 import yesman.epicfight.network.server.SPActiveSkillSync;
+import yesman.epicfight.world.capabilities.EpicFightCapabilities;
+import yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * Handles Active Skill Point progression (start with 1 free, +1 every 4 XP levels),
- * server-side Mana regeneration (+8/s up to 100), cooldown ticking, and Q/E/R/T/G hotkeys.
+ * server-side Mana regeneration (+8/s up to 100), cooldown ticking, multi-stage
+ * follow-up combo chaining, and Q/E/R/T/G hotkeys.
  */
 @EventBusSubscriber(modid = EpicFightMod.MODID)
 public final class ActiveSkillEvents {
+    private static final class PendingChain {
+        final List<Supplier<AnimationAccessor<? extends StaticAnimation>>> chain;
+        int nextStage;
+        int ticksLeft;
+
+        PendingChain(List<Supplier<AnimationAccessor<? extends StaticAnimation>>> chain, int nextStage, int ticksLeft) {
+            this.chain = chain;
+            this.nextStage = nextStage;
+            this.ticksLeft = ticksLeft;
+        }
+    }
+
+    private static final Map<UUID, PendingChain> PENDING_CHAINS = new ConcurrentHashMap<>();
+
     private ActiveSkillEvents() {}
+
+    public static void queueChain(UUID uuid, List<Supplier<AnimationAccessor<? extends StaticAnimation>>> chain, int firstAnimTicks) {
+        if (chain.size() <= 1) {
+            PENDING_CHAINS.remove(uuid);
+            return;
+        }
+        PENDING_CHAINS.put(uuid, new PendingChain(chain, 1, Math.max(6, firstAnimTicks)));
+    }
 
     @SubscribeEvent
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
@@ -38,12 +69,15 @@ public final class ActiveSkillEvents {
 
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        PlayerActiveSkillData.clearServerCooldowns(event.getEntity().getUUID());
+        UUID uuid = event.getEntity().getUUID();
+        PlayerActiveSkillData.clearServerCooldowns(uuid);
+        PENDING_CHAINS.remove(uuid);
     }
 
     @SubscribeEvent
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
+            PENDING_CHAINS.remove(sp.getUUID());
             PlayerActiveSkillData.setMana(sp, PlayerActiveSkillData.getMaxMana(sp));
             sync(sp);
         }
@@ -78,7 +112,35 @@ public final class ActiveSkillEvents {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
-        PlayerActiveSkillData.tickServerCooldowns(sp.getUUID());
+        UUID uuid = sp.getUUID();
+        PlayerActiveSkillData.tickServerCooldowns(uuid);
+
+        // Advance multi-stage follow-up skill combos automatically
+        PendingChain pc = PENDING_CHAINS.get(uuid);
+        if (pc != null) {
+            if (!sp.isAlive()) {
+                PENDING_CHAINS.remove(uuid);
+            } else {
+                pc.ticksLeft--;
+                if (pc.ticksLeft <= 0) {
+                    AnimationAccessor<? extends StaticAnimation> nextAnim = pc.chain.get(pc.nextStage).get();
+                    ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(sp, ServerPlayerPatch.class);
+                    if (patch != null && nextAnim != null) {
+                        patch.playAnimationSynchronized(nextAnim, 0.0F);
+                        int nextDelay = Math.max(6, Math.round(nextAnim.get().getTotalTime() * 17.5F));
+                        pc.nextStage++;
+                        if (pc.nextStage >= pc.chain.size()) {
+                            PENDING_CHAINS.remove(uuid);
+                        } else {
+                            pc.ticksLeft = nextDelay;
+                        }
+                    } else {
+                        PENDING_CHAINS.remove(uuid);
+                    }
+                }
+            }
+        }
+
         float mana = PlayerActiveSkillData.getMana(sp);
         float maxMana = PlayerActiveSkillData.getMaxMana(sp);
         if (mana < maxMana) {

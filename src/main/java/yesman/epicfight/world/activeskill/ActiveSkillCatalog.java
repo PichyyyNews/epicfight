@@ -14,37 +14,59 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Catalog of the 32 active press-to-use skills assignable to hotbar slots Q / E / R / T / G.
- * Castable regardless of equipped weapon (including bare hands), using Mana + Cooldown.
+ * Catalog of all 34 active press-to-use skills ordered by Tier (Common -> Rare -> Epic -> Legendary).
+ * Features distinct unlock point costs (1 / 2 / 3 / 4 pts), varied Mana & Cooldown values,
+ * and multi-stage combo chains matching Epic Fight's authentic follow-up animations.
  */
 public final class ActiveSkillCatalog {
-    public enum Category {
-        INNATE("Innate"),
-        DASH("Dash"),
-        MOBILITY("Mobility");
+    public enum Tier {
+        COMMON("Common", 0xFF9EA6B2, 1),
+        RARE("Rare", 0xFF4DABF7, 2),
+        EPIC("Epic", 0xFFC77DFF, 3),
+        LEGENDARY("Legendary", 0xFFFFB703, 4);
 
         private final String displayName;
+        private final int color;
+        private final int pointCost;
 
-        Category(String displayName) {
+        Tier(String displayName, int color, int pointCost) {
             this.displayName = displayName;
+            this.color = color;
+            this.pointCost = pointCost;
         }
 
         public String getDisplayName() {
             return this.displayName;
+        }
+
+        public int getColor() {
+            return this.color;
+        }
+
+        public int getPointCost() {
+            return this.pointCost;
         }
     }
 
     public record Entry(
             String id,
             String displayName,
-            Category category,
+            Tier tier,
             int manaCost,
             int cooldownTicks,
             ResourceLocation icon,
-            Supplier<AnimationAccessor<? extends StaticAnimation>> animationSupplier
+            List<Supplier<AnimationAccessor<? extends StaticAnimation>>> chain
     ) {
+        public int pointCost() {
+            return this.tier.getPointCost();
+        }
+
         public float cooldownSeconds() {
             return this.cooldownTicks / 20.0F;
+        }
+
+        public Supplier<AnimationAccessor<? extends StaticAnimation>> firstAnim() {
+            return this.chain.get(0);
         }
     }
 
@@ -54,65 +76,71 @@ public final class ActiveSkillCatalog {
     private static final Map<String, Entry> ENTRIES = new LinkedHashMap<>();
 
     static {
-        // --- 15 Weapon Innate Skills (everlasting_allegiance excluded: trident-throw specific) ---
-        reg("sweeping_edge", "Sweeping Edge", Category.INNATE, 25, 120, () -> Animations.SWEEPING_EDGE);
-        reg("dancing_edge", "Dancing Edge", Category.INNATE, 25, 120, () -> Animations.DANCING_EDGE);
-        reg("the_guillotine", "The Guillotine", Category.INNATE, 40, 200, () -> Animations.THE_GUILLOTINE);
-        reg("grasping_spire", "Grasping Spire", Category.INNATE, 25, 120, () -> Animations.GRASPING_SPIRAL_FIRST);
-        reg("heartpiercer", "Heartpiercer", Category.INNATE, 25, 120, () -> Animations.HEARTPIERCER);
-        reg("steel_whirlwind", "Steel Whirlwind", Category.INNATE, 25, 120, () -> Animations.STEEL_WHIRLWIND);
-        reg("battojutsu", "Battojutsu", Category.INNATE, 25, 120, () -> Animations.BATTOJUTSU);
-        reg("rushing_tempo", "Rushing Tempo", Category.INNATE, 25, 120, () -> Animations.RUSHING_TEMPO1);
-        reg("relentless_combo", "Relentless Combo", Category.INNATE, 25, 120, () -> Animations.RELENTLESS_COMBO);
-        reg("sharp_stab", "Sharp Stab", Category.INNATE, 25, 120, () -> Animations.SHARP_STAB);
-        reg("liechtenauer", "Liechtenauer", Category.INNATE, 25, 120, () -> Animations.LONGSWORD_LIECHTENAUER_AUTO1);
-        reg("eviscerate", "Eviscerate", Category.INNATE, 25, 120, () -> Animations.EVISCERATE_FIRST);
-        reg("blade_rush", "Blade Rush", Category.INNATE, 25, 120, () -> Animations.BLADE_RUSH_COMBO1);
-        reg("wrathful_lighting", "Wrathful Lighting", Category.INNATE, 40, 200, () -> Animations.WRATHFUL_LIGHTING);
-        reg("tsunami", "Tsunami", Category.INNATE, 40, 200, () -> Animations.TSUNAMI);
+        // ==================== COMMON (Tier 1 — 1 pt) ====================
+        reg("step", "Step", Tier.COMMON, 8, 30, () -> Animations.BIPED_STEP_FORWARD);
+        reg("roll", "Roll", Tier.COMMON, 10, 44, () -> Animations.BIPED_ROLL_FORWARD);
+        reg("fist_dash", "Fist Dash", Tier.COMMON, 12, 50, () -> Animations.FIST_DASH);
+        reg("tool_dash", "Tool Dash", Tier.COMMON, 12, 56, () -> Animations.TOOL_DASH);
+        reg("dagger_dash", "Dagger Dash", Tier.COMMON, 14, 54, () -> Animations.DAGGER_DASH);
+        reg("sword_dash", "Sword Dash", Tier.COMMON, 15, 62, () -> Animations.SWORD_DASH);
+        reg("axe_dash", "Axe Dash", Tier.COMMON, 16, 70, () -> Animations.AXE_DASH);
+        reg("spear_dash", "Spear Dash", Tier.COMMON, 15, 66, () -> Animations.SPEAR_DASH);
 
-        // --- 14 Dash / Sprint Attack Skills (15 Mana, 3s CD) ---
-        reg("axe_dash", "Axe Dash", Category.DASH, 15, 60, () -> Animations.AXE_DASH);
-        reg("fist_dash", "Fist Dash", Category.DASH, 15, 60, () -> Animations.FIST_DASH);
-        reg("spear_dash", "Spear Dash", Category.DASH, 15, 60, () -> Animations.SPEAR_DASH);
-        reg("sword_dash", "Sword Dash", Category.DASH, 15, 60, () -> Animations.SWORD_DASH);
-        reg("sword_dual_dash", "Dual Sword Dash", Category.DASH, 15, 60, () -> Animations.SWORD_DUAL_DASH);
-        reg("longsword_dash", "Longsword Dash", Category.DASH, 15, 60, () -> Animations.LONGSWORD_DASH);
-        reg("tachi_dash", "Tachi Dash", Category.DASH, 15, 60, () -> Animations.TACHI_DASH);
-        reg("tool_dash", "Tool Dash", Category.DASH, 15, 60, () -> Animations.TOOL_DASH);
-        reg("uchigatana_dash", "Uchigatana Dash", Category.DASH, 15, 60, () -> Animations.UCHIGATANA_DASH);
-        reg("uchigatana_sheathing_dash", "Iai Dash", Category.DASH, 15, 60, () -> Animations.UCHIGATANA_SHEATHING_DASH);
-        reg("greatsword_dash", "Greatsword Slam", Category.DASH, 15, 60, () -> Animations.GREATSWORD_DASH);
-        reg("dagger_dash", "Dagger Dash", Category.DASH, 15, 60, () -> Animations.DAGGER_DASH);
-        reg("dagger_dual_dash", "Dual Dagger Dash", Category.DASH, 15, 60, () -> Animations.DAGGER_DUAL_DASH);
-        reg("battojutsu_dash", "Battojutsu Dash", Category.DASH, 15, 60, () -> Animations.BATTOJUTSU_DASH);
+        // ==================== RARE (Tier 2 — 2 pts) ====================
+        reg("dagger_dual_dash", "Dual Dagger Dash", Tier.RARE, 18, 72, () -> Animations.DAGGER_DUAL_DASH);
+        reg("sword_dual_dash", "Dual Sword Dash", Tier.RARE, 20, 80, () -> Animations.SWORD_DUAL_DASH);
+        reg("longsword_dash", "Longsword Dash", Tier.RARE, 20, 84, () -> Animations.LONGSWORD_DASH);
+        reg("tachi_dash", "Tachi Dash", Tier.RARE, 20, 82, () -> Animations.TACHI_DASH);
+        reg("uchigatana_dash", "Uchigatana Dash", Tier.RARE, 22, 86, () -> Animations.UCHIGATANA_DASH);
+        reg("uchigatana_sheathing_dash", "Iai Dash", Tier.RARE, 24, 96, () -> Animations.UCHIGATANA_SHEATHING_DASH);
+        reg("battojutsu_dash", "Battojutsu Dash", Tier.RARE, 24, 100, () -> Animations.BATTOJUTSU_DASH);
+        reg("greatsword_dash", "Greatsword Slam", Tier.RARE, 25, 110, () -> Animations.GREATSWORD_DASH);
+        reg("sharp_stab", "Sharp Stab", Tier.RARE, 18, 90, () -> Animations.SHARP_STAB);
+        reg("relentless_combo", "Relentless Combo", Tier.RARE, 22, 116, () -> Animations.RELENTLESS_COMBO);
+        reg("phantom_ascent", "Phantom Ascent", Tier.RARE, 20, 100, () -> Animations.BIPED_PHANTOM_ASCENT_FORWARD);
+        reg("demolition_leap", "Demolition Leap", Tier.RARE, 24, 120, () -> Animations.BIPED_DEMOLITION_LEAP);
 
-        // --- 5 Mobility / Slam Skills ---
-        reg("roll", "Roll", Category.MOBILITY, 10, 40, () -> Animations.BIPED_ROLL_FORWARD);
-        reg("step", "Step", Category.MOBILITY, 10, 30, () -> Animations.BIPED_STEP_FORWARD);
-        reg("meteor_slam", "Meteor Slam", Category.MOBILITY, 40, 200, () -> Animations.METEOR_SLAM);
-        reg("demolition_leap", "Demolition Leap", Category.MOBILITY, 25, 120, () -> Animations.BIPED_DEMOLITION_LEAP);
-        reg("phantom_ascent", "Phantom Ascent", Category.MOBILITY, 25, 120, () -> Animations.BIPED_PHANTOM_ASCENT_FORWARD);
+        // ==================== EPIC (Tier 3 — 3 pts) ====================
+        reg("sweeping_edge", "Sweeping Edge", Tier.EPIC, 28, 140, () -> Animations.SWEEPING_EDGE);
+        reg("dancing_edge", "Dancing Edge", Tier.EPIC, 30, 150, () -> Animations.DANCING_EDGE);
+        reg("heartpiercer", "Heartpiercer", Tier.EPIC, 30, 160, () -> Animations.HEARTPIERCER);
+        reg("steel_whirlwind", "Steel Whirlwind", Tier.EPIC, 32, 176, () -> Animations.STEEL_WHIRLWIND);
+        reg("battojutsu", "Battojutsu", Tier.EPIC, 32, 180, () -> Animations.BATTOJUTSU);
+        // Full authentic multi-stage Epic Fight follow-up combos!
+        regChain("grasping_spire", "Grasping Spire", Tier.EPIC, 30, 170,
+                List.of(() -> Animations.GRASPING_SPIRAL_FIRST, () -> Animations.GRASPING_SPIRAL_SECOND));
+        regChain("eviscerate", "Eviscerate", Tier.EPIC, 32, 184,
+                List.of(() -> Animations.EVISCERATE_FIRST, () -> Animations.EVISCERATE_SECOND));
+        regChain("rushing_tempo", "Rushing Tempo", Tier.EPIC, 34, 200,
+                List.of(() -> Animations.RUSHING_TEMPO1, () -> Animations.RUSHING_TEMPO2, () -> Animations.RUSHING_TEMPO3));
+        regChain("liechtenauer", "Liechtenauer", Tier.EPIC, 34, 210,
+                List.of(() -> Animations.LONGSWORD_LIECHTENAUER_AUTO1, () -> Animations.LONGSWORD_LIECHTENAUER_AUTO2, () -> Animations.LONGSWORD_LIECHTENAUER_AUTO3));
+        regChain("blade_rush", "Blade Rush", Tier.EPIC, 36, 220,
+                List.of(() -> Animations.BLADE_RUSH_COMBO1, () -> Animations.BLADE_RUSH_COMBO2, () -> Animations.BLADE_RUSH_COMBO3));
+
+        // ==================== LEGENDARY (Tier 4 — 4 pts) ====================
+        reg("the_guillotine", "The Guillotine", Tier.LEGENDARY, 42, 260, () -> Animations.THE_GUILLOTINE);
+        reg("meteor_slam", "Meteor Slam", Tier.LEGENDARY, 44, 280, () -> Animations.METEOR_SLAM);
+        reg("tsunami", "Tsunami", Tier.LEGENDARY, 46, 300, () -> Animations.TSUNAMI);
+        reg("wrathful_lighting", "Wrathful Lighting", Tier.LEGENDARY, 50, 340, () -> Animations.WRATHFUL_LIGHTING);
     }
 
     private ActiveSkillCatalog() {}
 
-    private static void reg(String id, String name, Category cat, int mana, int cdTicks, Supplier<AnimationAccessor<? extends StaticAnimation>> anim) {
-        ENTRIES.put(id, new Entry(id, name, cat, mana, cdTicks, EpicFightMod.identifier("textures/gui/skills/" + id + ".png"), anim));
+    private static void reg(String id, String name, Tier tier, int mana, int cdTicks, Supplier<AnimationAccessor<? extends StaticAnimation>> anim) {
+        regChain(id, name, tier, mana, cdTicks, List.of(anim));
+    }
+
+    private static void regChain(String id, String name, Tier tier, int mana, int cdTicks, List<Supplier<AnimationAccessor<? extends StaticAnimation>>> chain) {
+        ENTRIES.put(id, new Entry(id, name, tier, mana, cdTicks, EpicFightMod.identifier("textures/gui/skills/" + id + ".png"), chain));
     }
 
     public static Entry get(String id) {
         return id == null || id.isEmpty() ? null : ENTRIES.get(id);
     }
 
-    public static List<Entry> byCategory(Category category) {
-        List<Entry> list = new ArrayList<>();
-        for (Entry e : ENTRIES.values()) {
-            if (e.category == category) {
-                list.add(e);
-            }
-        }
-        return list;
+    public static List<Entry> allOrdered() {
+        return new ArrayList<>(ENTRIES.values());
     }
 
     public static Map<String, Entry> all() {
