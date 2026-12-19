@@ -37,7 +37,7 @@ import java.util.Set;
 
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public class PassiveSkillTreeScreen extends Screen {
-    private static final ResourceLocation BG_STONE = ResourceLocation.withDefaultNamespace("textures/block/cobbled_deepslate.png");
+    private static final ResourceLocation BG_STONE = ResourceLocation.withDefaultNamespace("textures/block/deepslate.png");
     private static final ResourceLocation[] DEEPSLATE_ORES = {
             ResourceLocation.withDefaultNamespace("textures/block/deepslate_coal_ore.png"),
             ResourceLocation.withDefaultNamespace("textures/block/deepslate_iron_ore.png"),
@@ -325,12 +325,12 @@ public class PassiveSkillTreeScreen extends Screen {
                 int px = offsetX + c * tile;
                 ResourceLocation ore = pickOreVeinTile(tx, ty);
                 if (ore != null) {
-                    RenderSystem.setShaderColor(0.56F, 0.58F, 0.64F, 1.0F);
+                    RenderSystem.setShaderColor(0.64F, 0.66F, 0.72F, 1.0F);
                     guiGraphics.blit(ore, px, py, 0.0F, 0.0F, tile, tile, tile, tile);
                 } else {
-                    // Subtle per-block shade variation so the stone wall feels handcrafted
-                    float v = 0.34F + (tileHash(tx, ty, 71) & 0x0F) * 0.004F;
-                    RenderSystem.setShaderColor(v, v + 0.02F, v + 0.07F, 1.0F);
+                    // Subtle per-block shade variation so the natural deepslate wall blends seamlessly with ore veins
+                    float v = 0.39F + (tileHash(tx, ty, 71) & 0x0F) * 0.004F;
+                    RenderSystem.setShaderColor(v, v + 0.02F, v + 0.06F, 1.0F);
                     guiGraphics.blit(BG_STONE, px, py, 0.0F, 0.0F, tile, tile, tile, tile);
                 }
             }
