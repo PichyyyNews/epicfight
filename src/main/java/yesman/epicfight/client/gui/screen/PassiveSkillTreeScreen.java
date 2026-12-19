@@ -324,15 +324,10 @@ public class PassiveSkillTreeScreen extends Screen {
                 int tx = startTileX + c;
                 int px = offsetX + c * tile;
                 ResourceLocation ore = pickOreVeinTile(tx, ty);
-                if (ore != null) {
-                    RenderSystem.setShaderColor(0.64F, 0.66F, 0.72F, 1.0F);
-                    guiGraphics.blit(ore, px, py, 0.0F, 0.0F, tile, tile, tile, tile);
-                } else {
-                    // Subtle per-block shade variation so the natural deepslate wall blends seamlessly with ore veins
-                    float v = 0.39F + (tileHash(tx, ty, 71) & 0x0F) * 0.004F;
-                    RenderSystem.setShaderColor(v, v + 0.02F, v + 0.06F, 1.0F);
-                    guiGraphics.blit(BG_STONE, px, py, 0.0F, 0.0F, tile, tile, tile, tile);
-                }
+                // Use the EXACT same tint on both deepslate and deepslate ore tiles so stone blends pixel-for-pixel seamlessly!
+                float v = 0.40F + (tileHash(tx, ty, 71) & 0x0F) * 0.004F;
+                RenderSystem.setShaderColor(v, v + 0.02F, v + 0.06F, 1.0F);
+                guiGraphics.blit(ore != null ? ore : BG_STONE, px, py, 0.0F, 0.0F, tile, tile, tile, tile);
             }
         }
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
