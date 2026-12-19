@@ -59,7 +59,9 @@ public class PassiveSkillTreeScreen extends Screen {
     private static final ResourceLocation CORE_GEM = EpicFightMod.identifier("textures/gui/skilltree/core_gem.png");
 
     private static final int WIRE_THICKNESS = 14;
-    private static final int CORE_GEM_HALF = 44;
+    private static final int CORE_GEM_HALF = 64;
+    private static final int AMBIENT_DUST_COUNT = 68;
+    private static final int AMBIENT_MIST_COUNT = 16;
 
     private record CachedEdge(PassiveNode a, PassiveNode b, SkillTreeBranch branch, boolean crossBranch) {
         boolean connects(String id1, String id2) {
@@ -110,6 +112,21 @@ public class PassiveSkillTreeScreen extends Screen {
     private int cancelBtnX, cancelBtnY, cancelBtnW = 72, cancelBtnH = 22;
     private boolean confirmBarVisible = false;
 
+    // Pre-allocated ambient cave dust & soft drifting mist (zero per-frame GC churn!)
+    private static final class AmbientParticle {
+        float nx;     // normalized 0..1 screen X
+        float ny;     // normalized 0..1 screen Y
+        float vx;
+        float vy;
+        float size;
+        float phase;
+        float alpha;
+        int color;
+    }
+
+    private final AmbientParticle[] ambientDust = new AmbientParticle[AMBIENT_DUST_COUNT];
+    private final AmbientParticle[] ambientMist = new AmbientParticle[AMBIENT_MIST_COUNT];
+
     private float panX = 0.0F;
     private float panY = 0.0F;
     private float zoom = 0.34F;
@@ -148,6 +165,41 @@ public class PassiveSkillTreeScreen extends Screen {
             }
         }
         this.totalSelectable = selectable;
+
+        // Seed ambient cave dust motes & slow soft mist clouds
+        java.util.Random rng = new java.util.Random(4207L);
+        int[] dustPalette = {
+                0xFFE6C200, // warm gold
+                0xFF9AC5FF, // faint arcane blue
+                0xFFFF7A7A, // faint ember red
+                0xFF7AE59A, // faint emerald spore
+                0xFFD4DCF0  // pale cavern dust
+        };
+        for (int i = 0; i < AMBIENT_DUST_COUNT; i++) {
+            AmbientParticle p = new AmbientParticle();
+            p.nx = rng.nextFloat();
+            p.ny = rng.nextFloat();
+            p.vx = (rng.nextFloat() - 0.5F) * 0.012F;
+            p.vy = -0.008F - rng.nextFloat() * 0.018F;
+            p.size = 1.2F + rng.nextFloat() * 2.2F;
+            p.phase = rng.nextFloat() * Mth.TWO_PI;
+            p.alpha = 0.25F + rng.nextFloat() * 0.45F;
+            p.color = dustPalette[i % dustPalette.length];
+            this.ambientDust[i] = p;
+        }
+        int[] mistPalette = { 0xFF1F2B3D, 0xFF2B2435, 0xFF1D2C2B, 0xFF2A2618 };
+        for (int i = 0; i < AMBIENT_MIST_COUNT; i++) {
+            AmbientParticle m = new AmbientParticle();
+            m.nx = rng.nextFloat();
+            m.ny = rng.nextFloat();
+            m.vx = 0.006F + rng.nextFloat() * 0.010F;
+            m.vy = -0.002F + rng.nextFloat() * 0.004F;
+            m.size = 95.0F + rng.nextFloat() * 90.0F;
+            m.phase = rng.nextFloat() * Mth.TWO_PI;
+            m.alpha = 0.06F + rng.nextFloat() * 0.05F;
+            m.color = mistPalette[i % mistPalette.length];
+            this.ambientMist[i] = m;
+        }
     }
 
     @SubscribeEvent
@@ -287,6 +339,9 @@ public class PassiveSkillTreeScreen extends Screen {
         // Flush buffered vignette gradients before raw BufferUploader draws
         guiGraphics.flush();
 
+        // 1.2 Subtle drifting cavern mist behind the skill tree (batched Triangle Fans)
+        renderAmbientMist(guiGraphics.pose().last().pose(), time);
+
         float centerX = this.width / 2.0F + this.panX;
         float centerY = this.height / 2.0F + this.panY;
         float invZoom = 1.0F / this.zoom;
@@ -346,15 +401,16 @@ public class PassiveSkillTreeScreen extends Screen {
             float ar = ((col >> 16) & 0xFF) / 255.0F;
             float ag = ((col >> 8) & 0xFF) / 255.0F;
             float ab = (col & 0xFF) / 255.0F;
-            float rad = isCore ? 142.0F : (isAlloc || isPend ? 102.0F : 88.0F);
-            float alpha = isCore ? (0.34F * pulse) : (isAlloc ? 0.34F * pulse : (isPend ? 0.38F * pulse : 0.14F));
+            float rad = isCore ? 188.0F : (isAlloc || isPend ? 102.0F : 88.0F);
+            float alpha = isCore ? (0.38F * pulse) : (isAlloc ? 0.34F * pulse : (isPend ? 0.38F * pulse : 0.14F));
             drawRadialAura(mat, nx, ny, rad, ar, ag, ab, alpha);
         }
 
         // 2. Batched 90-degree zigzag Redstone wires with CLEAR branch colors & 4 states + hover path highlight
         renderBatchedRedstoneWires(mat, allocated, pulse, slowPulse, viewMinX, viewMaxX, viewMinY, viewMaxY);
 
-        // 2.5 Batched click/confirm shockwave bursts
+        // 2.5 Batched click/confirm shockwave bursts & Core Gem drifting wisps
+        renderCoreWisps(mat, time);
         renderClickBursts(mat, time);
         RenderSystem.disableBlend();
 
@@ -465,10 +521,10 @@ public class PassiveSkillTreeScreen extends Screen {
         }
 
         // Branch & sub-theme labels
-        drawBranchLabel(guiGraphics, "STR", 0, -90, SkillTreeBranch.STR.getColor());
-        drawBranchLabel(guiGraphics, "VIT", 0, 90, SkillTreeBranch.VIT.getColor());
-        drawBranchLabel(guiGraphics, "AGI", 92, 0, SkillTreeBranch.AGI.getColor());
-        drawBranchLabel(guiGraphics, "INT", -92, 0, SkillTreeBranch.INT.getColor());
+        drawBranchLabel(guiGraphics, "STR", 0, -110, SkillTreeBranch.STR.getColor());
+        drawBranchLabel(guiGraphics, "VIT", 0, 110, SkillTreeBranch.VIT.getColor());
+        drawBranchLabel(guiGraphics, "AGI", 114, 0, SkillTreeBranch.AGI.getColor());
+        drawBranchLabel(guiGraphics, "INT", -114, 0, SkillTreeBranch.INT.getColor());
         drawBranchLabel(guiGraphics, "Crit Dmg", -200, -490, 0xFFFF8787);
         drawBranchLabel(guiGraphics, "Atk Dmg", 200, -490, 0xFFFF8787);
         drawBranchLabel(guiGraphics, "Armor", -200, 490, 0xFF8CE99A);
@@ -479,6 +535,10 @@ public class PassiveSkillTreeScreen extends Screen {
         drawBranchLabel(guiGraphics, "Mana/CD", -490, 200, 0xFF7DD3FC);
 
         guiGraphics.pose().popPose();
+
+        // 4.5 Floating ambient dust motes & subtle embers across screen (1 batched draw call!)
+        guiGraphics.flush();
+        renderAmbientDust(guiGraphics.pose().last().pose(), time);
 
         // 5. Top-left HUD info card + Branch Legend
         int unlocked = 0;
@@ -777,6 +837,91 @@ public class PassiveSkillTreeScreen extends Screen {
             bb.addVertex(mat, xEnd, y - h, 0.0F).setUv(1.0F, vEnd).setColor(r, g, b, a);
             bb.addVertex(mat, x, y - h, 0.0F).setUv(1.0F, 0.0F).setColor(r, g, b, a);
         }
+    }
+
+    private void renderAmbientMist(Matrix4f mat, float time) {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        for (AmbientParticle m : this.ambientMist) {
+            float x = wrap01(m.nx + m.vx * time) * (this.width + 240.0F) - 120.0F;
+            float y = wrap01(m.ny + m.vy * time + 0.015F * Mth.sin(time * 0.4F + m.phase)) * this.height;
+            float pulseA = m.alpha * (0.75F + 0.25F * Mth.sin(time * 0.7F + m.phase));
+            float r = ((m.color >> 16) & 0xFF) / 255.0F;
+            float g = ((m.color >> 8) & 0xFF) / 255.0F;
+            float b = (m.color & 0xFF) / 255.0F;
+            drawRadialAura(mat, x, y, m.size, r, g, b, pulseA);
+        }
+        RenderSystem.disableBlend();
+    }
+
+    private void renderAmbientDust(Matrix4f mat, float time) {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        for (AmbientParticle p : this.ambientDust) {
+            float x = wrap01(p.nx + p.vx * time + 0.008F * Mth.sin(time * 0.9F + p.phase)) * this.width;
+            float y = wrap01(p.ny + p.vy * time) * this.height;
+            float twinkle = 0.55F + 0.45F * Mth.sin(time * 2.2F + p.phase);
+            int a = Math.round(p.alpha * twinkle * 255.0F);
+            int cr = (p.color >> 16) & 0xFF;
+            int cg = (p.color >> 8) & 0xFF;
+            int cb = p.color & 0xFF;
+            float s = p.size * (0.8F + 0.25F * twinkle);
+            // Soft outer halo quad
+            int ha = Math.round(a * 0.28F);
+            float hs = s * 2.2F;
+            bb.addVertex(mat, x - hs, y + hs, 0.0F).setColor(cr, cg, cb, ha);
+            bb.addVertex(mat, x + hs, y + hs, 0.0F).setColor(cr, cg, cb, ha);
+            bb.addVertex(mat, x + hs, y - hs, 0.0F).setColor(cr, cg, cb, ha);
+            bb.addVertex(mat, x - hs, y - hs, 0.0F).setColor(cr, cg, cb, ha);
+            // Bright crisp core speck
+            bb.addVertex(mat, x - s * 0.5F, y + s * 0.5F, 0.0F).setColor(cr, cg, cb, a);
+            bb.addVertex(mat, x + s * 0.5F, y + s * 0.5F, 0.0F).setColor(cr, cg, cb, a);
+            bb.addVertex(mat, x + s * 0.5F, y - s * 0.5F, 0.0F).setColor(cr, cg, cb, a);
+            bb.addVertex(mat, x - s * 0.5F, y - s * 0.5F, 0.0F).setColor(cr, cg, cb, a);
+        }
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+        RenderSystem.disableBlend();
+    }
+
+    private void renderCoreWisps(Matrix4f mat, float time) {
+        int[] branchCols = {
+                SkillTreeBranch.STR.getColor(),
+                SkillTreeBranch.AGI.getColor(),
+                SkillTreeBranch.VIT.getColor(),
+                SkillTreeBranch.INT.getColor()
+        };
+        float[] baseAngles = { -Mth.HALF_PI, 0.0F, Mth.HALF_PI, Mth.PI };
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        for (int b = 0; b < 4; b++) {
+            int col = branchCols[b];
+            int cr = (col >> 16) & 0xFF;
+            int cg = (col >> 8) & 0xFF;
+            int cb = col & 0xFF;
+            for (int i = 0; i < 6; i++) {
+                float cycle = (time * 0.55F + i / 6.0F + b * 0.13F) % 1.0F;
+                float dist = 36.0F + cycle * 64.0F;
+                float ang = baseAngles[b] + Mth.sin(time * 2.0F + i * 1.7F + b) * 0.34F;
+                float px = Mth.cos(ang) * dist;
+                float py = Mth.sin(ang) * dist;
+                float fade = Mth.sin(cycle * Mth.PI);
+                int a = Math.round(fade * 195.0F);
+                float sp = 2.0F + 1.8F * fade;
+                bb.addVertex(mat, px - sp, py + sp, 0.0F).setColor(cr, cg, cb, a);
+                bb.addVertex(mat, px + sp, py + sp, 0.0F).setColor(cr, cg, cb, a);
+                bb.addVertex(mat, px + sp, py - sp, 0.0F).setColor(cr, cg, cb, a);
+                bb.addVertex(mat, px - sp, py - sp, 0.0F).setColor(cr, cg, cb, a);
+            }
+        }
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+    }
+
+    private static float wrap01(float v) {
+        float r = v % 1.0F;
+        return r < 0.0F ? r + 1.0F : r;
     }
 
     private void renderClickBursts(Matrix4f mat, float now) {
