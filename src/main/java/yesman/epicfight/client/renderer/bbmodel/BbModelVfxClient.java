@@ -1,10 +1,13 @@
 package yesman.epicfight.client.renderer.bbmodel;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -95,6 +98,7 @@ public final class BbModelVfxClient {
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(true);
 
+        RenderSystem.enableDepthTest();
         for (Instance inst : snapshot) {
             BbModel model = BbModel.getOrLoad(inst.modelLoc);
             if (model.isEmpty()) continue;
@@ -102,19 +106,34 @@ public final class BbModelVfxClient {
             double px = inst.x;
             double py = inst.y;
             double pz = inst.z;
+            float yaw = inst.yaw;
             if (inst.followEntityId >= 0) {
                 Entity ent = mc.level.getEntity(inst.followEntityId);
                 if (ent != null) {
                     px = ent.xo + (ent.getX() - ent.xo) * partial;
                     py = ent.yo + (ent.getY() - ent.yo) * partial + inst.yOffset;
                     pz = ent.zo + (ent.getZ() - ent.zo) * partial;
+                    // Smoothly rotate with followed entity (especially for Angel Wings & Shield!)
+                    if (ent instanceof LivingEntity living) {
+                        yaw = Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot);
+                    } else {
+                        yaw = Mth.rotLerp(partial, ent.yRotO, ent.getYRot());
+                    }
+                    // Anchor Angel Wings slightly behind the player's back along live facing
+                    if (inst.modelLoc.getPath().contains("wings")) {
+                        double rad = Math.toRadians(yaw);
+                        double backX = Math.sin(rad) * 0.45D;
+                        double backZ = -Math.cos(rad) * 0.45D;
+                        px += backX;
+                        pz += backZ;
+                    }
                 }
             }
 
             float elapsed = ((now - inst.startMs) / 1000.0F) * inst.speed;
             ps.pushPose();
             ps.translate(px - cam.x, py - cam.y, pz - cam.z);
-            model.render(ps, buf, inst.animation, elapsed, inst.yaw, inst.scale);
+            model.render(ps, buf, inst.animation, elapsed, yaw, inst.scale);
             ps.popPose();
         }
         buf.endBatch();

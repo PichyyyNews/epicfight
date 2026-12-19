@@ -142,10 +142,10 @@ public final class BbModel {
         if (tx != 0.0F || ty != 0.0F || tz != 0.0F) {
             ps.translate(tx, ty, tz);
         }
-        // Standard Blockbench Z -> Y -> X Euler order with Blockbench->MC sign convention
+        // Standard Blockbench right-handed Z -> Y -> X Euler order
         if (rz != 0.0F) ps.mulPose(Axis.ZP.rotationDegrees(rz));
-        if (ry != 0.0F) ps.mulPose(Axis.YP.rotationDegrees(-ry));
-        if (rx != 0.0F) ps.mulPose(Axis.XP.rotationDegrees(-rx));
+        if (ry != 0.0F) ps.mulPose(Axis.YP.rotationDegrees(ry));
+        if (rx != 0.0F) ps.mulPose(Axis.XP.rotationDegrees(rx));
         if (sx != 1.0F || sy != 1.0F || sz != 1.0F) {
             ps.scale(sx, sy, sz);
         }
@@ -170,8 +170,8 @@ public final class BbModel {
         if (cube.hasRotation) {
             ps.translate(cube.origin[0] / 16.0F, cube.origin[1] / 16.0F, cube.origin[2] / 16.0F);
             if (cube.rotation[2] != 0.0F) ps.mulPose(Axis.ZP.rotationDegrees(cube.rotation[2]));
-            if (cube.rotation[1] != 0.0F) ps.mulPose(Axis.YP.rotationDegrees(-cube.rotation[1]));
-            if (cube.rotation[0] != 0.0F) ps.mulPose(Axis.XP.rotationDegrees(-cube.rotation[0]));
+            if (cube.rotation[1] != 0.0F) ps.mulPose(Axis.YP.rotationDegrees(cube.rotation[1]));
+            if (cube.rotation[0] != 0.0F) ps.mulPose(Axis.XP.rotationDegrees(cube.rotation[0]));
             ps.translate(-cube.origin[0] / 16.0F, -cube.origin[1] / 16.0F, -cube.origin[2] / 16.0F);
         }
 
@@ -208,8 +208,8 @@ public final class BbModel {
                 case SOUTH -> quad(vc, mat, pose, x0, y1, z1, x1, y1, z1, x1, y0, z1, x0, y0, z1, uvs, 0, 0, 1);
                 case WEST  -> quad(vc, mat, pose, x0, y1, z0, x0, y1, z1, x0, y0, z1, x0, y0, z0, uvs, -1, 0, 0);
                 case EAST  -> quad(vc, mat, pose, x1, y1, z1, x1, y1, z0, x1, y0, z0, x1, y0, z1, uvs, 1, 0, 0);
-                case UP    -> quad(vc, mat, pose, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1, uvs, 0, 1, 0);
-                case DOWN  -> quad(vc, mat, pose, x0, y0, z1, x1, y0, z1, x1, y0, z0, x0, y0, z0, uvs, 0, -1, 0);
+                case UP    -> quad(vc, mat, pose, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, uvs, 0, 1, 0);
+                case DOWN  -> quad(vc, mat, pose, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, uvs, 0, -1, 0);
             }
         }
         ps.popPose();
