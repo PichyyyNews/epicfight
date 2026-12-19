@@ -201,14 +201,46 @@ public final class CustomHudOverlay {
         int d2x = qStartX + 3 * slotSize + 2 * gap + 4;
         g.fill(d2x, by + 5, d2x + 1, by + barH - 5, 0xFF281E1A);
 
-        // 5 Skill Slots (Q, E, R, T, F — ready for Skill System!)
-        String[] skillKeys = { "Q", "E", "R", "T", "F" };
+        // 5 Skill Slots (Q, E, R, T, G — ready for Skill System; F is manual item pickup!)
+        String[] skillKeys = { "Q", "E", "R", "T", "G" };
         int sStartX = qStartX + 3 * slotSize + 2 * gap + sepGap;
         for (int i = 0; i < skillKeys.length; i++) {
             int sx = sStartX + i * (slotSize + gap);
             RpgGuiTheme.drawSlot(g, sx, qy, slotSize, slotSize);
             g.renderOutline(sx, qy, slotSize, slotSize, 0x55586E8E);
             drawMiniKey(g, mc, skillKeys[i], sx + 2, qy + 1, 0xFF9AC5FF);
+        }
+
+        // Manual pickup prompt: "[F] Item Name xN" right above the action bar
+        if (mc.screen == null) {
+            var nearest = yesman.epicfight.world.inventory.MmoInventoryEvents.getClientNearestGroundItem();
+            if (nearest != null && nearest.isAlive() && !nearest.getItem().isEmpty()) {
+                var itemStack = nearest.getItem();
+                String name = itemStack.getHoverName().getString();
+                if (name.length() > 24) {
+                    name = name.substring(0, 23) + "…";
+                }
+                String qty = itemStack.getCount() > 1 ? " x" + itemStack.getCount() : "";
+                String keyPrefix = "[F] ";
+                String fullText = keyPrefix + name + qty;
+                float scale = 0.78F;
+                int textW = Math.round(mc.font.width(fullText) * scale);
+                int padX = 6;
+                int pillW = textW + padX * 2;
+                int pillH = 13;
+                int px = (g.guiWidth() - pillW) / 2;
+                int py = by - pillH - 6;
+
+                RpgGuiTheme.drawPanel(g, px, py, pillW, pillH);
+                g.renderOutline(px, py, pillW, pillH, 0xAAF2C94C);
+                g.pose().pushPose();
+                g.pose().translate(px + padX, py + 4, 200.0F);
+                g.pose().scale(scale, scale, 1.0F);
+                int keyW = mc.font.width(keyPrefix);
+                g.drawString(mc.font, keyPrefix, 0, 0, 0xFFF2C94C, true);
+                g.drawString(mc.font, name + qty, keyW, 0, 0xFFFFFFFF, true);
+                g.pose().popPose();
+            }
         }
     }
 

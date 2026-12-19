@@ -6,6 +6,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Equipable;
@@ -70,6 +71,11 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
     public static final int QUICK_Y = 133;
     public static final int BAG_X = 30;
     public static final int BAG_Y = 160;
+
+    public static final int DROP_X = 148;
+    public static final int DROP_Y = 128;
+    public static final int DROP_W = 60;
+    public static final int DROP_H = 18;
 
     public MmoInventoryMenu(int containerId, Inventory playerInventory) {
         super(EpicFightMenuTypes.MMO_INVENTORY.get(), containerId);
@@ -138,6 +144,21 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         return true;
+    }
+
+    @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (!player.isCreative() && !player.isSpectator()) {
+            // Disable Q / Ctrl+Q throwing inside Inventory
+            if (clickType == ClickType.THROW) {
+                return;
+            }
+            // Disable accidental click-outside-window dropping in Survival
+            if (slotId == -999 && !this.getCarried().isEmpty()) {
+                return;
+            }
+        }
+        super.clicked(slotId, button, clickType, player);
     }
 
     @Override

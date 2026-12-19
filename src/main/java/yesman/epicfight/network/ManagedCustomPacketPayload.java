@@ -53,6 +53,8 @@ public interface ManagedCustomPacketPayload extends CustomPacketPayload {
 	CustomPacketPayload.Type<CPResetSkillTree> SERVER_BOUND_RESET_SKILL_TREE = registerPayloadType(CPResetSkillTree.class, EpicFightMod.MODID, "server_bound_reset_skill_tree");
 	CustomPacketPayload.Type<CPOpenMmoInventory> SERVER_BOUND_OPEN_MMO_INVENTORY = registerPayloadType(CPOpenMmoInventory.class, EpicFightMod.MODID, "server_bound_open_mmo_inventory");
 	CustomPacketPayload.Type<CPUseQuickSlot> SERVER_BOUND_USE_QUICK_SLOT = registerPayloadType(CPUseQuickSlot.class, EpicFightMod.MODID, "server_bound_use_quick_slot");
+	CustomPacketPayload.Type<CPPickupNearestItem> SERVER_BOUND_PICKUP_NEAREST_ITEM = registerPayloadType(CPPickupNearestItem.class, EpicFightMod.MODID, "server_bound_pickup_nearest_item");
+	CustomPacketPayload.Type<CPDropCarriedItem> SERVER_BOUND_DROP_CARRIED_ITEM = registerPayloadType(CPDropCarriedItem.class, EpicFightMod.MODID, "server_bound_drop_carried_item");
 	CustomPacketPayload.Type<SPSkillTreeSync> CLIENT_BOUND_SKILL_TREE_SYNC = registerPayloadType(SPSkillTreeSync.class, EpicFightMod.MODID, "client_bound_skill_tree_sync");
 	CustomPacketPayload.Type<CPSetSkinTone> SERVER_BOUND_SET_SKIN_TONE = registerPayloadType(CPSetSkinTone.class, EpicFightMod.MODID, "server_bound_set_skin_tone");
 	CustomPacketPayload.Type<SPSkinToneSync> CLIENT_BOUND_SKIN_TONE_SYNC = registerPayloadType(SPSkinToneSync.class, EpicFightMod.MODID, "client_bound_skin_tone_sync");

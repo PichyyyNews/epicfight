@@ -3,10 +3,14 @@ package yesman.epicfight.world.inventory;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -19,33 +23,65 @@ import yesman.epicfight.client.gui.screen.CharacterCreationScreen;
 import yesman.epicfight.client.gui.screen.PassiveResetConfirmScreen;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
+import yesman.epicfight.network.client.CPPickupNearestItem;
 import yesman.epicfight.network.client.CPUseQuickSlot;
 import yesman.epicfight.world.item.AppearanceTicketItem;
 import yesman.epicfight.world.item.PassiveResetScrollItem;
 
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
 /**
  * Enforces MMORPG Survival rules:
- * - Picked-up items go strictly into Backpack slots (9..35), never into locked Main Hand slot 0.
+ * - Auto-pickup is disabled; players walk near items and press F to pick up (with brief kneel pose).
+ * - Q dropping is disabled; items are dropped strictly via the DROP slot inside MmoInventoryScreen.
  * - Main Hand stays locked on slot 0 (no scroll-wheel or 1-9 hotbar switching).
- * - Keys 1, 2, 3 trigger Quick Flask / Consumable slots directly.
+ * - Keys 1, 2, 3 hold-to-use Quick Flask / Consumable slots directly.
  */
 @EventBusSubscriber(modid = EpicFightMod.MODID)
 public final class MmoInventoryEvents {
+    public static final double PICKUP_RANGE = 3.0D;
+    private static final int KNEEL_DURATION_TICKS = 7; // ~0.35s
+
+    // Client-side manual pickup & crouch animation state (UUID-keyed to avoid client-only imports in common classes)
+    private static UUID clientKneelPlayerUuid = null;
+    private static int clientKneelTicks = 0;
+    private static ItemEntity clientNearestGroundItem = null;
+
     private MmoInventoryEvents() {}
+
+    public static boolean isClientPickupKneeling(LivingEntity entity) {
+        return entity != null
+                && clientKneelTicks > 0
+                && clientKneelPlayerUuid != null
+                && clientKneelPlayerUuid.equals(entity.getUUID());
+    }
+
+    public static ItemEntity getClientNearestGroundItem() {
+        return clientNearestGroundItem;
+    }
 
     @SubscribeEvent
     public static void onItemPickupPre(ItemEntityPickupEvent.Pre event) {
         Player player = event.getPlayer();
-        if (player.level().isClientSide() || player.isCreative() || player.isSpectator()) {
+        if (player.isCreative() || player.isSpectator()) {
             return;
         }
-        ItemEntity itemEntity = event.getItemEntity();
+        // Disable automatic vacuum/walk-over pickup in Survival — must press F manually!
+        event.setCanPickup(TriState.FALSE);
+    }
+
+    /**
+     * Inserts an ItemEntity strictly into Backpack slots (9..35).
+     * Shared by the manual F-pickup server packet handler.
+     */
+    public static void insertIntoBackpack(Player player, ItemEntity itemEntity) {
         ItemStack stack = itemEntity.getItem();
         if (stack.isEmpty()) {
             return;
         }
 
-        // Redirect pickups strictly into Backpack slots 9..35
         Inventory inv = player.getInventory();
         int before = stack.getCount();
 
@@ -69,20 +105,27 @@ public final class MmoInventoryEvents {
             }
         }
 
-        if (stack.getCount() != before) {
-            player.inventoryMenu.broadcastChanges();
-            if (player.containerMenu != player.inventoryMenu) {
-                player.containerMenu.broadcastChanges();
-            }
+        int picked = before - stack.getCount();
+        if (picked > 0) {
+            player.level().playSound(
+                    null,
+                    player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.ITEM_PICKUP,
+                    SoundSource.PLAYERS,
+                    0.25F,
+                    ((player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.7F + 1.0F) * 2.0F
+            );
+            player.take(itemEntity, picked);
             if (stack.isEmpty()) {
-                player.take(itemEntity, before);
                 itemEntity.discard();
             } else {
                 itemEntity.setItem(stack);
             }
+            player.inventoryMenu.broadcastChanges();
+            if (player.containerMenu != player.inventoryMenu) {
+                player.containerMenu.broadcastChanges();
+            }
         }
-        // Always prevent vanilla from stuffing leftover items into locked hand slot 0 or hidden 4..8
-        event.setCanPickup(TriState.FALSE);
     }
 
     @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
@@ -93,14 +136,38 @@ public final class MmoInventoryEvents {
         public static void onClientTick(ClientTickEvent.Post event) {
             Minecraft mc = Minecraft.getInstance();
             LocalPlayer player = mc.player;
+
+            if (clientKneelTicks > 0) {
+                clientKneelTicks--;
+                if (clientKneelTicks == 0) {
+                    clientKneelPlayerUuid = null;
+                }
+            }
+
             if (player != null && !player.isCreative() && !player.isSpectator()) {
                 if (player.getInventory().selected != 0) {
                     player.getInventory().selected = 0;
                 }
-                // Reserve Q (drop), F (swap), E (inventory) for Skill slots in Survival
+                // Reserve Q (drop), F (swap -> manual pickup), E (inventory) in Survival
                 while (mc.options.keyDrop.consumeClick()) {}
                 while (mc.options.keySwapOffhand.consumeClick()) {}
                 while (mc.options.keyInventory.consumeClick()) {}
+
+                // Track nearest ground item for [F] HUD prompt & manual pickup
+                if (mc.screen == null && player.isAlive()) {
+                    AABB box = player.getBoundingBox().inflate(PICKUP_RANGE, 1.8D, PICKUP_RANGE);
+                    List<ItemEntity> nearby = player.level().getEntitiesOfClass(
+                            ItemEntity.class,
+                            box,
+                            ie -> ie.isAlive() && !ie.isRemoved() && !ie.getItem().isEmpty()
+                    );
+                    clientNearestGroundItem = nearby.stream()
+                            .filter(ie -> player.distanceToSqr(ie) <= PICKUP_RANGE * PICKUP_RANGE)
+                            .min(Comparator.comparingDouble(player::distanceToSqr))
+                            .orElse(null);
+                } else {
+                    clientNearestGroundItem = null;
+                }
 
                 // Tick or cancel active hold-to-use on Quick Slots 1-3
                 int activeSlot = QuickSlotUseManager.getClientActiveSlot();
@@ -115,8 +182,11 @@ public final class MmoInventoryEvents {
                         QuickSlotUseManager.tickClientHold();
                     }
                 }
-            } else if (QuickSlotUseManager.getClientActiveSlot() != -1) {
-                QuickSlotUseManager.cancelClientHold();
+            } else {
+                clientNearestGroundItem = null;
+                if (QuickSlotUseManager.getClientActiveSlot() != -1) {
+                    QuickSlotUseManager.cancelClientHold();
+                }
             }
         }
 
@@ -142,6 +212,15 @@ public final class MmoInventoryEvents {
             }
 
             int key = event.getKey();
+            if (action == GLFW.GLFW_PRESS && mc.screen == null && key == GLFW.GLFW_KEY_F) {
+                if (clientNearestGroundItem != null && clientNearestGroundItem.isAlive()) {
+                    clientKneelPlayerUuid = player.getUUID();
+                    clientKneelTicks = KNEEL_DURATION_TICKS;
+                    EpicFightNetworkManager.sendToServer(new CPPickupNearestItem(clientNearestGroundItem.getId()));
+                }
+                return;
+            }
+
             if (key == GLFW.GLFW_KEY_1 || key == GLFW.GLFW_KEY_2 || key == GLFW.GLFW_KEY_3) {
                 int slot = 1 + (key - GLFW.GLFW_KEY_1);
                 if (action == GLFW.GLFW_RELEASE) {

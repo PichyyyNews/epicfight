@@ -22,6 +22,7 @@ import yesman.epicfight.client.gui.RpgGuiTheme;
 import yesman.epicfight.client.input.EpicFightKeyMappings;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
+import yesman.epicfight.network.client.CPDropCarriedItem;
 import yesman.epicfight.network.client.CPUseQuickSlot;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch;
@@ -171,6 +172,20 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
             drawScaledLeft(g, String.valueOf(i + 1), qx + 2, qy + 1, 0xCCF2D69A, 0.56F);
         }
 
+        // --- DROP SLOT (bottom-right opposite Sheathe button) ---
+        int dx = x0 + MmoInventoryMenu.DROP_X;
+        int dy = y0 + MmoInventoryMenu.DROP_Y;
+        int dw = MmoInventoryMenu.DROP_W;
+        int dh = MmoInventoryMenu.DROP_H;
+        boolean dropHover = inside(mouseX, mouseY, dx, dy, dw, dh);
+        boolean carrying = !this.menu.getCarried().isEmpty();
+        RpgGuiTheme.drawSlot(g, dx, dy, dw, dh);
+        int dropBg = carrying ? (dropHover ? 0x88A83232 : 0x44752828) : (dropHover ? 0x33752828 : 0x22000000);
+        g.fill(dx + 1, dy + 1, dx + dw - 1, dy + dh - 1, dropBg);
+        int dropBorder = carrying ? (dropHover ? 0xFFFF6B6B : 0xBBCC4444) : (dropHover ? 0x99CC5555 : 0x55754444);
+        g.renderOutline(dx, dy, dw, dh, dropBorder);
+        drawScaledCentered(g, "DROP", dx + dw / 2, dy + 6, carrying ? 0xFFFFB5B5 : 0xFFD99A9A, 0.78F);
+
         // --- DIVIDER & BACKPACK 9x3 GRID (27 slots) ---
         g.fill(x0 + 10, y0 + 151, x0 + this.imageWidth - 10, y0 + 152, COLOR_DARK_LINE);
         drawScaledLeft(g, "BAG", x0 + MmoInventoryMenu.BAG_X, y0 + 153, COLOR_MUTED, 0.60F);
@@ -279,6 +294,8 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
             g.renderTooltip(this.font, Component.literal("Amulet Slot (Coming Soon)"), mouseX, mouseY);
         } else if (inside(mouseX, mouseY, x0 + MmoInventoryMenu.BRACELET_X, y0 + MmoInventoryMenu.BRACELET_Y, 18, 18)) {
             g.renderTooltip(this.font, Component.literal("Bracelet Slot (Coming Soon)"), mouseX, mouseY);
+        } else if (inside(mouseX, mouseY, x0 + MmoInventoryMenu.DROP_X, y0 + MmoInventoryMenu.DROP_Y, MmoInventoryMenu.DROP_W, MmoInventoryMenu.DROP_H)) {
+            g.renderTooltip(this.font, Component.literal("Drop Item (LMB: All | RMB: 1)"), mouseX, mouseY);
         } else {
             this.renderTooltip(g, mouseX, mouseY);
         }
@@ -286,6 +303,26 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // Dedicated DROP zone: Left-click drops full stack, Right-click drops 1 item
+        int dx = this.leftPos + MmoInventoryMenu.DROP_X;
+        int dy = this.topPos + MmoInventoryMenu.DROP_Y;
+        if ((button == 0 || button == 1) && inside(mouseX, mouseY, dx, dy, MmoInventoryMenu.DROP_W, MmoInventoryMenu.DROP_H)) {
+            if (!this.menu.getCarried().isEmpty()) {
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 0.85F, 0.5F));
+                EpicFightNetworkManager.sendToServer(new CPDropCarriedItem(button == 0));
+            }
+            return true;
+        }
+
+        // Block clicking outside the Inventory frame to drop items in Survival
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p != null && !p.isCreative() && !p.isSpectator()
+                && (button == 0 || button == 1)
+                && !this.menu.getCarried().isEmpty()
+                && !inside(mouseX, mouseY, this.leftPos, this.topPos, this.imageWidth, this.imageHeight)) {
+            return true;
+        }
+
         if (button == 0) {
             if (inside(mouseX, mouseY, this.closeBtnX, this.closeBtnY, CLOSE_SIZE, CLOSE_SIZE)) {
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.6F));
@@ -353,6 +390,12 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
             if (this.minecraft != null) {
                 this.minecraft.setScreen(new PassiveSkillTreeScreen());
             }
+            return true;
+        }
+        // Disable Q dropping inside Inventory in Survival
+        if (this.minecraft != null && this.minecraft.player != null
+                && !this.minecraft.player.isCreative() && !this.minecraft.player.isSpectator()
+                && this.minecraft.options.keyDrop.matches(keyCode, scanCode)) {
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);

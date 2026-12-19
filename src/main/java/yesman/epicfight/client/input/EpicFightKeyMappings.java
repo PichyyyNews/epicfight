@@ -138,7 +138,7 @@ public class EpicFightKeyMappings {
                     LangKeys.KEY_LOCK_ON,
                     KeyConflictContext.IN_GAME,
                     InputConstants.Type.KEYSYM,
-                    InputConstants.KEY_G,
+                    InputConstants.KEY_V,
                     EpicFightInputCategories.CAMERA
             ));
 

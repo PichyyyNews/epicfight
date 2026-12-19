@@ -208,6 +208,16 @@ public class EpicFightNetworkManager {
 	    		, yesman.epicfight.network.client.CPUseQuickSlot.STREAM_CODEC
 	    		, yesman.epicfight.network.client.CPUseQuickSlot::handle
 	    	)
+	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_PICKUP_NEAREST_ITEM
+	    		, yesman.epicfight.network.client.CPPickupNearestItem.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPPickupNearestItem::handle
+	    	)
+	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_DROP_CARRIED_ITEM
+	    		, yesman.epicfight.network.client.CPDropCarriedItem.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPDropCarriedItem::handle
+	    	)
 	    	.playToClient(
 	    		  ManagedCustomPacketPayload.CLIENT_BOUND_SKILL_TREE_SYNC
 	    		, yesman.epicfight.network.server.SPSkillTreeSync.STREAM_CODEC

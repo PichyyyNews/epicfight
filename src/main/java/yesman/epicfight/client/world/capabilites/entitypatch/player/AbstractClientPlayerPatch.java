@@ -121,6 +121,10 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
             }
         }
 
+        if (yesman.epicfight.world.inventory.MmoInventoryEvents.isClientPickupKneeling(this.original)) {
+            this.currentLivingMotion = LivingMotions.KNEEL;
+        }
+
         ModifyPlayerLivingMotionEvent.BaseLayer baseLayerEvent = new ModifyPlayerLivingMotionEvent.BaseLayer(this, this.currentLivingMotion, !this.state.updateLivingMotion() && considerInaction);
         EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_BASE.postWithListener(baseLayerEvent, this.getEventListener());
 
