@@ -218,6 +218,26 @@ public class EpicFightNetworkManager {
 	    		, yesman.epicfight.network.client.CPDropCarriedItem.STREAM_CODEC
 	    		, yesman.epicfight.network.client.CPDropCarriedItem::handle
 	    	)
+	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_UNLOCK_ACTIVE_SKILL
+	    		, yesman.epicfight.network.client.CPUnlockActiveSkill.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPUnlockActiveSkill::handle
+	    	)
+	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_EQUIP_ACTIVE_SKILL
+	    		, yesman.epicfight.network.client.CPEquipActiveSkill.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPEquipActiveSkill::handle
+	    	)
+	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_CAST_ACTIVE_SKILL
+	    		, yesman.epicfight.network.client.CPCastActiveSkill.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPCastActiveSkill::handle
+	    	)
+	    	.playToClient(
+	    		  ManagedCustomPacketPayload.CLIENT_BOUND_ACTIVE_SKILL_SYNC
+	    		, yesman.epicfight.network.server.SPActiveSkillSync.STREAM_CODEC
+	    		, yesman.epicfight.network.server.SPActiveSkillSync::handle
+	    	)
 	    	.playToClient(
 	    		  ManagedCustomPacketPayload.CLIENT_BOUND_SKILL_TREE_SYNC
 	    		, yesman.epicfight.network.server.SPSkillTreeSync.STREAM_CODEC

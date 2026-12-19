@@ -75,7 +75,10 @@ public final class CustomHudOverlay {
         Player player = minecraft.player;
         float targetHealthRatio = Mth.clamp(player.getHealth() / Math.max(player.getMaxHealth(), 1.0F), 0.0F, 1.0F);
         float targetFoodRatio = Mth.clamp(player.getFoodData().getFoodLevel() / 20.0F, 0.0F, 1.0F);
-        float staminaRatio = 1.0F; // Placeholder full bar
+        float staminaRatio = Mth.clamp(
+                yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientMana()
+                        / Math.max(yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientMaxMana(), 1.0F),
+                0.0F, 1.0F);
 
         // Smooth easing animation
         float dt = Math.min(deltaTracker.getGameTimeDeltaTicks(), 2.0F);
@@ -104,12 +107,15 @@ public final class CustomHudOverlay {
         int shownFood = Math.round(displayedFoodRatio * 20.0F);
         drawBarText(guiGraphics, minecraft, shownFood + "/20", barX + foodW / 2, foodY + 3, 0.54F);
 
-        // 3. Stamina bar (Cyan + Air/Stamina icon)
+        // 3. Mana bar (Cyan + live deduction/regen, default max 100)
         int staminaY = foodY + 14;
         int staminaW = 92;
         int staminaH = 7;
         drawIconBox(guiGraphics, HUD_X, staminaY, 11, ICON_STAMINA);
         drawStyledBar(guiGraphics, barX, staminaY + 2, staminaW, staminaH, staminaRatio, 0xFF00C8F0, BAR_BACKGROUND, BAR_PROGRESS);
+        int curMana = Math.round(yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientMana());
+        int maxMana = Math.round(yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientMaxMana());
+        drawBarText(guiGraphics, minecraft, curMana + "/" + maxMana, barX + staminaW / 2, staminaY + 3, 0.54F);
 
         // 3.5 Compact XP bar + Level badge (moved from bottom hotbar!)
         int xpY = staminaY + 13;
@@ -201,14 +207,46 @@ public final class CustomHudOverlay {
         int d2x = qStartX + 3 * slotSize + 2 * gap + 4;
         g.fill(d2x, by + 5, d2x + 1, by + barH - 5, 0xFF281E1A);
 
-        // 5 Skill Slots (Q, E, R, T, G — ready for Skill System; F is manual item pickup!)
-        String[] skillKeys = { "Q", "E", "R", "T", "G" };
+        // 5 Skill Slots (Q, E, R, T, G — live icons, mana check & cooldown overlay!)
+        String[] skillKeys = yesman.epicfight.world.activeskill.ActiveSkillCatalog.SLOT_KEYS;
         int sStartX = qStartX + 3 * slotSize + 2 * gap + sepGap;
+        float clientMana = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientMana();
         for (int i = 0; i < skillKeys.length; i++) {
             int sx = sStartX + i * (slotSize + gap);
             RpgGuiTheme.drawSlot(g, sx, qy, slotSize, slotSize);
-            g.renderOutline(sx, qy, slotSize, slotSize, 0x55586E8E);
-            drawMiniKey(g, mc, skillKeys[i], sx + 2, qy + 1, 0xFF9AC5FF);
+            String sid = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientSlotSkill(i);
+            var entry = yesman.epicfight.world.activeskill.ActiveSkillCatalog.get(sid);
+            if (entry != null) {
+                int cdTicks = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientSlotCooldown(i);
+                int maxCd = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientSlotMaxCooldown(i);
+                boolean lowMana = clientMana < entry.manaCost();
+                com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                if (cdTicks > 0 || lowMana) {
+                    com.mojang.blaze3d.systems.RenderSystem.setShaderColor(0.55F, 0.55F, 0.62F, 0.85F);
+                }
+                g.blit(entry.icon(), sx + 2, qy + 2, 0.0F, 0.0F, slotSize - 4, slotSize - 4, slotSize - 4, slotSize - 4);
+                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+
+                if (cdTicks > 0) {
+                    float ratio = Mth.clamp(cdTicks / (float) Math.max(1, maxCd), 0.0F, 1.0F);
+                    int fillH = Math.round((slotSize - 2) * ratio);
+                    g.pose().pushPose();
+                    g.pose().translate(0.0F, 0.0F, 190.0F);
+                    g.fill(sx + 1, qy + slotSize - 1 - fillH, sx + slotSize - 1, qy + slotSize - 1, 0x99000000);
+                    String cdTxt = String.format("%.1f", cdTicks / 20.0F);
+                    g.pose().translate(sx + slotSize / 2.0F, qy + 7.0F, 10.0F);
+                    g.pose().scale(0.60F, 0.60F, 1.0F);
+                    g.drawString(mc.font, cdTxt, -mc.font.width(cdTxt) / 2, 0, 0xFFFFFFFF, true);
+                    g.pose().popPose();
+                    g.renderOutline(sx, qy, slotSize, slotSize, 0x88667799);
+                } else {
+                    g.renderOutline(sx, qy, slotSize, slotSize, lowMana ? 0x88CC5555 : 0xAA4FD8FF);
+                }
+            } else {
+                g.renderOutline(sx, qy, slotSize, slotSize, 0x55586E8E);
+            }
+            drawMiniKey(g, mc, skillKeys[i], sx + 2, qy + 1, entry != null ? 0xFFF2D69A : 0xFF9AC5FF);
         }
 
         // Manual pickup prompt: "[F] Item Name xN" right above the action bar

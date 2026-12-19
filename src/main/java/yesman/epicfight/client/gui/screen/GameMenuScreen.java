@@ -110,7 +110,9 @@ public class GameMenuScreen extends Screen {
                 new MenuTile("Status", "C", ICON_STATUS, true, () -> {
                     if (this.minecraft != null) this.minecraft.setScreen(new PlayerStatusScreen());
                 }),
-                new MenuTile("Skill", "Soon", ICON_SKILL, false, () -> {}),
+                new MenuTile("Skill", "", ICON_SKILL, true, () -> {
+                    if (this.minecraft != null) this.minecraft.setScreen(new ActiveSkillScreen());
+                }),
                 new MenuTile("Passive Tree", "K", ICON_PASSIVE_TREE, true, () -> {
                     if (this.minecraft != null) this.minecraft.setScreen(new PassiveSkillTreeScreen());
                 }),
