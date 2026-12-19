@@ -185,6 +185,50 @@ public record CPCastActiveSkill(int slot) implements ManagedCustomPacketPayload 
                         yesman.epicfight.world.activeskill.MartialArtistVfxManager.castMultiStrike(player, sl);
                     }
                 }
+                case "ac_sacred_combo" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    ActiveSkillEvents.queueChain(player.getUUID(), entry.chain(), 6);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.AwakenedClericVfxManager.castSacredCombo(player, sl);
+                    }
+                }
+                case "ac_divine_revelation" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.AwakenedClericVfxManager.castDivineRevelation(player, sl);
+                    }
+                }
+                case "ac_orbs_of_benediction" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.AwakenedClericVfxManager.castOrbsOfBenediction(player, sl);
+                    }
+                }
+                case "ac_cruciform_judgement" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.AwakenedClericVfxManager.castCruciformJudgement(player, sl);
+                    }
+                }
+                case "ac_bell_of_absolution" -> {
+                    patch.getAnimator().getVariables().put(EpicFightSynchedAnimationVariableKeys.CHARGING_TICKS.get(), anim, 30);
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.AwakenedClericVfxManager.castBellOfAbsolution(player, sl);
+                    }
+                }
+                case "ac_sanctuary_beam" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.AwakenedClericVfxManager.castSanctuaryBeam(player, sl);
+                    }
+                }
+                case "ac_divine_cathedral" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.AwakenedClericVfxManager.castDivineCathedral(player, sl);
+                    }
+                }
                 default -> {
                     patch.playAnimationSynchronized(anim, 0.0F);
                     if (entry.chain().size() > 1) {

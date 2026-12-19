@@ -626,5 +626,165 @@
         "stream": false
       }
     ]
+  },
+  "awakened_cleric.bash": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.bash",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/bash",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.holy_explosion": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.holy_explosion",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/holy_explosion",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.holy_impact": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.holy_impact",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/holy_impact",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.holy_summon": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.holy_summon",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/holy_summon",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.holy_wave_x": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.holy_wave_x",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/holy_wave_x",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.mace_swing": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.mace_swing",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/mace_swing",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.orbs": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.orbs",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/orbs",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.stream_loop": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.stream_loop",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/stream_loop",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.explosion_big": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.explosion_big",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/explosion_big",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.explosion_small": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.explosion_small",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/explosion_small",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.hit_impact_thud": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.hit_impact_thud",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/hit_impact_thud",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.hit_impact_thud2": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.hit_impact_thud2",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/hit_impact_thud2",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.move1": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.move1",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/move1",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.move2": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.move2",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/move2",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.rupture_big": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.rupture_big",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/rupture_big",
+        "stream": false
+      }
+    ]
+  },
+  "awakened_cleric.rupture_quick": {
+    "category": "player",
+    "subtitle": "epicfight.sound.awakened_cleric.rupture_quick",
+    "sounds": [
+      {
+        "name": "epicfight:awakened_cleric/rupture_quick",
+        "stream": false
+      }
+    ]
   }
 }
