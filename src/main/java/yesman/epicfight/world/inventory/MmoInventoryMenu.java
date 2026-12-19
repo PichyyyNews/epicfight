@@ -1,5 +1,6 @@
 package yesman.epicfight.world.inventory;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -9,8 +10,11 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.item.ShieldItem;
 import yesman.epicfight.registry.entries.EpicFightMenuTypes;
+import yesman.epicfight.world.item.AppearanceTicketItem;
+import yesman.epicfight.world.item.PassiveResetScrollItem;
 
 /**
  * PoE2-style MMORPG Equipment & Inventory container backed by the player's real Inventory.
@@ -85,9 +89,14 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
         // 5: Boots (36) — Right second
         this.addSlot(makeArmorSlot(playerInventory, 36, BOOTS_X, BOOTS_Y, EquipmentSlot.FEET));
 
-        // 6..8: Quick Flask / Consumable slots (real inventory slots 1, 2, 3)
+        // 6..8: Quick Flask / Consumable slots (real inventory slots 1, 2, 3 — NO weapons/armor allowed!)
         for (int i = 0; i < 3; i++) {
-            this.addSlot(new Slot(playerInventory, 1 + i, QUICK_X + i * 20, QUICK_Y));
+            this.addSlot(new Slot(playerInventory, 1 + i, QUICK_X + i * 20, QUICK_Y) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return isAllowedInQuickSlot(stack);
+                }
+            });
         }
 
         // 9..35: Backpack 9x3 grid (real inventory slots 9..35)
@@ -111,6 +120,19 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
                 return equipable != null && equipable.getEquipmentSlot() == eq;
             }
         };
+    }
+
+    /**
+     * Quick Slots (1-3) strictly accept consumables (food, potions) and custom utility scrolls.
+     * Weapons, tools, armor, shields, and blocks are explicitly forbidden.
+     */
+    public static boolean isAllowedInQuickSlot(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.has(DataComponents.FOOD)) return true;
+        if (stack.getItem() instanceof PotionItem) return true;
+        if (stack.getItem() instanceof AppearanceTicketItem) return true;
+        if (stack.getItem() instanceof PassiveResetScrollItem) return true;
+        return false;
     }
 
     @Override
@@ -152,10 +174,12 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
                 if (!this.moveItemStackTo(stack, IDX_WEAPON, IDX_WEAPON + 1, false)) {
                     return ItemStack.EMPTY;
                 }
-            } else {
+            } else if (isAllowedInQuickSlot(stack)) {
                 if (!this.moveItemStackTo(stack, IDX_QUICK_START, IDX_QUICK_END, false)) {
                     return ItemStack.EMPTY;
                 }
+            } else {
+                return ItemStack.EMPTY;
             }
         }
 

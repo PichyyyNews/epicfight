@@ -1,5 +1,6 @@
 package yesman.epicfight.world.inventory;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -100,6 +101,22 @@ public final class MmoInventoryEvents {
                 while (mc.options.keyDrop.consumeClick()) {}
                 while (mc.options.keySwapOffhand.consumeClick()) {}
                 while (mc.options.keyInventory.consumeClick()) {}
+
+                // Tick or cancel active hold-to-use on Quick Slots 1-3
+                int activeSlot = QuickSlotUseManager.getClientActiveSlot();
+                if (activeSlot >= 1 && activeSlot <= 3) {
+                    int keyCode = GLFW.GLFW_KEY_1 + (activeSlot - 1);
+                    boolean keyDown = InputConstants.isKeyDown(mc.getWindow().getWindow(), keyCode);
+                    ItemStack activeStack = player.getInventory().getItem(activeSlot);
+                    if (mc.screen != null || !keyDown || !QuickSlotUseManager.canHoldConsume(player, activeStack)) {
+                        QuickSlotUseManager.cancelClientHold();
+                        EpicFightNetworkManager.sendToServer(new CPUseQuickSlot(activeSlot, CPUseQuickSlot.ACTION_CANCEL));
+                    } else {
+                        QuickSlotUseManager.tickClientHold();
+                    }
+                }
+            } else if (QuickSlotUseManager.getClientActiveSlot() != -1) {
+                QuickSlotUseManager.cancelClientHold();
             }
         }
 
@@ -114,30 +131,44 @@ public final class MmoInventoryEvents {
 
         @SubscribeEvent
         public static void onKeyInput(InputEvent.Key event) {
-            if (event.getAction() != GLFW.GLFW_PRESS) {
+            int action = event.getAction();
+            if (action != GLFW.GLFW_PRESS && action != GLFW.GLFW_RELEASE) {
                 return;
             }
             Minecraft mc = Minecraft.getInstance();
             LocalPlayer player = mc.player;
-            if (mc.screen != null || player == null || player.isCreative() || player.isSpectator()) {
+            if (player == null || player.isCreative() || player.isSpectator()) {
                 return;
             }
 
             int key = event.getKey();
             if (key == GLFW.GLFW_KEY_1 || key == GLFW.GLFW_KEY_2 || key == GLFW.GLFW_KEY_3) {
                 int slot = 1 + (key - GLFW.GLFW_KEY_1);
+                if (action == GLFW.GLFW_RELEASE) {
+                    if (QuickSlotUseManager.getClientActiveSlot() == slot) {
+                        QuickSlotUseManager.cancelClientHold();
+                        EpicFightNetworkManager.sendToServer(new CPUseQuickSlot(slot, CPUseQuickSlot.ACTION_CANCEL));
+                    }
+                    return;
+                }
+                if (mc.screen != null) {
+                    return;
+                }
                 ItemStack stack = player.getInventory().getItem(slot);
-                if (!stack.isEmpty()) {
+                if (!stack.isEmpty() && MmoInventoryMenu.isAllowedInQuickSlot(stack)) {
                     if (stack.getItem() instanceof AppearanceTicketItem) {
                         mc.setScreen(new CharacterCreationScreen());
                     } else if (stack.getItem() instanceof PassiveResetScrollItem) {
                         mc.setScreen(new PassiveResetConfirmScreen());
-                    } else {
-                        EpicFightNetworkManager.sendToServer(new CPUseQuickSlot(slot));
+                    } else if (QuickSlotUseManager.canHoldConsume(player, stack) && QuickSlotUseManager.getClientActiveSlot() != slot) {
+                        int duration = stack.getUseDuration(player);
+                        if (duration <= 0) duration = 32;
+                        QuickSlotUseManager.startClientHold(slot, duration);
+                        EpicFightNetworkManager.sendToServer(new CPUseQuickSlot(slot, CPUseQuickSlot.ACTION_START));
                     }
                 }
                 player.getInventory().selected = 0;
-            } else if (key >= GLFW.GLFW_KEY_4 && key <= GLFW.GLFW_KEY_9) {
+            } else if (action == GLFW.GLFW_PRESS && mc.screen == null && key >= GLFW.GLFW_KEY_4 && key <= GLFW.GLFW_KEY_9) {
                 player.getInventory().selected = 0;
             }
         }

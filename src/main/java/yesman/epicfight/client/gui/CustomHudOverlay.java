@@ -177,14 +177,24 @@ public final class CustomHudOverlay {
         int qStartX = wx + wepSize + sepGap;
         int qy = by + (barH - slotSize) / 2;
         for (int i = 0; i < 3; i++) {
+            int invSlot = 1 + i;
             int qx = qStartX + i * (slotSize + gap);
             RpgGuiTheme.drawSlot(g, qx, qy, slotSize, slotSize);
-            var stack = player.getInventory().getItem(1 + i);
+            var stack = player.getInventory().getItem(invSlot);
             if (!stack.isEmpty()) {
                 g.renderItem(stack, qx + 2, qy + 2);
                 g.renderItemDecorations(mc.font, stack, qx + 2, qy + 2);
             }
-            drawMiniKey(g, mc, String.valueOf(i + 1), qx + 2, qy + 1, 0xFFF2D69A);
+            float holdProg = yesman.epicfight.world.inventory.QuickSlotUseManager.getClientHoldProgress(invSlot);
+            if (holdProg > 0.0F) {
+                int fillH = Math.round((slotSize - 2) * holdProg);
+                g.pose().pushPose();
+                g.pose().translate(0.0F, 0.0F, 190.0F);
+                g.fill(qx + 1, qy + slotSize - 1 - fillH, qx + slotSize - 1, qy + slotSize - 1, 0x668BE28B);
+                g.renderOutline(qx, qy, slotSize, slotSize, 0xFF8BE28B);
+                g.pose().popPose();
+            }
+            drawMiniKey(g, mc, String.valueOf(i + 1), qx + 2, qy + 1, holdProg > 0.0F ? 0xFF8BE28B : 0xFFF2D69A);
         }
 
         // Divider 2

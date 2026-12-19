@@ -315,7 +315,7 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
                     return true;
                 }
                 if (stack.getItem() instanceof PotionItem || stack.has(DataComponents.FOOD)) {
-                    EpicFightNetworkManager.sendToServer(new CPUseQuickSlot(hovered.getContainerSlot()));
+                    EpicFightNetworkManager.sendToServer(new CPUseQuickSlot(hovered.getContainerSlot(), CPUseQuickSlot.ACTION_INSTANT));
                     return true;
                 }
             }
