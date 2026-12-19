@@ -251,7 +251,8 @@ public abstract class PatchedLivingEntityRenderer<E extends LivingEntity, T exte
 	
 	protected int getOverlayCoord(E entity, T entitypatch, float partialTicks) {
 		int initU = 0;
-		int initV = OverlayTexture.v(entity.hurtTime > 0 || entity.deathTime > 0);
+		// Disable red hurt/damage overlay on all patched players, mobs, and monsters
+		int initV = OverlayTexture.v(false);
 		
 		Vec2i coord = new Vec2i(initU, initV);
 		entitypatch.getEntityDecorations().modifyOverlay(coord, partialTicks);

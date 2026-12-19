@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.google.common.collect.Maps;
 
@@ -19,6 +20,8 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import yesman.epicfight.client.ClientEngine;
 
 @Mixin(value = ParticleEngine.class)
@@ -34,5 +37,12 @@ public class MixinParticleEngine {
 	@Inject(at = @At(value = "TAIL"), method = "<init>")
 	private void epicfight$constructor(ClientLevel pLevel, TextureManager pTextureManager, CallbackInfo callbackInfo) {
 		this.particles = Maps.newTreeMap(ClientEngine.makeCustomLowestParticleRenderTypeComparator(RENDER_ORDER));
+	}
+
+	@Inject(at = @At("HEAD"), method = "createParticle", cancellable = true)
+	private void epicfight$disableDamageHeartParticles(ParticleOptions particleData, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, CallbackInfoReturnable<Particle> cir) {
+		if (particleData.getType() == ParticleTypes.DAMAGE_INDICATOR) {
+			cir.setReturnValue(null);
+		}
 	}
 }

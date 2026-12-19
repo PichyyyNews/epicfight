@@ -23,7 +23,7 @@ public class PCreeperRenderer extends PatchedLivingEntityRenderer<Creeper, Creep
 		float swelling = entity.getSwelling(partialTick);
 		float u = (int) (swelling * 10.0F) % 2 == 0 ? 0.0F : Mth.clamp(swelling, 0.5F, 1.0F);
 		int initU = OverlayTexture.u(u);
-		int initV = OverlayTexture.v(entity.hurtTime > 0 || entity.deathTime > 0);
+		int initV = OverlayTexture.v(false);
 		Vec2i coord = new Vec2i(initU, initV);
 		entitypatch.getEntityDecorations().modifyOverlay(coord, partialTick);
 		

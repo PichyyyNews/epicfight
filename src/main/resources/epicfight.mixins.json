@@ -20,6 +20,7 @@
     "client.MixinLevelRenderer",
     "client.MixinLightTexture",
     "client.MixinLivingEntityRenderer",
+    "client.MixinLivingEntityRendererOverlay",
     "client.MixinLocalPlayer",
     "client.MixinMeshData",
     "client.MixinMinecraft",

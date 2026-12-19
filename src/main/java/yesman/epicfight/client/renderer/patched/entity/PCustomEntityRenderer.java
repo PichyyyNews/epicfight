@@ -53,7 +53,7 @@ public class PCustomEntityRenderer extends PatchedEntityRenderer<LivingEntity, L
 	}
 	
 	protected int getOverlayCoord(LivingEntity entity, LivingEntityPatch<LivingEntity> entitypatch, float partialTicks) {
-		return OverlayTexture.pack(0, OverlayTexture.v(entity.hurtTime > 5));
+		return OverlayTexture.pack(0, OverlayTexture.v(false));
 	}
 	
 	@Override

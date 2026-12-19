@@ -95,7 +95,7 @@ public class PEnderDragonRenderer extends PatchedEntityRenderer<EnderDragon, End
 		float chargingTick = DragonCrystalLinkPhase.CHARGING_TICK;
 		float progression = currentPhase.getPhase() == PatchedPhases.CRYSTAL_LINK ? (chargingTick - (float)((DragonCrystalLinkPhase)currentPhase).getChargingCount()) / chargingTick : 0.0F;
 		
-		return OverlayTexture.pack(OverlayTexture.u(progression), OverlayTexture.v(entity.hurtTime > 5 || entity.deathTime > 0));
+		return OverlayTexture.pack(OverlayTexture.u(progression), OverlayTexture.v(false));
 	}
 	
 	@Override
