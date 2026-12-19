@@ -114,6 +114,7 @@ public class GameMenuScreen extends Screen {
     }
 
     private void openVanillaInventory() {
+        EpicFightMod.LOGGER.info("[MMO Inventory] Requesting open from GameMenuScreen");
         EpicFightNetworkManager.sendToServer(CPOpenMmoInventory.INSTANCE);
     }
 

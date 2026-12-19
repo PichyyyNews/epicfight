@@ -7,6 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.ManagedCustomPacketPayload;
 import yesman.epicfight.world.inventory.MmoInventoryMenu;
 
@@ -20,11 +21,14 @@ public record CPOpenMmoInventory() implements ManagedCustomPacketPayload {
     }
 
     public void handle(IPayloadContext context) {
-        if (context.player() instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(new SimpleMenuProvider(
-                    (containerId, inv, player) -> new MmoInventoryMenu(containerId, inv),
-                    Component.literal("Inventory")
-            ));
-        }
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer serverPlayer) {
+                EpicFightMod.LOGGER.info("[MMO Inventory] Opening for {}", serverPlayer.getName().getString());
+                serverPlayer.openMenu(new SimpleMenuProvider(
+                        (containerId, inv, player) -> new MmoInventoryMenu(containerId, inv),
+                        Component.literal("Inventory")
+                ));
+            }
+        });
     }
 }
