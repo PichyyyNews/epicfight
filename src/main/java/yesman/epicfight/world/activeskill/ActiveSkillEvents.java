@@ -142,7 +142,15 @@ public final class ActiveSkillEvents {
             };
             if (slot >= 0) {
                 String skillId = PlayerActiveSkillData.getClientSlotSkill(slot);
-                if (!skillId.isEmpty()) {
+                ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(skillId);
+                if (entry != null
+                        && PlayerActiveSkillData.getClientSlotCooldown(slot) <= 0
+                        && PlayerActiveSkillData.getClientMana() >= entry.manaCost()) {
+                    // Always draw weapons/shields from back immediately before executing skill!
+                    yesman.epicfight.world.inventory.WeaponSheatheManager.markCombatActivity();
+                    if (yesman.epicfight.world.inventory.WeaponSheatheManager.isClientSheathed()) {
+                        yesman.epicfight.world.inventory.WeaponSheatheManager.unsheathe(true);
+                    }
                     EpicFightNetworkManager.sendToServer(new CPCastActiveSkill(slot));
                 }
             }

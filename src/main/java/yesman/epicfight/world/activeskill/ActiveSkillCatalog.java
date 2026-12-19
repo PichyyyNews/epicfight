@@ -87,7 +87,9 @@ public final class ActiveSkillCatalog {
         reg("dagger_dual_dash", "Dual Dagger Dash", Category.DASH, 15, 60, () -> Animations.DAGGER_DUAL_DASH);
         reg("battojutsu_dash", "Battojutsu Dash", Category.DASH, 15, 60, () -> Animations.BATTOJUTSU_DASH);
 
-        // --- 3 Mobility / Slam Skills ---
+        // --- 5 Mobility / Slam Skills ---
+        reg("roll", "Roll", Category.MOBILITY, 10, 40, () -> Animations.BIPED_ROLL_FORWARD);
+        reg("step", "Step", Category.MOBILITY, 10, 30, () -> Animations.BIPED_STEP_FORWARD);
         reg("meteor_slam", "Meteor Slam", Category.MOBILITY, 40, 200, () -> Animations.METEOR_SLAM);
         reg("demolition_leap", "Demolition Leap", Category.MOBILITY, 25, 120, () -> Animations.BIPED_DEMOLITION_LEAP);
         reg("phantom_ascent", "Phantom Ascent", Category.MOBILITY, 25, 120, () -> Animations.BIPED_PHANTOM_ASCENT_FORWARD);
