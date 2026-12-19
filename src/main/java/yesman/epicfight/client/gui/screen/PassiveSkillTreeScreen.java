@@ -578,18 +578,21 @@ public class PassiveSkillTreeScreen extends Screen {
                 unlocked++;
             }
         }
-        guiGraphics.fill(10, 10, 214, 64, 0x77000000);
-        RpgGuiTheme.drawPanel(guiGraphics, 8, 8, 206, 56);
-        guiGraphics.drawString(this.font, "PASSIVE SKILL TREE", 17, 16, 0xFFF2D69A, true);
         String ptText = this.pendingNodes.isEmpty()
                 ? "Skill Points: " + totalPoints
                 : "Points: " + remainingPoints + "  (-" + this.pendingNodes.size() + " pending)";
+        String allocText = "Allocated: " + unlocked + " / " + this.totalSelectable;
+        int infoW = Math.max(180, Math.max(this.font.width("PASSIVE SKILL TREE"), Math.max(this.font.width(ptText), this.font.width(allocText))) + 20);
+        guiGraphics.fill(10, 10, 8 + infoW + 2, 66, 0x77000000);
+        RpgGuiTheme.drawPanel(guiGraphics, 8, 8, infoW, 56);
+        guiGraphics.drawString(this.font, "PASSIVE SKILL TREE", 17, 16, 0xFFF2D69A, true);
         guiGraphics.drawString(this.font, ptText, 17, 30, remainingPoints > 0 ? 0xFF8BE28B : (this.pendingNodes.isEmpty() ? 0xFFCDBBA9 : 0xFFF2C94C), true);
-        guiGraphics.drawString(this.font, "Allocated: " + unlocked + " / " + this.totalSelectable, 17, 44, 0xFFB09E8B, true);
+        guiGraphics.drawString(this.font, allocText, 17, 44, 0xFFB09E8B, true);
 
-        int lx = this.width - 104;
-        guiGraphics.fill(lx + 2, 10, this.width - 6, 76, 0x77000000);
-        RpgGuiTheme.drawPanel(guiGraphics, lx, 8, 96, 66);
+        int legendW = Math.max(96, this.font.width("AGI (Yellow)") + 30);
+        int lx = this.width - legendW - 8;
+        guiGraphics.fill(lx + 2, 10, lx + legendW + 2, 76, 0x77000000);
+        RpgGuiTheme.drawPanel(guiGraphics, lx, 8, legendW, 66);
         drawLegendRow(guiGraphics, lx + 9, 16, SkillTreeBranch.STR, "STR (Red)");
         drawLegendRow(guiGraphics, lx + 9, 30, SkillTreeBranch.AGI, "AGI (Yellow)");
         drawLegendRow(guiGraphics, lx + 9, 44, SkillTreeBranch.INT, "INT (Blue)");
@@ -603,9 +606,11 @@ public class PassiveSkillTreeScreen extends Screen {
             renderConfirmBar(guiGraphics, remainingPoints);
         }
 
-        // Bottom controls hint
-        RpgGuiTheme.drawPanel(guiGraphics, 8, this.height - 23, 330, 19);
-        guiGraphics.drawString(this.font, "Click: Queue  |  Drag: Pan  |  Scroll: Zoom  |  Enter: Confirm  |  K: Close", 15, this.height - 17, 0xFFD9C7B4, true);
+        // Bottom controls hint (auto-sized to text width so it never overflows!)
+        String hintText = "Click: Queue  |  Drag: Pan  |  Scroll: Zoom  |  Enter: Confirm  |  K: Close";
+        int hintW = this.font.width(hintText) + 18;
+        RpgGuiTheme.drawPanel(guiGraphics, 8, this.height - 25, hintW, 20);
+        guiGraphics.drawString(this.font, hintText, 17, this.height - 19, 0xFFD9C7B4, true);
 
         // Render vanilla Minecraft Buttons (Confirm / Cancel) before tooltips
         super.render(guiGraphics, mouseX, mouseY, partialTick);
