@@ -229,8 +229,10 @@ public class ActiveSkillScreen extends Screen {
                     drawMiniTag(g, entry.pointCost() + "pt", cx + 2, cy + 2, 0xBB141210, canAfford ? COLOR_GOOD : COLOR_MUTED);
                 }
 
-                // Top-right badge: combo stage count (2x / 3x)
-                if (entry.chain().size() > 1) {
+                // Top-right badge: combo stage count (2x / 3x) or charge count (3c)
+                if (entry.maxCharges() > 1) {
+                    drawMiniTag(g, entry.maxCharges() + "c", cx + cellW - 14, cy + 2, 0xBB141210, COLOR_GOLD);
+                } else if (entry.chain().size() > 1) {
                     drawMiniTag(g, entry.chain().size() + "x", cx + cellW - 14, cy + 2, 0xBB141210, tColor);
                 }
 
@@ -298,7 +300,13 @@ public class ActiveSkillScreen extends Screen {
             String cdStr = (hoveredEntry.cooldownTicks() % 20 == 0) ? (hoveredEntry.cooldownTicks() / 20) + "s" : String.format("%.1fs", hoveredEntry.cooldownSeconds());
             List<Component> tip = new ArrayList<>();
             tip.add(Component.literal(hoveredEntry.displayName() + " [" + hoveredEntry.tier().getDisplayName() + "]").withColor(hoveredEntry.tier().getColor()));
-            tip.add(Component.literal("Cost: " + hoveredEntry.manaCost() + " Mana  |  CD: " + cdStr).withColor(COLOR_MANA));
+            if (hoveredEntry.maxCharges() > 1) {
+                String fullCdStr = String.format("%.1fs", hoveredEntry.fullLockoutSeconds());
+                tip.add(Component.literal("Cost: " + hoveredEntry.manaCost() + " Mana  |  " + hoveredEntry.maxCharges() + " Charges").withColor(COLOR_MANA));
+                tip.add(Component.literal("Recharge: " + cdStr + "/charge  |  Empty CD: " + fullCdStr).withColor(COLOR_TITLE));
+            } else {
+                tip.add(Component.literal("Cost: " + hoveredEntry.manaCost() + " Mana  |  CD: " + cdStr).withColor(COLOR_MANA));
+            }
             if (hoveredEntry.chain().size() > 1) {
                 tip.add(Component.literal("Full " + hoveredEntry.chain().size() + "-hit combo chain").withColor(COLOR_TITLE));
             }

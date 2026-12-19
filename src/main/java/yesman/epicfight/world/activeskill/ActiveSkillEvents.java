@@ -113,7 +113,7 @@ public final class ActiveSkillEvents {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         UUID uuid = sp.getUUID();
-        PlayerActiveSkillData.tickServerCooldowns(uuid);
+        PlayerActiveSkillData.tickServerCooldowns(sp);
 
         // Advance multi-stage follow-up skill combos automatically
         PendingChain pc = PENDING_CHAINS.get(uuid);
@@ -155,10 +155,17 @@ public final class ActiveSkillEvents {
     public static void sync(ServerPlayer sp) {
         List<String> slots = PlayerActiveSkillData.getSlots(sp);
         List<Integer> cds = PlayerActiveSkillData.getServerCooldownList(sp.getUUID());
+        List<Integer> charges = PlayerActiveSkillData.getServerChargeList(sp);
         List<Integer> maxCds = new ArrayList<>(ActiveSkillCatalog.SLOT_COUNT);
         for (int i = 0; i < ActiveSkillCatalog.SLOT_COUNT; i++) {
             ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(slots.get(i));
-            maxCds.add(entry != null ? entry.cooldownTicks() : 1);
+            if (entry == null) {
+                maxCds.add(1);
+            } else if (entry.maxCharges() > 1 && charges.get(i) <= 0) {
+                maxCds.add(entry.fullLockoutTicks());
+            } else {
+                maxCds.add(entry.cooldownTicks());
+            }
         }
         EpicFightNetworkManager.sendToPlayer(
                 new SPActiveSkillSync(
@@ -168,7 +175,8 @@ public final class ActiveSkillEvents {
                         new ArrayList<>(PlayerActiveSkillData.getUnlocked(sp)),
                         slots,
                         cds,
-                        maxCds
+                        maxCds,
+                        charges
                 ),
                 sp
         );
@@ -205,9 +213,10 @@ public final class ActiveSkillEvents {
             if (slot >= 0) {
                 String skillId = PlayerActiveSkillData.getClientSlotSkill(slot);
                 ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(skillId);
-                if (entry != null
-                        && PlayerActiveSkillData.getClientSlotCooldown(slot) <= 0
-                        && PlayerActiveSkillData.getClientMana() >= entry.manaCost()) {
+                boolean ready = entry != null && (entry.maxCharges() > 1
+                        ? PlayerActiveSkillData.getClientSlotCharges(slot) > 0
+                        : PlayerActiveSkillData.getClientSlotCooldown(slot) <= 0);
+                if (ready && PlayerActiveSkillData.getClientMana() >= entry.manaCost()) {
                     // Always draw weapons/shields from back immediately before executing skill!
                     yesman.epicfight.world.inventory.WeaponSheatheManager.markCombatActivity();
                     if (yesman.epicfight.world.inventory.WeaponSheatheManager.isClientSheathed()) {

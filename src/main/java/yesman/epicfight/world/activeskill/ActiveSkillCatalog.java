@@ -54,6 +54,7 @@ public final class ActiveSkillCatalog {
             Tier tier,
             int manaCost,
             int cooldownTicks,
+            int maxCharges,
             ResourceLocation icon,
             List<Supplier<AnimationAccessor<? extends StaticAnimation>>> chain
     ) {
@@ -63,6 +64,14 @@ public final class ActiveSkillCatalog {
 
         public float cooldownSeconds() {
             return this.cooldownTicks / 20.0F;
+        }
+
+        public int fullLockoutTicks() {
+            return this.cooldownTicks * Math.max(1, this.maxCharges);
+        }
+
+        public float fullLockoutSeconds() {
+            return this.fullLockoutTicks() / 20.0F;
         }
 
         public Supplier<AnimationAccessor<? extends StaticAnimation>> firstAnim() {
@@ -77,8 +86,8 @@ public final class ActiveSkillCatalog {
 
     static {
         // ==================== COMMON (Tier 1 — 1 pt) ====================
-        reg("step", "Step", Tier.COMMON, 8, 30, () -> Animations.BIPED_STEP_FORWARD);
-        reg("roll", "Roll", Tier.COMMON, 10, 44, () -> Animations.BIPED_ROLL_FORWARD);
+        regCharged("step", "Step", Tier.COMMON, 8, 30, 3, () -> Animations.BIPED_STEP_FORWARD);
+        regCharged("roll", "Roll", Tier.COMMON, 10, 30, 3, () -> Animations.BIPED_ROLL_FORWARD);
         reg("fist_dash", "Fist Dash", Tier.COMMON, 12, 50, () -> Animations.FIST_DASH);
         reg("tool_dash", "Tool Dash", Tier.COMMON, 12, 56, () -> Animations.TOOL_DASH);
         reg("dagger_dash", "Dagger Dash", Tier.COMMON, 14, 54, () -> Animations.DAGGER_DASH);
@@ -128,11 +137,19 @@ public final class ActiveSkillCatalog {
     private ActiveSkillCatalog() {}
 
     private static void reg(String id, String name, Tier tier, int mana, int cdTicks, Supplier<AnimationAccessor<? extends StaticAnimation>> anim) {
-        regChain(id, name, tier, mana, cdTicks, List.of(anim));
+        regChain(id, name, tier, mana, cdTicks, 1, List.of(anim));
+    }
+
+    private static void regCharged(String id, String name, Tier tier, int mana, int cdPerChargeTicks, int maxCharges, Supplier<AnimationAccessor<? extends StaticAnimation>> anim) {
+        regChain(id, name, tier, mana, cdPerChargeTicks, maxCharges, List.of(anim));
     }
 
     private static void regChain(String id, String name, Tier tier, int mana, int cdTicks, List<Supplier<AnimationAccessor<? extends StaticAnimation>>> chain) {
-        ENTRIES.put(id, new Entry(id, name, tier, mana, cdTicks, EpicFightMod.identifier("textures/gui/skills/" + id + ".png"), chain));
+        regChain(id, name, tier, mana, cdTicks, 1, chain);
+    }
+
+    private static void regChain(String id, String name, Tier tier, int mana, int cdTicks, int maxCharges, List<Supplier<AnimationAccessor<? extends StaticAnimation>>> chain) {
+        ENTRIES.put(id, new Entry(id, name, tier, mana, cdTicks, Math.max(1, maxCharges), EpicFightMod.identifier("textures/gui/skills/" + id + ".png"), chain));
     }
 
     public static Entry get(String id) {

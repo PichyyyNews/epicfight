@@ -30,6 +30,7 @@ public record CPEquipActiveSkill(int slot, String skillId) implements ManagedCus
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)) return;
             if (PlayerActiveSkillData.equipSkill(player, this.slot, this.skillId)) {
+                PlayerActiveSkillData.resetServerSlot(player, this.slot);
                 player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.PLAYERS, 0.65F, 1.15F);
                 ActiveSkillEvents.sync(player);
             }

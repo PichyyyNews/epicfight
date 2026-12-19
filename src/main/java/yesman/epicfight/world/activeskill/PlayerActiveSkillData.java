@@ -31,8 +31,9 @@ public final class PlayerActiveSkillData {
     public static final float DEFAULT_MAX_MANA = 100.0F;
     public static final float MANA_REGEN_PER_TICK = 8.0F / 20.0F; // +8 Mana/sec
 
-    // Server-side per-player cooldowns: slot index 0..4 -> remaining ticks
+    // Server-side per-player cooldowns & charges: slot index 0..4
     private static final Map<UUID, int[]> SERVER_COOLDOWNS = new ConcurrentHashMap<>();
+    private static final Map<UUID, int[]> SERVER_CHARGES = new ConcurrentHashMap<>();
 
     // Client-side mirrors
     private static int clientPoints = 1;
@@ -42,6 +43,7 @@ public final class PlayerActiveSkillData {
     private static final String[] clientSlots = { "", "", "", "", "" };
     private static final int[] clientCooldowns = new int[ActiveSkillCatalog.SLOT_COUNT];
     private static final int[] clientMaxCooldowns = new int[ActiveSkillCatalog.SLOT_COUNT];
+    private static final int[] clientCharges = { 1, 1, 1, 1, 1 };
 
     private PlayerActiveSkillData() {}
 
@@ -162,15 +164,81 @@ public final class PlayerActiveSkillData {
         return SERVER_COOLDOWNS.computeIfAbsent(uuid, k -> new int[ActiveSkillCatalog.SLOT_COUNT]);
     }
 
-    public static void clearServerCooldowns(UUID uuid) {
-        SERVER_COOLDOWNS.remove(uuid);
+    public static int[] getServerCharges(Player player) {
+        UUID uuid = player.getUUID();
+        int[] ch = SERVER_CHARGES.computeIfAbsent(uuid, k -> {
+            int[] arr = new int[ActiveSkillCatalog.SLOT_COUNT];
+            Arrays.fill(arr, -1);
+            return arr;
+        });
+        List<String> slots = getSlots(player);
+        for (int i = 0; i < ActiveSkillCatalog.SLOT_COUNT; i++) {
+            ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(slots.get(i));
+            int maxC = entry != null ? entry.maxCharges() : 1;
+            if (ch[i] < 0 || ch[i] > maxC) {
+                ch[i] = maxC;
+            }
+        }
+        return ch;
     }
 
-    public static void tickServerCooldowns(UUID uuid) {
-        int[] cds = SERVER_COOLDOWNS.get(uuid);
-        if (cds == null) return;
-        for (int i = 0; i < cds.length; i++) {
-            if (cds[i] > 0) cds[i]--;
+    public static void resetServerSlot(Player player, int slot) {
+        if (slot < 0 || slot >= ActiveSkillCatalog.SLOT_COUNT) return;
+        int[] cds = getServerCooldowns(player.getUUID());
+        cds[slot] = 0;
+        List<String> slots = getSlots(player);
+        ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(slots.get(slot));
+        int[] ch = SERVER_CHARGES.computeIfAbsent(player.getUUID(), k -> {
+            int[] arr = new int[ActiveSkillCatalog.SLOT_COUNT];
+            Arrays.fill(arr, -1);
+            return arr;
+        });
+        ch[slot] = entry != null ? entry.maxCharges() : 1;
+    }
+
+    public static void clearServerCooldowns(UUID uuid) {
+        SERVER_COOLDOWNS.remove(uuid);
+        SERVER_CHARGES.remove(uuid);
+    }
+
+    public static void tickServerCooldowns(Player player) {
+        UUID uuid = player.getUUID();
+        int[] cds = getServerCooldowns(uuid);
+        int[] ch = getServerCharges(player);
+        List<String> slots = getSlots(player);
+        for (int i = 0; i < ActiveSkillCatalog.SLOT_COUNT; i++) {
+            ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(slots.get(i));
+            if (entry != null && entry.maxCharges() > 1) {
+                int maxC = entry.maxCharges();
+                if (ch[i] <= 0) {
+                    // Full lockout (4.5s for 3 charges): refill all charges at once when CD reaches 0
+                    if (cds[i] > 0) {
+                        cds[i]--;
+                        if (cds[i] <= 0) {
+                            ch[i] = maxC;
+                        }
+                    } else {
+                        ch[i] = maxC;
+                    }
+                } else if (ch[i] < maxC) {
+                    // Partial recharge: 1.5s per missing charge
+                    if (cds[i] > 0) {
+                        cds[i]--;
+                        if (cds[i] <= 0) {
+                            ch[i]++;
+                            if (ch[i] < maxC) {
+                                cds[i] = entry.cooldownTicks();
+                            }
+                        }
+                    } else {
+                        cds[i] = entry.cooldownTicks();
+                    }
+                } else {
+                    cds[i] = 0;
+                }
+            } else {
+                if (cds[i] > 0) cds[i]--;
+            }
         }
     }
 
@@ -181,8 +249,15 @@ public final class PlayerActiveSkillData {
         return out;
     }
 
+    public static List<Integer> getServerChargeList(Player player) {
+        int[] ch = getServerCharges(player);
+        List<Integer> out = new ArrayList<>(ch.length);
+        for (int v : ch) out.add(v);
+        return out;
+    }
+
     // --- Client mirrors ---
-    public static void updateClient(int points, float mana, float maxMana, List<String> unlocked, List<String> slots, List<Integer> cooldowns, List<Integer> maxCooldowns) {
+    public static void updateClient(int points, float mana, float maxMana, List<String> unlocked, List<String> slots, List<Integer> cooldowns, List<Integer> maxCooldowns, List<Integer> charges) {
         clientPoints = points;
         clientMana = mana;
         clientMaxMana = Math.max(1.0F, maxMana);
@@ -190,14 +265,40 @@ public final class PlayerActiveSkillData {
         clientUnlocked.addAll(unlocked);
         for (int i = 0; i < ActiveSkillCatalog.SLOT_COUNT; i++) {
             clientSlots[i] = i < slots.size() ? slots.get(i) : "";
+            ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(clientSlots[i]);
+            int maxC = entry != null ? entry.maxCharges() : 1;
             clientCooldowns[i] = i < cooldowns.size() ? cooldowns.get(i) : 0;
             clientMaxCooldowns[i] = i < maxCooldowns.size() ? Math.max(1, maxCooldowns.get(i)) : 1;
+            clientCharges[i] = i < charges.size() ? Math.max(0, Math.min(maxC, charges.get(i))) : maxC;
         }
     }
 
     public static void tickClient() {
         for (int i = 0; i < ActiveSkillCatalog.SLOT_COUNT; i++) {
-            if (clientCooldowns[i] > 0) clientCooldowns[i]--;
+            ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(clientSlots[i]);
+            if (entry != null && entry.maxCharges() > 1) {
+                int maxC = entry.maxCharges();
+                if (clientCharges[i] <= 0) {
+                    if (clientCooldowns[i] > 0) {
+                        clientCooldowns[i]--;
+                        if (clientCooldowns[i] <= 0) {
+                            clientCharges[i] = maxC;
+                        }
+                    }
+                } else if (clientCharges[i] < maxC) {
+                    if (clientCooldowns[i] > 0) {
+                        clientCooldowns[i]--;
+                        if (clientCooldowns[i] <= 0) {
+                            clientCharges[i]++;
+                            if (clientCharges[i] < maxC) {
+                                clientCooldowns[i] = entry.cooldownTicks();
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (clientCooldowns[i] > 0) clientCooldowns[i]--;
+            }
         }
         if (clientMana < clientMaxMana) {
             clientMana = Math.min(clientMaxMana, clientMana + MANA_REGEN_PER_TICK);
@@ -230,6 +331,10 @@ public final class PlayerActiveSkillData {
 
     public static int getClientSlotMaxCooldown(int slot) {
         return (slot >= 0 && slot < ActiveSkillCatalog.SLOT_COUNT) ? clientMaxCooldowns[slot] : 1;
+    }
+
+    public static int getClientSlotCharges(int slot) {
+        return (slot >= 0 && slot < ActiveSkillCatalog.SLOT_COUNT) ? clientCharges[slot] : 1;
     }
 
     public static int findClientEquippedSlot(String skillId) {

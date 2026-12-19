@@ -219,16 +219,19 @@ public final class CustomHudOverlay {
             if (entry != null) {
                 int cdTicks = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientSlotCooldown(i);
                 int maxCd = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientSlotMaxCooldown(i);
+                int charges = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientSlotCharges(i);
+                boolean isCharged = entry.maxCharges() > 1;
+                boolean onLockout = isCharged ? (charges <= 0 && cdTicks > 0) : (cdTicks > 0);
                 boolean lowMana = clientMana < entry.manaCost();
                 com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-                if (cdTicks > 0 || lowMana) {
+                if (onLockout || lowMana) {
                     com.mojang.blaze3d.systems.RenderSystem.setShaderColor(0.55F, 0.55F, 0.62F, 0.85F);
                 }
                 g.blit(entry.icon(), sx + 2, qy + 2, 0.0F, 0.0F, slotSize - 4, slotSize - 4, slotSize - 4, slotSize - 4);
                 com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
                 com.mojang.blaze3d.systems.RenderSystem.disableBlend();
 
-                if (cdTicks > 0) {
+                if (onLockout) {
                     float ratio = Mth.clamp(cdTicks / (float) Math.max(1, maxCd), 0.0F, 1.0F);
                     int fillH = Math.round((slotSize - 2) * ratio);
                     g.pose().pushPose();
@@ -239,8 +242,29 @@ public final class CustomHudOverlay {
                     g.pose().scale(0.60F, 0.60F, 1.0F);
                     g.drawString(mc.font, cdTxt, -mc.font.width(cdTxt) / 2, 0, 0xFFFFFFFF, true);
                     g.pose().popPose();
-                } else if (lowMana) {
-                    g.renderOutline(sx, qy, slotSize, slotSize, 0x88CC5555);
+                } else {
+                    if (isCharged && cdTicks > 0 && charges < entry.maxCharges()) {
+                        float regenProg = 1.0F - Mth.clamp(cdTicks / (float) Math.max(1, entry.cooldownTicks()), 0.0F, 1.0F);
+                        int barW = Math.round((slotSize - 4) * regenProg);
+                        g.pose().pushPose();
+                        g.pose().translate(0.0F, 0.0F, 190.0F);
+                        g.fill(sx + 2, qy + slotSize - 3, sx + slotSize - 2, qy + slotSize - 1, 0x88000000);
+                        if (barW > 0) {
+                            g.fill(sx + 2, qy + slotSize - 3, sx + 2 + barW, qy + slotSize - 1, 0xEEFFE066);
+                        }
+                        g.pose().popPose();
+                    }
+                    if (lowMana) {
+                        g.renderOutline(sx, qy, slotSize, slotSize, 0x88CC5555);
+                    }
+                }
+                if (isCharged) {
+                    String cTxt = String.valueOf(charges);
+                    g.pose().pushPose();
+                    g.pose().translate(sx + slotSize - 3.0F, qy + slotSize - 7.5F, 210.0F);
+                    g.pose().scale(0.56F, 0.56F, 1.0F);
+                    g.drawString(mc.font, cTxt, -mc.font.width(cTxt), 0, charges > 0 ? 0xFFFFFFFF : 0xFFFF7777, true);
+                    g.pose().popPose();
                 }
             }
             drawMiniKey(g, mc, skillKeys[i], sx + 2, qy + 1, entry != null ? 0xFFF2D69A : 0xFF9AC5FF);

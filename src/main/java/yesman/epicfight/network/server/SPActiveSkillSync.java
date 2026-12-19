@@ -17,7 +17,8 @@ public record SPActiveSkillSync(
         List<String> unlocked,
         List<String> slots,
         List<Integer> cooldowns,
-        List<Integer> maxCooldowns
+        List<Integer> maxCooldowns,
+        List<Integer> charges
 ) implements ManagedCustomPacketPayload {
     public static final StreamCodec<ByteBuf, SPActiveSkillSync> STREAM_CODEC = new StreamCodec<>() {
         @Override
@@ -28,6 +29,7 @@ public record SPActiveSkillSync(
                     ByteBufCodecs.FLOAT.decode(buf),
                     ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).decode(buf),
                     ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).decode(buf),
+                    ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()).decode(buf),
                     ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()).decode(buf),
                     ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()).decode(buf)
             );
@@ -42,6 +44,7 @@ public record SPActiveSkillSync(
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).encode(buf, v.slots);
             ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()).encode(buf, v.cooldowns);
             ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()).encode(buf, v.maxCooldowns);
+            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()).encode(buf, v.charges);
         }
     };
 
@@ -59,7 +62,8 @@ public record SPActiveSkillSync(
                         this.unlocked,
                         this.slots,
                         this.cooldowns,
-                        this.maxCooldowns
+                        this.maxCooldowns,
+                        this.charges
                 )
         );
     }

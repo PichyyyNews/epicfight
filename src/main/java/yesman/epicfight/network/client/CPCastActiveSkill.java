@@ -58,7 +58,13 @@ public record CPCastActiveSkill(int slot) implements ManagedCustomPacketPayload 
             if (entry == null || !PlayerActiveSkillData.getUnlocked(player).contains(skillId)) return;
 
             int[] cds = PlayerActiveSkillData.getServerCooldowns(player.getUUID());
-            if (cds[this.slot] > 0) {
+            int[] charges = PlayerActiveSkillData.getServerCharges(player);
+            boolean isCharged = entry.maxCharges() > 1;
+            if (isCharged) {
+                if (charges[this.slot] <= 0) {
+                    return;
+                }
+            } else if (cds[this.slot] > 0) {
                 return;
             }
 
@@ -75,7 +81,18 @@ public record CPCastActiveSkill(int slot) implements ManagedCustomPacketPayload 
             if (anim == null) return;
 
             PlayerActiveSkillData.setMana(player, mana - entry.manaCost());
-            cds[this.slot] = entry.cooldownTicks();
+            if (isCharged) {
+                charges[this.slot]--;
+                if (charges[this.slot] <= 0) {
+                    // Exhausted all 3 charges -> full 4.5s lockout cooldown
+                    cds[this.slot] = entry.fullLockoutTicks();
+                } else if (cds[this.slot] <= 0) {
+                    // Partial use -> 1.5s recharge per missing charge
+                    cds[this.slot] = entry.cooldownTicks();
+                }
+            } else {
+                cds[this.slot] = entry.cooldownTicks();
+            }
 
             switch (entry.id()) {
                 case "steel_whirlwind" -> {
