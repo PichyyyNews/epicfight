@@ -20,8 +20,11 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Client-side manager that plays animated .bbmodel VFX directly in the world
- * during AFTER_ENTITIES with fullbright emissive shading and smooth frame interpolation.
+ * Client-side manager that plays animated .bbmodel VFX in AFTER_ENTITIES (so particles render ON TOP of VFX):
+ * - Scene-wide two-pass batching: ALL opaque cores first -> endBatch() -> ALL additive glow layers -> endBatch()
+ * - True single-instance ModelEngine-style flipbooks (`prefix_1..N.bbmodel`): continuous bone animation + texture swap
+ * - Timed `partvis` bone hiding (`hideBone` after `hideBoneAfterSec`)
+ * - Smooth ModelEngine brightness fade (`15 -> 11 -> 7 -> 3`) over final 6 ticks (0.30s)
  */
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public final class BbModelVfxClient {
@@ -30,7 +33,7 @@ public final class BbModelVfxClient {
     private BbModelVfxClient() {}
 
     private static final class Instance {
-        final ResourceLocation modelLoc;
+        final ResourceLocation[] frameLocs;
         final String animation;
         double x, y, z;
         final double yOffset;
@@ -39,10 +42,16 @@ public final class BbModelVfxClient {
         final float durationSec;
         final float speed;
         final int followEntityId;
+        final int ticksPerFrame;
+        final String hideBone;
+        final float hideBoneAfterSec;
+        final boolean fadeBrightness;
         final long startMs;
 
-        Instance(ResourceLocation modelLoc, String animation, double x, double y, double z, double yOffset, float yaw, float scale, float durationSec, float speed, int followEntityId) {
-            this.modelLoc = modelLoc;
+        Instance(ResourceLocation[] frameLocs, String animation, double x, double y, double z, double yOffset,
+                 float yaw, float scale, float durationSec, float speed, int followEntityId,
+                 int ticksPerFrame, String hideBone, float hideBoneAfterSec, boolean fadeBrightness) {
+            this.frameLocs = frameLocs;
             this.animation = animation;
             this.x = x;
             this.y = y;
@@ -53,22 +62,46 @@ public final class BbModelVfxClient {
             this.durationSec = Math.max(0.05F, durationSec);
             this.speed = speed > 0.0F ? speed : 1.0F;
             this.followEntityId = followEntityId;
+            this.ticksPerFrame = Math.max(1, ticksPerFrame);
+            this.hideBone = hideBone == null ? "" : hideBone;
+            this.hideBoneAfterSec = hideBoneAfterSec;
+            this.fadeBrightness = fadeBrightness;
             this.startMs = System.currentTimeMillis();
         }
     }
 
-    public static void play(String modelPath, String animation, double x, double y, double z, double yOffset, float yaw, float scale, float durationSec, float speed, int followEntityId) {
-        ResourceLocation loc = EpicFightMod.identifier(modelPath);
-        // Pre-warm cache immediately
-        BbModel.getOrLoad(loc);
+    public static void play(String modelPath, String animation, double x, double y, double z, double yOffset,
+                            float yaw, float scale, float durationSec, float speed, int followEntityId) {
+        play(modelPath, animation, x, y, z, yOffset, yaw, scale, durationSec, speed, followEntityId,
+                0, 1, "", -1.0F, false);
+    }
+
+    public static void play(String modelPath, String animation, double x, double y, double z, double yOffset,
+                            float yaw, float scale, float durationSec, float speed, int followEntityId,
+                            int flipbookFrames, int ticksPerFrame, String hideBone, float hideBoneAfterSec,
+                            boolean fadeBrightness) {
+        ResourceLocation[] locs;
+        if (flipbookFrames > 1) {
+            locs = new ResourceLocation[flipbookFrames];
+            for (int f = 1; f <= flipbookFrames; f++) {
+                locs[f - 1] = EpicFightMod.identifier(modelPath + "_" + f + ".bbmodel");
+                BbModel.getOrLoad(locs[f - 1]);
+            }
+        } else {
+            ResourceLocation loc = EpicFightMod.identifier(modelPath);
+            BbModel.getOrLoad(loc);
+            locs = new ResourceLocation[]{loc};
+        }
         synchronized (ACTIVE) {
-            ACTIVE.add(new Instance(loc, animation, x, y, z, yOffset, yaw, scale, durationSec, speed, followEntityId));
+            ACTIVE.add(new Instance(locs, animation, x, y, z, yOffset, yaw, scale, durationSec, speed,
+                    followEntityId, ticksPerFrame, hideBone, hideBoneAfterSec, fadeBrightness));
         }
     }
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        // Render BEFORE particles so Minecraft's particle engine & dust clouds always appear crisply on top!
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             synchronized (ACTIVE) {
@@ -98,10 +131,30 @@ public final class BbModelVfxClient {
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(true);
 
-        RenderSystem.enableDepthTest();
-        for (Instance inst : snapshot) {
-            BbModel model = BbModel.getOrLoad(inst.modelLoc);
-            if (model.isEmpty()) continue;
+        // Precompute transforms & frame indices once so both passes stay perfectly aligned
+        int count = snapshot.size();
+        BbModel[] baseModels = new BbModel[count];
+        BbModel[] texModels = new BbModel[count];
+        double[] pxArr = new double[count];
+        double[] pyArr = new double[count];
+        double[] pzArr = new double[count];
+        float[] yawArr = new float[count];
+        float[] elapsedArr = new float[count];
+        float[] brArr = new float[count];
+        String[] hideArr = new String[count];
+
+        for (int i = 0; i < count; i++) {
+            Instance inst = snapshot.get(i);
+            BbModel base = BbModel.getOrLoad(inst.frameLocs[0]);
+            if (base.isEmpty()) continue;
+
+            float realElapsed = (now - inst.startMs) / 1000.0F;
+            float animElapsed = realElapsed * inst.speed;
+            BbModel texModel = base;
+            if (inst.frameLocs.length > 1) {
+                int fIdx = Math.min(inst.frameLocs.length - 1, (int) (realElapsed * 20.0F / inst.ticksPerFrame));
+                texModel = BbModel.getOrLoad(inst.frameLocs[fIdx]);
+            }
 
             double px = inst.x;
             double py = inst.y;
@@ -113,27 +166,64 @@ public final class BbModelVfxClient {
                     px = ent.xo + (ent.getX() - ent.xo) * partial;
                     py = ent.yo + (ent.getY() - ent.yo) * partial + inst.yOffset;
                     pz = ent.zo + (ent.getZ() - ent.zo) * partial;
-                    // Smoothly rotate with followed entity (especially for Angel Wings & Shield!)
                     if (ent instanceof LivingEntity living) {
                         yaw = Mth.rotLerp(partial, living.yBodyRotO, living.yBodyRot);
                     } else {
                         yaw = Mth.rotLerp(partial, ent.yRotO, ent.getYRot());
                     }
-                    // Anchor Angel Wings slightly behind the player's back along live facing
-                    if (inst.modelLoc.getPath().contains("wings")) {
+                    if (inst.frameLocs[0].getPath().contains("wings")) {
                         double rad = Math.toRadians(yaw);
-                        double backX = Math.sin(rad) * 0.35D;
-                        double backZ = -Math.cos(rad) * 0.35D;
-                        px += backX;
-                        pz += backZ;
+                        px += Math.sin(rad) * 0.35D;
+                        pz += -Math.cos(rad) * 0.35D;
                     }
                 }
             }
 
-            float elapsed = ((now - inst.startMs) / 1000.0F) * inst.speed;
+            // Replicate ModelEngine `brightness` fade: 15 -> 11 -> 7 -> 3 over the last 6 ticks (0.30s)
+            float brightness = 1.0F;
+            if (inst.fadeBrightness) {
+                float rem = inst.durationSec - realElapsed;
+                if (rem <= 0.30F) {
+                    brightness = Mth.clamp(rem / 0.30F, 0.0F, 1.0F);
+                }
+            }
+
+            String hideBone = (!inst.hideBone.isEmpty() && inst.hideBoneAfterSec >= 0.0F && realElapsed >= inst.hideBoneAfterSec)
+                    ? inst.hideBone : null;
+
+            baseModels[i] = base;
+            texModels[i] = texModel;
+            pxArr[i] = px;
+            pyArr[i] = py;
+            pzArr[i] = pz;
+            yawArr[i] = yaw;
+            elapsedArr[i] = animElapsed;
+            brArr[i] = brightness;
+            hideArr[i] = hideBone;
+        }
+
+        RenderSystem.enableDepthTest();
+
+        // Pass 1: ALL opaque cores (depthWrite=true)
+        for (int i = 0; i < count; i++) {
+            if (baseModels[i] == null) continue;
+            Instance inst = snapshot.get(i);
             ps.pushPose();
-            ps.translate(px - cam.x, py - cam.y, pz - cam.z);
-            model.render(ps, buf, inst.animation, elapsed, yaw, inst.scale);
+            ps.translate(pxArr[i] - cam.x, pyArr[i] - cam.y, pzArr[i] - cam.z);
+            baseModels[i].renderPass(ps, buf, inst.animation, elapsedArr[i], yawArr[i], inst.scale,
+                    false, texModels[i], hideArr[i], brArr[i]);
+            ps.popPose();
+        }
+        buf.endBatch();
+
+        // Pass 2: ALL additive glow halos (SRC_ALPHA, ONE, depthWrite=false)
+        for (int i = 0; i < count; i++) {
+            if (baseModels[i] == null) continue;
+            Instance inst = snapshot.get(i);
+            ps.pushPose();
+            ps.translate(pxArr[i] - cam.x, pyArr[i] - cam.y, pzArr[i] - cam.z);
+            baseModels[i].renderPass(ps, buf, inst.animation, elapsedArr[i], yawArr[i], inst.scale,
+                    true, texModels[i], hideArr[i], brArr[i]);
             ps.popPose();
         }
         buf.endBatch();

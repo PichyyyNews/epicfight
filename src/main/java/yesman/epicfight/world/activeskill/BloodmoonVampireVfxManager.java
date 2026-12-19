@@ -41,14 +41,14 @@ public final class BloodmoonVampireVfxManager {
     private static final String BASE = "bbmodels/bloodmoon_vampire/";
 
     private static final DustColorTransitionOptions BLOOD_DUST = new DustColorTransitionOptions(
-            new Vector3f(1.0F, 0.0F, 0.0F),    // #FF0000
-            new Vector3f(0.20F, 0.0F, 0.0F),   // #330101
-            0.75F
+            new Vector3f(1.0F, 0.05F, 0.05F),  // Vivid #FF0D0D
+            new Vector3f(0.25F, 0.0F, 0.0F),   // Deep #400000
+            1.15F
     );
     private static final DustColorTransitionOptions BLOOD_RING = new DustColorTransitionOptions(
-            new Vector3f(1.0F, 0.0F, 0.0F),
-            new Vector3f(0.20F, 0.0F, 0.0F),
-            0.90F
+            new Vector3f(1.0F, 0.08F, 0.08F),
+            new Vector3f(0.28F, 0.0F, 0.0F),
+            1.35F
     );
 
     public enum Stance { BLADES, GRIMOIRE, NEEDLES, SCYTHE }
@@ -72,6 +72,16 @@ public final class BloodmoonVampireVfxManager {
         return PLAYER_STANCE.getOrDefault(player.getUUID(), Stance.BLADES);
     }
 
+    /** Sends particles with force=true (longDistance) to every player within 64 blocks so they never get culled. */
+    private static void emit(ServerLevel level, ParticleOptions particle, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
+        double maxDistSq = 64.0D * 64.0D;
+        for (ServerPlayer viewer : level.players()) {
+            if (viewer.distanceToSqr(x, y, z) <= maxDistSq) {
+                level.sendParticles(viewer, particle, true, x, y, z, count, dx, dy, dz, speed);
+            }
+        }
+    }
+
     private static void sendBbVfx(ServerLevel level, String modelFile, String anim, Vec3 pos, double yOffset, float yaw, float scale, float durationSec, float speed, int followEntityId) {
         SPPlayBbModelVfx pkt = new SPPlayBbModelVfx(BASE + modelFile, anim, pos.x, pos.y, pos.z, yOffset, yaw, scale, durationSec, speed, followEntityId);
         for (ServerPlayer viewer : level.players()) {
@@ -81,13 +91,20 @@ public final class BloodmoonVampireVfxManager {
         }
     }
 
-    /** Plays an exact MythicMobs changepart flipbook sequence (`prefix_1..frameCount.bbmodel`, `ticksPerFrame` each). */
+    /** True single-instance ModelEngine `changepart` flipbook: ONE continuous bone animation + texture frame swap + brightness fade 15->11->7->3. */
     private static void sendFlipbook(ServerLevel level, String prefix, int frameCount, String anim, Vec3 pos, double yOffset, float yaw, float scale, int ticksPerFrame, int followEntityId) {
-        float frameSec = (ticksPerFrame + 0.5F) / 20.0F;
-        for (int f = 1; f <= frameCount; f++) {
-            final int frame = f;
-            schedule((f - 1) * ticksPerFrame, () ->
-                    sendBbVfx(level, prefix + "_" + frame + ".bbmodel", anim, pos, yOffset, yaw, scale, frameSec, 1.0F, followEntityId));
+        sendFlipbook(level, prefix, frameCount, anim, pos, yOffset, yaw, scale, ticksPerFrame, (frameCount * ticksPerFrame) / 20.0F, followEntityId);
+    }
+
+    private static void sendFlipbook(ServerLevel level, String prefix, int frameCount, String anim, Vec3 pos, double yOffset, float yaw, float scale, int ticksPerFrame, float durationSec, int followEntityId) {
+        SPPlayBbModelVfx pkt = new SPPlayBbModelVfx(
+                BASE + prefix, anim, pos.x, pos.y, pos.z, yOffset, yaw, scale, durationSec, 1.0F, followEntityId,
+                frameCount, ticksPerFrame, "", -1.0F, true
+        );
+        for (ServerPlayer viewer : level.players()) {
+            if (viewer.distanceToSqr(pos.x, pos.y, pos.z) <= 64.0D * 64.0D) {
+                EpicFightNetworkManager.sendToPlayer(pkt, viewer);
+            }
         }
     }
 
@@ -127,7 +144,7 @@ public final class BloodmoonVampireVfxManager {
     private static void spawnRing(ServerLevel level, Vec3 center, double radius, int points, ParticleOptions particle) {
         for (int i = 0; i < points; i++) {
             double a = (i / (double) points) * Math.PI * 2.0D;
-            level.sendParticles(particle, center.x + Math.cos(a) * radius, center.y, center.z + Math.sin(a) * radius, 1, 0, 0, 0, 0);
+            emit(level, particle, center.x + Math.cos(a) * radius, center.y, center.z + Math.sin(a) * radius, 1, 0, 0, 0, 0);
         }
     }
 
@@ -145,7 +162,7 @@ public final class BloodmoonVampireVfxManager {
         sendFlipbook(level, "vfx_blood_impact", 7, "skill", pos, 0.0D, yaw, 1.0F, 2, -1);
         level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.ZOMBIE_ATTACK_IRON_DOOR, SoundSource.PLAYERS, 0.6F, 1.6F);
         level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.4F, 1.4F);
-        level.sendParticles(BLOOD_DUST, pos.x, pos.y + 0.9D, pos.z, 30, 0.3D, 0.7D, 0.3D, 0.0D);
+        emit(level, BLOOD_DUST, pos.x, pos.y + 0.9D, pos.z, 36, 0.3D, 0.7D, 0.3D, 0.0D);
     }
 
     private static float dealDamage(ServerLevel level, ServerPlayer player, Vec3 center, double rH, double rV, float dmg, double kbH, double kbV, boolean lifesteal, boolean impactFx) {
@@ -157,7 +174,7 @@ public final class BloodmoonVampireVfxManager {
                 if (impactFx) {
                     spawnBloodImpactBurst(level, target.position(), player.getYRot());
                 } else {
-                    level.sendParticles(BLOOD_DUST, target.getX(), target.getY() + 0.9D, target.getZ(), 18, 0.3D, 0.7D, 0.3D, 0.0D);
+                    emit(level, BLOOD_DUST, target.getX(), target.getY() + 0.9D, target.getZ(), 24, 0.3D, 0.7D, 0.3D, 0.0D);
                 }
                 if (kbH != 0.0D || kbV != 0.0D) {
                     Vec3 dir = target.position().subtract(player.position());
@@ -203,11 +220,11 @@ public final class BloodmoonVampireVfxManager {
                 double yOff = (tick <= 45) ? (0.2D + tick * 0.03D) : (0.2D + (90 - tick) * 0.03D);
                 for (int strand = 0; strand < 3; strand++) {
                     double angle = (tick * (Math.PI * 2.0D / 45.0D)) + strand * (Math.PI * 2.0D / 3.0D);
-                    level.sendParticles(BLOOD_DUST,
+                    emit(level, BLOOD_DUST,
                             player.getX() + Math.cos(angle) * 0.6D,
                             player.getY() + yOff,
                             player.getZ() + Math.sin(angle) * 0.6D,
-                            1, 0.0D, 0.0D, 0.0D, 0.0D);
+                            2, 0.02D, 0.02D, 0.02D, 0.0D);
                 }
             });
         }
@@ -287,7 +304,7 @@ public final class BloodmoonVampireVfxManager {
             level.playSound(null, p.x, p.y, p.z, SoundEvents.WARDEN_DIG, SoundSource.PLAYERS, 0.8F, 2.0F);
             level.playSound(null, p.x, p.y, p.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.2F, 0.7F);
             sendBbVfx(level, "vfx_blood_spike_b.bbmodel", "skill", p, 0.0D, yaw, 1.0F, 1.3F, 1.0F, -1);
-            sendFlipbook(level, "vfx_blood_rupture", 5, "skill", p, 0.0D, yaw, 1.0F, 2, -1);
+            sendFlipbook(level, "vfx_blood_rupture", 5, "skill", p, 0.0D, yaw, 1.0F, 12, 3.10F, -1);
             spawnBloodRingExpand(level, p);
             fracture(level, player, p, 3.8D);
             shake(level, p, 26.0D, 1.85F, 0.32F);
@@ -380,8 +397,8 @@ public final class BloodmoonVampireVfxManager {
             Vec3 ic = player.position();
             level.playSound(null, ic.x, ic.y, ic.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.5F, 0.7F);
             spawnBloodRingExpand(level, ic);
-            level.sendParticles(BLOOD_DUST, ic.x, ic.y + 0.9D, ic.z, 50, 1.2D, 0.8D, 1.2D, 0.0D);
-            sendFlipbook(level, "vfx_blood_rupture", 5, "skill", ic, 0.0D, yaw, 1.2F, 2, -1);
+            emit(level, BLOOD_DUST, ic.x, ic.y + 0.9D, ic.z, 60, 1.2D, 0.8D, 1.2D, 0.0D);
+            sendFlipbook(level, "vfx_blood_rupture", 5, "skill", ic, 0.0D, yaw, 1.2F, 12, 3.10F, -1);
             sendBbVfx(level, "vfx_blood_spike_b.bbmodel", "skill", ic.add(2.5D, 0, 0), 0.0D, 0.0F, 1.0F, 1.2F, 1.0F, -1);
             sendBbVfx(level, "vfx_blood_spike_b.bbmodel", "skill", ic.add(-2.5D, 0, 0), 0.0D, 180.0F, 1.0F, 1.2F, 1.0F, -1);
             fracture(level, player, ic, 5.2D);

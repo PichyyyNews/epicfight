@@ -42,16 +42,16 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class AwakenedClericVfxManager {
     private static final String BASE = "bbmodels/awakened_cleric/";
 
-    private static final DustColorTransitionOptions DUST_REVELATION = dust(0xFFFDEA, 0xFFFB93, 0.75F);
-    private static final DustColorTransitionOptions DUST_HEAL = dust(0xFFF9C3, 0xAEFF2B, 0.70F);
-    private static final DustColorTransitionOptions DUST_RING_GOLD = dust(0xFFFFFF, 0xFFF046, 0.75F);
-    private static final DustColorTransitionOptions DUST_RING_CYAN = dust(0xFFFFFF, 0xB9F6FF, 0.75F);
-    private static final DustColorTransitionOptions DUST_SLOW_BLUE = dust(0xC0EBFF, 0x456AFF, 0.85F);
-    private static final DustColorTransitionOptions DUST_SHIELD_GOLD = dust(0xFFF9C3, 0xFFC62B, 0.75F);
-    private static final DustColorTransitionOptions DUST_BEAM_INNER = dust(0xFFFFFF, 0xFFF8A6, 0.75F);
-    private static final DustColorTransitionOptions DUST_BEAM_OUTER = dust(0xFFFFAB, 0xFFD446, 0.75F);
-    private static final DustColorTransitionOptions DUST_CATHEDRAL_A = dust(0xFFFFFF, 0xFFE44A, 0.80F);
-    private static final DustColorTransitionOptions DUST_CATHEDRAL_B = dust(0xFFFFFF, 0xFFED87, 0.80F);
+    private static final DustColorTransitionOptions DUST_REVELATION = dust(0xFFFDEA, 0xFFFB93, 1.15F);
+    private static final DustColorTransitionOptions DUST_HEAL = dust(0xFFF9C3, 0xAEFF2B, 1.05F);
+    private static final DustColorTransitionOptions DUST_RING_GOLD = dust(0xFFFFFF, 0xFFF046, 1.20F);
+    private static final DustColorTransitionOptions DUST_RING_CYAN = dust(0xFFFFFF, 0xB9F6FF, 1.20F);
+    private static final DustColorTransitionOptions DUST_SLOW_BLUE = dust(0xC0EBFF, 0x456AFF, 1.25F);
+    private static final DustColorTransitionOptions DUST_SHIELD_GOLD = dust(0xFFF9C3, 0xFFC62B, 1.15F);
+    private static final DustColorTransitionOptions DUST_BEAM_INNER = dust(0xFFFFFF, 0xFFF8A6, 1.20F);
+    private static final DustColorTransitionOptions DUST_BEAM_OUTER = dust(0xFFFFAB, 0xFFD446, 1.25F);
+    private static final DustColorTransitionOptions DUST_CATHEDRAL_A = dust(0xFFFFFF, 0xFFE44A, 1.30F);
+    private static final DustColorTransitionOptions DUST_CATHEDRAL_B = dust(0xFFFFFF, 0xFFED87, 1.30F);
 
     private static final double[] BELL_RING_RADII = { 3, 4, 5, 6, 7, 8, 8.5, 9, 9.4, 9.7, 9.9, 10, 10.1 };
     private static final int[] BELL_RING_DELAYS = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 18 };
@@ -97,12 +97,22 @@ public final class AwakenedClericVfxManager {
             this.tick++;
             this.ticksLeft--;
             double angle = (this.tick % 22) * (Math.PI * 2.0D / 22.0D);
-            this.level.sendParticles(ParticleTypes.CRIT,
+            emit(this.level, ParticleTypes.CRIT,
                     this.target.getX() + Math.cos(angle) * 0.5D,
                     this.target.getY() + 2.3D,
                     this.target.getZ() + Math.sin(angle) * 0.5D,
                     1, 0.0D, 0.0D, 0.0D, 0.0D);
             return false;
+        }
+    }
+
+    /** Sends particles with force=true (longDistance) to every player within 64 blocks so they never get culled. */
+    private static void emit(ServerLevel level, ParticleOptions particle, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
+        double maxDistSq = 64.0D * 64.0D;
+        for (ServerPlayer viewer : level.players()) {
+            if (viewer.distanceToSqr(x, y, z) <= maxDistSq) {
+                level.sendParticles(viewer, particle, true, x, y, z, count, dx, dy, dz, speed);
+            }
         }
     }
 
@@ -115,12 +125,18 @@ public final class AwakenedClericVfxManager {
         }
     }
 
-    private static void sendFlipbook(ServerLevel level, String prefix, int frameCount, String anim, Vec3 pos, double yOffset, float yaw, float scale, int ticksPerFrame, int followEntityId) {
-        float frameSec = (ticksPerFrame + 0.5F) / 20.0F;
-        for (int f = 1; f <= frameCount; f++) {
-            final int frame = f;
-            schedule((f - 1) * ticksPerFrame, () ->
-                    sendBbVfx(level, prefix + "_" + frame + ".bbmodel", anim, pos, yOffset, yaw, scale, frameSec, 1.0F, followEntityId));
+    /** True single-instance ModelEngine `remapmodel` flipbook: ONE continuous bone animation + texture frame swap + brightness fade. */
+    private static void sendFlipbook(ServerLevel level, String prefix, int frameCount, String anim, Vec3 pos, double yOffset,
+                                     float yaw, float scale, int ticksPerFrame, float durationSec,
+                                     String hideBone, float hideBoneAfterSec, boolean fadeBrightness, int followEntityId) {
+        SPPlayBbModelVfx pkt = new SPPlayBbModelVfx(
+                BASE + prefix, anim, pos.x, pos.y, pos.z, yOffset, yaw, scale, durationSec, 1.0F, followEntityId,
+                frameCount, ticksPerFrame, hideBone, hideBoneAfterSec, fadeBrightness
+        );
+        for (ServerPlayer viewer : level.players()) {
+            if (viewer.distanceToSqr(pos.x, pos.y, pos.z) <= 64.0D * 64.0D) {
+                EpicFightNetworkManager.sendToPlayer(pkt, viewer);
+            }
         }
     }
 
@@ -156,7 +172,7 @@ public final class AwakenedClericVfxManager {
     private static void spawnRing(ServerLevel level, Vec3 center, double radius, int points, ParticleOptions particle) {
         for (int i = 0; i < points; i++) {
             double angle = (i / (double) points) * Math.PI * 2.0D;
-            level.sendParticles(particle, center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            emit(level, particle, center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius, 1, 0.0D, 0.0D, 0.0D, 0.0D);
         }
     }
 
@@ -181,7 +197,7 @@ public final class AwakenedClericVfxManager {
             int steps = 28;
             for (int s = 0; s <= steps; s++) {
                 double f = s / (double) steps;
-                level.sendParticles(particle, x0 + (x1 - x0) * f, center.y + 0.1D, z0 + (z1 - z0) * f, 1, 0, 0, 0, 0);
+                emit(level, particle, x0 + (x1 - x0) * f, center.y + 0.1D, z0 + (z1 - z0) * f, 1, 0, 0, 0, 0);
             }
         }
     }
@@ -190,7 +206,7 @@ public final class AwakenedClericVfxManager {
         for (int t = 0; t < durationTicks; t += 5) {
             schedule(t, () -> {
                 if (target.isAlive()) {
-                    level.sendParticles(DUST_SLOW_BLUE, target.getX(), target.getY() + 0.1D, target.getZ(), 8, 0.4D, 0.1D, 0.4D, 0.01D);
+                    emit(level, DUST_SLOW_BLUE, target.getX(), target.getY() + 0.1D, target.getZ(), 8, 0.4D, 0.1D, 0.4D, 0.01D);
                 }
             });
         }
@@ -201,7 +217,7 @@ public final class AwakenedClericVfxManager {
         for (ServerPlayer ally : level.getEntitiesOfClass(ServerPlayer.class, box, LivingEntity::isAlive)) {
             ally.heal(healAmount);
             level.playSound(null, ally.getX(), ally.getY(), ally.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.65F, 1.2F);
-            level.sendParticles(burst, ally.getX(), ally.getY() + 0.7D, ally.getZ(), 28, 0.4D, 0.7D, 0.4D, 0.0D);
+            emit(level, burst, ally.getX(), ally.getY() + 0.7D, ally.getZ(), 28, 0.4D, 0.7D, 0.4D, 0.0D);
         }
     }
 
@@ -237,7 +253,8 @@ public final class AwakenedClericVfxManager {
             float yaw = player.getYRot();
             Vec3 pos = player.position().add(flatLook(player).scale(0.2D)).add(0, 1.4D, 0);
             playSound(level, player.getX(), player.getY(), player.getZ(), "mace_swing", 0.8F, 1.0F);
-            sendFlipbook(level, "sacred_combo_vfx", 8, "swing_left", pos, 0.0D, yaw, 1.0F, 1, -1);
+            sendFlipbook(level, "sacred_combo_vfx", 8, "swing_left", pos, 0.0D, yaw, 1.0F, 1, 0.65F, "ef_mace_swing", 0.50F, true, -1);
+            emit(level, DUST_REVELATION, pos.x + flatLook(player).x * 1.4D, pos.y, pos.z + flatLook(player).z * 1.4D, 16, 0.8D, 0.4D, 0.8D, 0.02D);
             shake(level, pos, 10.0D, 0.35F, 0.10F);
             damageEnemies(level, player, player.position().add(flatLook(player).scale(1.6D)).add(0, 1, 0), 3.0D, 2.0D, 4.0F, 0.08D, 0, false);
         });
@@ -247,7 +264,8 @@ public final class AwakenedClericVfxManager {
             float yaw = player.getYRot();
             Vec3 pos = player.position().add(flatLook(player).scale(0.2D)).add(0, 1.4D, 0);
             playSound(level, player.getX(), player.getY(), player.getZ(), "mace_swing", 0.8F, 1.08F);
-            sendFlipbook(level, "sacred_combo_vfx", 8, "swing_right", pos, 0.0D, yaw, 1.0F, 1, -1);
+            sendFlipbook(level, "sacred_combo_vfx", 8, "swing_right", pos, 0.0D, yaw, 1.0F, 1, 0.65F, "ef_mace_swing", 0.50F, true, -1);
+            emit(level, DUST_REVELATION, pos.x + flatLook(player).x * 1.4D, pos.y, pos.z + flatLook(player).z * 1.4D, 16, 0.8D, 0.4D, 0.8D, 0.02D);
             shake(level, pos, 10.0D, 0.45F, 0.10F);
             damageEnemies(level, player, player.position().add(flatLook(player).scale(1.6D)).add(0, 1, 0), 3.0D, 2.0D, 5.0F, 0.08D, 0, false);
         });
@@ -264,7 +282,8 @@ public final class AwakenedClericVfxManager {
             Vec3 fwd = flatLook(player);
             Vec3 pos = player.position().add(fwd.scale(2.2D)).add(0, 1.1D, 0);
             playSound(level, pos.x, pos.y, pos.z, "bash", 0.85F, 1.0F);
-            sendFlipbook(level, "sacred_combo_vfx", 8, "holy_bash", pos, 0.0D, player.getYRot(), 1.0F, 1, -1);
+            sendFlipbook(level, "sacred_combo_vfx", 8, "holy_bash", pos, 0.0D, player.getYRot(), 1.0F, 1, 0.85F, "ef_mace_swing", 0.0F, true, -1);
+            emit(level, DUST_RING_GOLD, pos.x, pos.y + 0.1D, pos.z, 22, 1.0D, 0.3D, 1.0D, 0.02D);
             shake(level, pos, 12.0D, 0.65F, 0.14F);
             damageEnemies(level, player, pos, 3.0D, 2.0D, 6.0F, 0.12D, 0, false);
         });
@@ -273,13 +292,14 @@ public final class AwakenedClericVfxManager {
             if (!player.isAlive()) return;
             Vec3 pos = player.position().add(flatLook(player).scale(1.5D));
             playSound(level, pos.x, pos.y, pos.z, "holy_impact", 0.9F, 0.65F);
-            sendFlipbook(level, "sacred_combo_vfx", 8, "holy_ground_smash", pos, 0.0D, player.getYRot(), 1.0F, 2, -1);
+            sendFlipbook(level, "sacred_combo_vfx", 8, "holy_ground_smash", pos, 0.0D, player.getYRot(), 1.0F, 2, 1.15F, "ef_mace_swing", 0.0F, true, -1);
+            emit(level, DUST_RING_GOLD, pos.x, pos.y + 0.2D, pos.z, 36, 1.5D, 0.3D, 1.5D, 0.04D);
             damageEnemies(level, player, pos.add(0, 1, 0), 4.0D, 2.5D, 7.5F, 0.25D, 0, false);
             healAllies(level, pos, 4.0D, 3.5F, DUST_HEAL);
             schedule(2, () -> {
                 fracture(level, player, pos, 2.4D);
                 shake(level, pos, 18.0D, 1.35F, 0.25F);
-                level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, pos.x, pos.y + 0.1D, pos.z, 7, 1.0D, 0.1D, 1.0D, 0.07D);
+                emit(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, pos.x, pos.y + 0.1D, pos.z, 10, 1.0D, 0.1D, 1.0D, 0.07D);
             });
             schedule(3, () -> playSound(level, pos.x, pos.y, pos.z, "rupture_quick", 0.7F, 1.0F));
         });
@@ -301,7 +321,7 @@ public final class AwakenedClericVfxManager {
             schedule(i * 2, () -> {
                 if (!player.isAlive()) return;
                 Vec3 p = start.add(0, 1.1D, 0).add(fwd.scale(step * 1.5D));
-                level.sendParticles(DUST_REVELATION, p.x, p.y, p.z, 8, 0.65D, 0.35D, 0.65D, 0.0D);
+                emit(level, DUST_REVELATION, p.x, p.y, p.z, 12, 0.65D, 0.35D, 0.65D, 0.0D);
                 damageEnemies(level, player, p, 3.0D, 2.0D, 5.5F, 0.10D, 40, false);
                 healAllies(level, p, 3.0D, 2.5F, DUST_HEAL);
             });
@@ -324,7 +344,7 @@ public final class AwakenedClericVfxManager {
             // Active heal trigger when player steps near
             for (int t = 10; t <= 160; t += 10) {
                 schedule(t, () -> {
-                    level.sendParticles(DUST_HEAL, orbPos.x, orbPos.y + 0.6D, orbPos.z, 3, 0.25D, 0.25D, 0.25D, 0.0D);
+                    emit(level, DUST_HEAL, orbPos.x, orbPos.y + 0.6D, orbPos.z, 5, 0.25D, 0.25D, 0.25D, 0.0D);
                     healAllies(level, orbPos, 3.0D, 2.0F, DUST_HEAL);
                 });
             }
@@ -410,7 +430,7 @@ public final class AwakenedClericVfxManager {
             INVINCIBLE_UNTIL.put(player.getUUID(), level.getGameTime() + 60L);
             level.playSound(null, c.x, c.y, c.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.45F, 1.25F);
             sendBbVfx(level, "bell_of_absolution_vfx_shield.bbmodel", "divine_shield", player.position(), 0.0D, yaw, 1.0F, 3.0F, 1.0F, player.getId());
-            level.sendParticles(DUST_SHIELD_GOLD, player.getX(), player.getY() + 0.7D, player.getZ(), 50, 0.45D, 0.7D, 0.45D, 0.0D);
+            emit(level, DUST_SHIELD_GOLD, player.getX(), player.getY() + 0.7D, player.getZ(), 50, 0.45D, 0.7D, 0.45D, 0.0D);
             shake(level, c, 22.0D, 1.45F, 0.28F);
         });
     }
@@ -494,7 +514,7 @@ public final class AwakenedClericVfxManager {
             schedule(20, () -> spawnRing(level, c.add(0, 0.1D, 0), 3.0D, 30, DUST_CATHEDRAL_A));
             schedule(21, () -> spawnRing(level, c.add(0, 0.1D, 0), 5.0D, 40, DUST_CATHEDRAL_A));
             schedule(22, () -> spawnRing(level, c.add(0, 0.1D, 0), 7.0D, 50, DUST_CATHEDRAL_B));
-            schedule(23, () -> level.sendParticles(ParticleTypes.ENCHANTED_HIT, c.x, c.y + 0.05D, c.z, 20, 3.0D, 0.0D, 3.0D, 0.01D));
+            schedule(23, () -> emit(level, ParticleTypes.ENCHANTED_HIT, c.x, c.y + 0.05D, c.z, 26, 3.0D, 0.0D, 3.0D, 0.01D));
             schedule(45, () -> {
                 spawnRing(level, c.add(0, 0.1D, 0), 19.0D, 90, DUST_CATHEDRAL_B);
                 fracture(level, player, c, 5.5D);
@@ -553,7 +573,7 @@ public final class AwakenedClericVfxManager {
         if (until != null && player.level().getGameTime() <= until) {
             event.setCanceled(true);
             if (player.level() instanceof ServerLevel sl) {
-                sl.sendParticles(DUST_SHIELD_GOLD, player.getX(), player.getY() + 1.0D, player.getZ(), 6, 0.35D, 0.45D, 0.35D, 0.0D);
+                emit(sl, DUST_SHIELD_GOLD, player.getX(), player.getY() + 1.0D, player.getZ(), 8, 0.35D, 0.45D, 0.35D, 0.0D);
             }
         }
     }

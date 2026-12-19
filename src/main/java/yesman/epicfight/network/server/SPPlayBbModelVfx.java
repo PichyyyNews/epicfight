@@ -8,6 +8,12 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import yesman.epicfight.client.renderer.bbmodel.BbModelVfxClient;
 import yesman.epicfight.network.ManagedCustomPacketPayload;
 
+/**
+ * Plays a native .bbmodel VFX on clients.
+ * When `flipbookFrames > 1`, `modelPath` is treated as a prefix (e.g. `bbmodels/bloodmoon_vampire/vfx_bloodmoon_slash`)
+ * and the client runs ONE continuous bone animation from `_1.bbmodel` while swapping textures from `_1.._N.bbmodel`
+ * every `ticksPerFrame` ticks — matching ModelEngine's `remapmodel` / `changepart` 1:1 with zero flicker.
+ */
 public record SPPlayBbModelVfx(
         String modelPath,
         String animation,
@@ -19,8 +25,21 @@ public record SPPlayBbModelVfx(
         float scale,
         float durationSec,
         float speed,
-        int followEntityId
+        int followEntityId,
+        int flipbookFrames,
+        int ticksPerFrame,
+        String hideBone,
+        float hideBoneAfterSec,
+        boolean fadeBrightness
 ) implements ManagedCustomPacketPayload {
+
+    /** Convenience constructor for single non-flipbook models. */
+    public SPPlayBbModelVfx(String modelPath, String animation, double x, double y, double z, double yOffset,
+                            float yaw, float scale, float durationSec, float speed, int followEntityId) {
+        this(modelPath, animation, x, y, z, yOffset, yaw, scale, durationSec, speed, followEntityId,
+                0, 1, "", -1.0F, false);
+    }
+
     public static final StreamCodec<ByteBuf, SPPlayBbModelVfx> STREAM_CODEC = new StreamCodec<>() {
         @Override
         public SPPlayBbModelVfx decode(ByteBuf buf) {
@@ -35,7 +54,12 @@ public record SPPlayBbModelVfx(
                     ByteBufCodecs.FLOAT.decode(buf),
                     ByteBufCodecs.FLOAT.decode(buf),
                     ByteBufCodecs.FLOAT.decode(buf),
-                    ByteBufCodecs.VAR_INT.decode(buf)
+                    ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.VAR_INT.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
+                    ByteBufCodecs.FLOAT.decode(buf),
+                    ByteBufCodecs.BOOL.decode(buf)
             );
         }
 
@@ -52,6 +76,11 @@ public record SPPlayBbModelVfx(
             ByteBufCodecs.FLOAT.encode(buf, v.durationSec);
             ByteBufCodecs.FLOAT.encode(buf, v.speed);
             ByteBufCodecs.VAR_INT.encode(buf, v.followEntityId);
+            ByteBufCodecs.VAR_INT.encode(buf, v.flipbookFrames);
+            ByteBufCodecs.VAR_INT.encode(buf, v.ticksPerFrame);
+            ByteBufCodecs.STRING_UTF8.encode(buf, v.hideBone == null ? "" : v.hideBone);
+            ByteBufCodecs.FLOAT.encode(buf, v.hideBoneAfterSec);
+            ByteBufCodecs.BOOL.encode(buf, v.fadeBrightness);
         }
     };
 
@@ -73,7 +102,12 @@ public record SPPlayBbModelVfx(
                         this.scale,
                         this.durationSec,
                         this.speed,
-                        this.followEntityId
+                        this.followEntityId,
+                        this.flipbookFrames,
+                        this.ticksPerFrame,
+                        this.hideBone,
+                        this.hideBoneAfterSec,
+                        this.fadeBrightness
                 )
         );
     }

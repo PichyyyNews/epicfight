@@ -4,13 +4,19 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -32,16 +38,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
- * Full Blockbench v4 & v5 (.bbmodel) loader, bone-hierarchy keyframe animator, and two-pass renderer:
+ * Full Blockbench v4 & v5 (.bbmodel) loader, bone-hierarchy keyframe animator, and AAA two-pass VFX renderer:
  * - Reads Blockbench v5.0 top-level `groups[]` metadata (name, origin, rotation, visibility)
- * - Skips invisible bones & `hitbox` helper cubes automatically
- * - Per-texture `uv_width` / `uv_height` normalization & full UV rotation / flipped-UV support
- * - Smooth `catmullrom`, `linear`, and `step` keyframe interpolation
- * - Two-pass split texture rendering:
- *     Pass 1: opaque pixels (alpha == 255) via `entityCutoutNoCull` (depthWrite=true, zero see-through!)
- *     Pass 2: semi-transparent pixels (1..254) via `entityTranslucentEmissive` (soft fullbright glow!)
+ * - Auto-slices vertical animated sprite-sheets (height > width, e.g. 128x1024 -> 8 frames) at proper tick rate
+ * - Supports ModelEngine-style `remapmodel` / `changepart` single-instance flipbooks (continuous animation + texture swap)
+ * - Supports `partvis` timed bone hiding (e.g. hide `ef_mace_swing` after 10 ticks) & brightness fade (15 -> 11 -> 7 -> 3)
+ * - Two-pass scene-wide rendering:
+ *     Pass 1: opaque pixels (alpha >= 245) via `entityCutoutNoCull` (depthWrite=true, solid core)
+ *     Pass 2: semi-transparent + bright emissive pixels via TRUE additive glow (`SRC_ALPHA, ONE`, depthWrite=false)
  */
 public final class BbModel {
     private static final Map<ResourceLocation, BbModel> CACHE = new ConcurrentHashMap<>();
@@ -63,6 +70,10 @@ public final class BbModel {
         return CACHE.computeIfAbsent(location, BbModel::load);
     }
 
+    public static void clearCache() {
+        CACHE.clear();
+    }
+
     public boolean isEmpty() {
         return this.cubes.isEmpty() || this.textures.isEmpty();
     }
@@ -72,7 +83,10 @@ public final class BbModel {
         return a != null ? a.length : 0.0F;
     }
 
-    public void render(PoseStack poseStack, MultiBufferSource buffer, String animName, float timeSec, float yawDeg, float scale) {
+    /** Renders a single pass (opaque or additive glow) so the manager can batch all opaque geometry before all additive glow. */
+    public void renderPass(PoseStack poseStack, MultiBufferSource buffer, String animName, float timeSec,
+                           float yawDeg, float scale, boolean glowPass, BbModel textureOverride,
+                           String hideBone, float brightness) {
         if (this.isEmpty()) return;
         Animation anim = (animName != null && !animName.isEmpty()) ? this.animations.get(animName) : null;
         float t = timeSec;
@@ -83,30 +97,39 @@ public final class BbModel {
                 t = Math.min(timeSec, anim.length);
             }
         }
+        List<TexEntry> texList = (textureOverride != null && !textureOverride.textures.isEmpty())
+                ? textureOverride.textures : this.textures;
+        float br = Math.max(0.0F, Math.min(1.0F, brightness));
+        int rgb = (int) (255.0F * br);
+        int alpha = glowPass ? (int) (255.0F * br) : 255;
+        if (alpha <= 1) return;
 
         poseStack.pushPose();
         // Blockbench models face North (-Z); Minecraft player yaw=0 faces South (+Z)
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - yawDeg));
         poseStack.scale(scale, scale, scale);
 
-        // Pass 1: Opaque / cutout pass (depthMask=true so solid bells/wings/crosses never look see-through!)
         for (Node root : this.roots) {
-            renderNode(poseStack, buffer, root, anim, t, false);
-        }
-        if (buffer instanceof MultiBufferSource.BufferSource bs) {
-            bs.endBatch();
-        }
-        // Pass 2: Soft translucent emissive glow pass (depthMask=false)
-        for (Node root : this.roots) {
-            renderNode(poseStack, buffer, root, anim, t, true);
+            renderNode(poseStack, buffer, root, anim, t, timeSec, glowPass, texList, hideBone, rgb, alpha);
         }
 
         poseStack.popPose();
     }
 
-    private void renderNode(PoseStack ps, MultiBufferSource buffer, Node node, Animation anim, float timeSec, boolean glowPass) {
+    /** Convenience two-pass render for standalone callers. */
+    public void render(PoseStack poseStack, MultiBufferSource buffer, String animName, float timeSec, float yawDeg, float scale) {
+        renderPass(poseStack, buffer, animName, timeSec, yawDeg, scale, false, null, null, 1.0F);
+        if (buffer instanceof MultiBufferSource.BufferSource bs) {
+            bs.endBatch();
+        }
+        renderPass(poseStack, buffer, animName, timeSec, yawDeg, scale, true, null, null, 1.0F);
+    }
+
+    private void renderNode(PoseStack ps, MultiBufferSource buffer, Node node, Animation anim, float animTimeSec,
+                            float rawTimeSec, boolean glowPass, List<TexEntry> texList, String hideBone, int rgb, int alpha) {
         if (!node.visible) return;
         if (node.name != null && node.name.equalsIgnoreCase("hitbox")) return;
+        if (hideBone != null && !hideBone.isEmpty() && node.name != null && node.name.equalsIgnoreCase(hideBone)) return;
 
         ps.pushPose();
         ps.translate(node.origin[0] / 16.0F, node.origin[1] / 16.0F, node.origin[2] / 16.0F);
@@ -122,19 +145,19 @@ public final class BbModel {
             }
             if (track != null) {
                 if (!track.position.isEmpty()) {
-                    float[] p = sample(track.position, timeSec);
+                    float[] p = sample(track.position, animTimeSec);
                     tx = -p[0] / 16.0F;
                     ty = p[1] / 16.0F;
                     tz = p[2] / 16.0F;
                 }
                 if (!track.rotation.isEmpty()) {
-                    float[] r = sample(track.rotation, timeSec);
+                    float[] r = sample(track.rotation, animTimeSec);
                     rx += r[0];
                     ry += r[1];
                     rz += r[2];
                 }
                 if (!track.scale.isEmpty()) {
-                    float[] s = sample(track.scale, timeSec);
+                    float[] s = sample(track.scale, animTimeSec);
                     sx = s[0];
                     sy = s[1];
                     sz = s[2];
@@ -163,16 +186,17 @@ public final class BbModel {
         for (String cubeUuid : node.cubeUuids) {
             Cube cube = this.cubes.get(cubeUuid);
             if (cube != null) {
-                renderCube(ps, buffer, cube, glowPass);
+                renderCube(ps, buffer, cube, rawTimeSec, glowPass, texList, rgb, alpha);
             }
         }
         for (Node child : node.children) {
-            renderNode(ps, buffer, child, anim, timeSec, glowPass);
+            renderNode(ps, buffer, child, anim, animTimeSec, rawTimeSec, glowPass, texList, hideBone, rgb, alpha);
         }
         ps.popPose();
     }
 
-    private void renderCube(PoseStack ps, MultiBufferSource buffer, Cube cube, boolean glowPass) {
+    private void renderCube(PoseStack ps, MultiBufferSource buffer, Cube cube, float rawTimeSec,
+                            boolean glowPass, List<TexEntry> texList, int rgb, int alpha) {
         if (!cube.visible) return;
         ps.pushPose();
         if (cube.hasRotation) {
@@ -193,14 +217,13 @@ public final class BbModel {
         boolean flatX = Math.abs(x1 - x0) < 0.002F;
         boolean flatY = Math.abs(y1 - y0) < 0.002F;
         boolean flatZ = Math.abs(z1 - z0) < 0.002F;
-        // Deterministic tiny bias per cube instance prevents Z-fighting on overlapping layered planes
         float bias = cube.depthBias;
 
         PoseStack.Pose pose = ps.last();
         Matrix4f mat = pose.pose();
 
         for (Face face : cube.faces) {
-            if (face.texIdx < 0 || face.texIdx >= this.textures.size()) continue;
+            if (face.texIdx < 0 || face.texIdx >= texList.size()) continue;
             if (Math.abs(face.u1 - face.u0) < 0.001F || Math.abs(face.v1 - face.v0) < 0.001F) continue;
 
             // Both RenderTypes are NO_CULL (double-sided); drawing both faces of a flat plane causes severe Z-fighting!
@@ -208,12 +231,17 @@ public final class BbModel {
             if (flatY && face.dir != Dir.UP) continue;
             if (flatZ && face.dir != Dir.SOUTH) continue;
 
-            TexEntry tex = this.textures.get(face.texIdx);
-            ResourceLocation loc = glowPass ? tex.glowLoc : tex.opaqueLoc;
+            TexEntry tex = texList.get(face.texIdx);
+            int frameIdx = 0;
+            if (tex.frameCount > 1) {
+                frameIdx = ((int) Math.floor(rawTimeSec * 20.0F / tex.frameTimeTicks)) % tex.frameCount;
+                if (frameIdx < 0) frameIdx += tex.frameCount;
+            }
+            ResourceLocation loc = glowPass ? tex.glowFrames[frameIdx] : tex.opaqueFrames[frameIdx];
             if (loc == null) continue;
 
             RenderType rt = glowPass
-                    ? RenderType.entityTranslucentEmissive(loc)
+                    ? BbRenderTypes.additiveGlow(loc)
                     : RenderType.entityCutoutNoCull(loc);
             VertexConsumer vc = buffer.getBuffer(rt);
 
@@ -230,12 +258,12 @@ public final class BbModel {
             };
 
             switch (face.dir) {
-                case NORTH -> quad(vc, mat, pose, x1, y1, z0 - bias, x0, y1, z0 - bias, x0, y0, z0 - bias, x1, y0, z0 - bias, uvs, 0, 0, -1);
-                case SOUTH -> quad(vc, mat, pose, x0, y1, z1 + bias, x1, y1, z1 + bias, x1, y0, z1 + bias, x0, y0, z1 + bias, uvs, 0, 0, 1);
-                case WEST  -> quad(vc, mat, pose, x0 - bias, y1, z0, x0 - bias, y1, z1, x0 - bias, y0, z1, x0 - bias, y0, z0, uvs, -1, 0, 0);
-                case EAST  -> quad(vc, mat, pose, x1 + bias, y1, z1, x1 + bias, y1, z0, x1 + bias, y0, z0, x1 + bias, y0, z1, uvs, 1, 0, 0);
-                case UP    -> quad(vc, mat, pose, x0, y1 + bias, z0, x1, y1 + bias, z0, x1, y1 + bias, z1, x0, y1 + bias, z1, uvs, 0, 1, 0);
-                case DOWN  -> quad(vc, mat, pose, x0, y0 - bias, z1, x1, y0 - bias, z1, x1, y0 - bias, z0, x0, y0 - bias, z0, uvs, 0, -1, 0);
+                case NORTH -> quad(vc, mat, pose, x1, y1, z0 - bias, x0, y1, z0 - bias, x0, y0, z0 - bias, x1, y0, z0 - bias, uvs, 0, 0, -1, rgb, alpha);
+                case SOUTH -> quad(vc, mat, pose, x0, y1, z1 + bias, x1, y1, z1 + bias, x1, y0, z1 + bias, x0, y0, z1 + bias, uvs, 0, 0, 1, rgb, alpha);
+                case WEST  -> quad(vc, mat, pose, x0 - bias, y1, z0, x0 - bias, y1, z1, x0 - bias, y0, z1, x0 - bias, y0, z0, uvs, -1, 0, 0, rgb, alpha);
+                case EAST  -> quad(vc, mat, pose, x1 + bias, y1, z1, x1 + bias, y1, z0, x1 + bias, y0, z0, x1 + bias, y0, z1, uvs, 1, 0, 0, rgb, alpha);
+                case UP    -> quad(vc, mat, pose, x0, y1 + bias, z0, x1, y1 + bias, z0, x1, y1 + bias, z1, x0, y1 + bias, z1, uvs, 0, 1, 0, rgb, alpha);
+                case DOWN  -> quad(vc, mat, pose, x0, y0 - bias, z1, x1, y0 - bias, z1, x1, y0 - bias, z0, x0, y0 - bias, z0, uvs, 0, -1, 0, rgb, alpha);
             }
         }
         ps.popPose();
@@ -246,12 +274,12 @@ public final class BbModel {
                              float x1, float y1, float z1,
                              float x2, float y2, float z2,
                              float x3, float y3, float z3,
-                             float[][] uvs, float nx, float ny, float nz) {
+                             float[][] uvs, float nx, float ny, float nz, int rgb, int alpha) {
         Vector3f n = pose.transformNormal(nx, ny, nz, new Vector3f());
-        vc.addVertex(mat, x0, y0, z0).setColor(255, 255, 255, 255).setUv(uvs[0][0], uvs[0][1]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(n.x, n.y, n.z);
-        vc.addVertex(mat, x1, y1, z1).setColor(255, 255, 255, 255).setUv(uvs[1][0], uvs[1][1]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(n.x, n.y, n.z);
-        vc.addVertex(mat, x2, y2, z2).setColor(255, 255, 255, 255).setUv(uvs[2][0], uvs[2][1]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(n.x, n.y, n.z);
-        vc.addVertex(mat, x3, y3, z3).setColor(255, 255, 255, 255).setUv(uvs[3][0], uvs[3][1]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(n.x, n.y, n.z);
+        vc.addVertex(mat, x0, y0, z0).setColor(rgb, rgb, rgb, alpha).setUv(uvs[0][0], uvs[0][1]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(n.x, n.y, n.z);
+        vc.addVertex(mat, x1, y1, z1).setColor(rgb, rgb, rgb, alpha).setUv(uvs[1][0], uvs[1][1]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(n.x, n.y, n.z);
+        vc.addVertex(mat, x2, y2, z2).setColor(rgb, rgb, rgb, alpha).setUv(uvs[2][0], uvs[2][1]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(n.x, n.y, n.z);
+        vc.addVertex(mat, x3, y3, z3).setColor(rgb, rgb, rgb, alpha).setUv(uvs[3][0], uvs[3][1]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(n.x, n.y, n.z);
     }
 
     /** Supports `step`, `linear`, and smooth `catmullrom` spline interpolation. */
@@ -298,7 +326,58 @@ public final class BbModel {
                 + (-p0 + 3.0F * p1 - 3.0F * p2 + p3) * t3);
     }
 
-    // ==================== LOADER (v4 + v5.0) ====================
+    // ==================== CUSTOM ADDITIVE GLOW RENDERTYPE ====================
+
+    private static final class BbRenderTypes extends RenderType {
+        private BbRenderTypes(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize,
+                              boolean affectsCrumbling, boolean sortOnUpload, Runnable setup, Runnable clear) {
+            super(name, format, mode, bufferSize, affectsCrumbling, sortOnUpload, setup, clear);
+        }
+
+        private static final TransparencyStateShard BB_ADDITIVE = new TransparencyStateShard(
+                "bbmodel_additive_glow",
+                () -> {
+                    RenderSystem.enableBlend();
+                    RenderSystem.blendFuncSeparate(
+                            GlStateManager.SourceFactor.SRC_ALPHA,
+                            GlStateManager.DestFactor.ONE,
+                            GlStateManager.SourceFactor.ONE,
+                            GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA
+                    );
+                },
+                () -> {
+                    RenderSystem.disableBlend();
+                    RenderSystem.defaultBlendFunc();
+                }
+        );
+
+        private static final Function<ResourceLocation, RenderType> ADDITIVE_GLOW = Util.memoize(loc ->
+                RenderType.create(
+                        EpicFightMod.prefix("bbmodel_additive_glow"),
+                        DefaultVertexFormat.NEW_ENTITY,
+                        VertexFormat.Mode.QUADS,
+                        256,
+                        false,
+                        true,
+                        CompositeState.builder()
+                                .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
+                                .setTextureState(new TextureStateShard(loc, false, false))
+                                .setTransparencyState(BB_ADDITIVE)
+                                .setWriteMaskState(COLOR_WRITE)
+                                .setCullState(NO_CULL)
+                                .setDepthTestState(LEQUAL_DEPTH_TEST)
+                                .setLightmapState(LIGHTMAP)
+                                .setOverlayState(OVERLAY)
+                                .createCompositeState(false)
+                )
+        );
+
+        static RenderType additiveGlow(ResourceLocation loc) {
+            return ADDITIVE_GLOW.apply(loc);
+        }
+    }
+
+    // ==================== LOADER (v4 + v5.0 + SPRITE-SHEETS) ====================
 
     private static BbModel load(ResourceLocation location) {
         try {
@@ -317,7 +396,7 @@ public final class BbModel {
                 defaultUvH = Math.max(1.0F, getFloat(res, "height", 16.0F));
             }
 
-            // 1. Load textures & split into opaque (depthWrite=true) + glow (soft alpha) layers
+            // 1. Load textures, auto-slice vertical animated sprite-sheets, and split into opaque + additive emissive glow layers
             List<TexEntry> texEntries = new ArrayList<>();
             if (root.has("textures") && root.get("textures").isJsonArray()) {
                 JsonArray tArr = root.getAsJsonArray("textures");
@@ -332,51 +411,83 @@ public final class BbModel {
                         NativeImage full = NativeImage.read(new ByteArrayInputStream(bytes));
                         int w = full.getWidth();
                         int h = full.getHeight();
-                        NativeImage opaqueImg = new NativeImage(w, h, false);
-                        NativeImage glowImg = new NativeImage(w, h, false);
-                        boolean hasOpaque = false;
-                        boolean hasGlow = false;
-                        for (int y = 0; y < h; y++) {
-                            for (int x = 0; x < w; x++) {
-                                int abgr = full.getPixelRGBA(x, y);
-                                int a = (abgr >>> 24) & 0xFF;
-                                if (a >= 245) {
-                                    opaqueImg.setPixelRGBA(x, y, abgr);
-                                    glowImg.setPixelRGBA(x, y, 0);
-                                    hasOpaque = true;
-                                } else if (a > 0) {
-                                    opaqueImg.setPixelRGBA(x, y, 0);
-                                    glowImg.setPixelRGBA(x, y, abgr);
-                                    hasGlow = true;
-                                } else {
-                                    opaqueImg.setPixelRGBA(x, y, 0);
-                                    glowImg.setPixelRGBA(x, y, 0);
+                        int frameCount = (h > w && h % w == 0) ? (h / w) : 1;
+                        int frameH = h / frameCount;
+                        // Match .mcmeta frametime=2 ticks (10 fps) for smooth readable sprite-sheet animation
+                        int frameTimeTicks = frameCount > 1 ? Math.max(2, (int) getFloat(tobj, "frame_time", 2.0F)) : 1;
+
+                        ResourceLocation[] opaqueFrames = new ResourceLocation[frameCount];
+                        ResourceLocation[] glowFrames = new ResourceLocation[frameCount];
+
+                        for (int f = 0; f < frameCount; f++) {
+                            int yStart = f * frameH;
+                            NativeImage opaqueImg = new NativeImage(w, frameH, false);
+                            NativeImage glowImg = new NativeImage(w, frameH, false);
+                            boolean hasOpaque = false;
+                            boolean hasGlow = false;
+
+                            for (int y = 0; y < frameH; y++) {
+                                for (int x = 0; x < w; x++) {
+                                    int abgr = full.getPixelRGBA(x, yStart + y);
+                                    int a = (abgr >>> 24) & 0xFF;
+                                    if (a == 0) {
+                                        opaqueImg.setPixelRGBA(x, y, 0);
+                                        glowImg.setPixelRGBA(x, y, 0);
+                                        continue;
+                                    }
+                                    int r = abgr & 0xFF;
+                                    int g = (abgr >>> 8) & 0xFF;
+                                    int b = (abgr >>> 16) & 0xFF;
+                                    int maxC = Math.max(r, Math.max(g, b));
+
+                                    if (a >= 245) {
+                                        opaqueImg.setPixelRGBA(x, y, abgr);
+                                        hasOpaque = true;
+                                        // Bright emissive core pixels also emit a clean additive halo
+                                        if (maxC >= 185) {
+                                            int boostA = Math.min(125, (maxC - 160) * 2);
+                                            int glowPx = (boostA << 24) | (abgr & 0x00FFFFFF);
+                                            glowImg.setPixelRGBA(x, y, glowPx);
+                                            hasGlow = true;
+                                        } else {
+                                            glowImg.setPixelRGBA(x, y, 0);
+                                        }
+                                    } else {
+                                        // Semi-transparent VFX trail / aura goes to additive glow layer (boost alpha slightly for vividness)
+                                        opaqueImg.setPixelRGBA(x, y, 0);
+                                        int boostA = Math.min(255, (int) (a * 1.35F));
+                                        int glowPx = (boostA << 24) | (abgr & 0x00FFFFFF);
+                                        glowImg.setPixelRGBA(x, y, glowPx);
+                                        hasGlow = true;
+                                    }
                                 }
+                            }
+
+                            if (hasOpaque) {
+                                ResourceLocation opLoc = EpicFightMod.identifier("bbmodel_tex/" + safePath + "_" + i + "_f" + f + "_op");
+                                Minecraft.getInstance().getTextureManager().register(opLoc, new DynamicTexture(opaqueImg));
+                                opaqueFrames[f] = opLoc;
+                            } else {
+                                opaqueImg.close();
+                            }
+                            if (hasGlow) {
+                                ResourceLocation glLoc = EpicFightMod.identifier("bbmodel_tex/" + safePath + "_" + i + "_f" + f + "_gl");
+                                Minecraft.getInstance().getTextureManager().register(glLoc, new DynamicTexture(glowImg));
+                                glowFrames[f] = glLoc;
+                            } else {
+                                glowImg.close();
                             }
                         }
                         full.close();
-                        ResourceLocation opaqueLoc = null;
-                        ResourceLocation glowLoc = null;
-                        if (hasOpaque) {
-                            opaqueLoc = EpicFightMod.identifier("bbmodel_tex/" + safePath + "_" + i + "_op");
-                            Minecraft.getInstance().getTextureManager().register(opaqueLoc, new DynamicTexture(opaqueImg));
-                        } else {
-                            opaqueImg.close();
-                        }
-                        if (hasGlow) {
-                            glowLoc = EpicFightMod.identifier("bbmodel_tex/" + safePath + "_" + i + "_gl");
-                            Minecraft.getInstance().getTextureManager().register(glowLoc, new DynamicTexture(glowImg));
-                        } else {
-                            glowImg.close();
-                        }
-                        texEntries.add(new TexEntry(opaqueLoc, glowLoc, uvW, uvH));
+                        texEntries.add(new TexEntry(opaqueFrames, glowFrames, frameCount, frameTimeTicks, uvW, uvH));
                     } else {
-                        texEntries.add(new TexEntry(EpicFightMod.identifier("textures/common/white.png"), null, uvW, uvH));
+                        ResourceLocation white = EpicFightMod.identifier("textures/common/white.png");
+                        texEntries.add(new TexEntry(new ResourceLocation[]{white}, new ResourceLocation[]{null}, 1, 1, uvW, uvH));
                     }
                 }
             }
 
-            // 2. Read Blockbench v5.0 top-level `groups[]` metadata (CRITICAL for origins/rotations/names!)
+            // 2. Read Blockbench v5.0 top-level `groups[]` metadata
             Map<String, GroupMeta> groupMap = new HashMap<>();
             if (root.has("groups") && root.get("groups").isJsonArray()) {
                 for (JsonElement ge : root.getAsJsonArray("groups")) {
@@ -425,7 +536,7 @@ public final class BbModel {
                                     fobj.has("rotation") ? fobj.get("rotation").getAsInt() : 0));
                         }
                     }
-                    float bias = (cubeCounter++ % 32) * 0.00045F;
+                    float bias = (cubeCounter++ % 32) * 0.0005F;
                     cubes.put(uuid, new Cube(from, to, origin, rot, visible, bias, faces));
                 }
             }
@@ -508,7 +619,6 @@ public final class BbModel {
     private static Node parseNode(JsonObject obj, Map<String, GroupMeta> groupMap) {
         String uuid = obj.has("uuid") ? obj.get("uuid").getAsString() : "";
         GroupMeta meta = groupMap.get(uuid);
-        // Prefer v5.0 `groups[]` metadata, fall back to v4 inline outliner fields
         String name = (meta != null && !meta.name.isEmpty()) ? meta.name : (obj.has("name") ? obj.get("name").getAsString() : "");
         float[] origin = (meta != null) ? meta.origin : (obj.has("origin") ? getVec3(obj, "origin", 0.0F) : new float[]{0, 0, 0});
         float[] rot = (meta != null) ? meta.rotation : (obj.has("rotation") ? getVec3(obj, "rotation", 0.0F) : new float[]{0, 0, 0});
@@ -557,7 +667,8 @@ public final class BbModel {
         };
     }
 
-    private record TexEntry(ResourceLocation opaqueLoc, ResourceLocation glowLoc, float uvW, float uvH) {}
+    private record TexEntry(ResourceLocation[] opaqueFrames, ResourceLocation[] glowFrames,
+                            int frameCount, int frameTimeTicks, float uvW, float uvH) {}
 
     private record GroupMeta(String name, float[] origin, float[] rotation, boolean visible) {}
 
