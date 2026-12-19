@@ -3,10 +3,13 @@ package yesman.epicfight.client.gui.screen;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -14,6 +17,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import yesman.epicfight.client.gui.RpgGuiTheme;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
 import yesman.epicfight.network.client.CPSetSkinTone;
@@ -42,7 +46,7 @@ public class CharacterCreationScreen extends Screen {
     private static final int PANEL_MARGIN = 12;
 
     private static final int RACE_CELL_W = 40;
-    private static final int RACE_CELL_H = 30;
+    private static final int RACE_CELL_H = 32;
     private static final int RACE_GAP = 6;
     private static final int HUMAN_SWATCH = 20;
     private static final int HUMAN_SWATCH_GAP = 6;
@@ -50,6 +54,13 @@ public class CharacterCreationScreen extends Screen {
     private static final int HEAD_BOX_H = 38;
     private static final int SWATCH_SIZE = 15;
     private static final int SWATCH_GAP = 3;
+    private static final int CLOSE_SIZE = 18;
+
+    private static final int COLOR_TITLE = 0xFFF2D69A;
+    private static final int COLOR_LABEL = 0xFFD9C7B4;
+    private static final int COLOR_MUTED = 0xFFB09E8B;
+    private static final int COLOR_SELECTED = 0xFFF2C94C;
+    private static final int COLOR_BORDER_DARK = 0xFF281E1A;
 
     private SkinTone selectedTone = SkinTone.NORMAL;
     private FaceStyle selectedFace = FaceStyle.FACE_01;
@@ -73,6 +84,10 @@ public class CharacterCreationScreen extends Screen {
     private RemotePlayer facePreviewEntity;
     private RemotePlayer hairPreviewEntity;
     private RemotePlayer beardPreviewEntity;
+
+    private final Button[] heightButtons = new Button[CharacterHeight.values().length];
+    private int closeBtnX;
+    private int closeBtnY;
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -113,6 +128,88 @@ public class CharacterCreationScreen extends Screen {
             this.beardPreviewEntity = makeDummy(mc, "epicfight_beard_preview");
             this.syncPreviewAppearances();
         }
+
+        this.buildVanillaButtons();
+    }
+
+    private void buildVanillaButtons() {
+        int lpX = leftPanelX();
+        int rpX = rightPanelX();
+        int pTop = panelTop();
+        int rCenter = rpX + RIGHT_PANEL_W / 2;
+
+        // Left panel: Height vanilla Minecraft Buttons
+        int raceGridY = pTop + 31;
+        int toneBarY = raceGridY + 4 * (RACE_CELL_H + RACE_GAP) + 14;
+        int heightY = toneBarY + HUMAN_SWATCH + 10;
+        CharacterHeight[] heights = CharacterHeight.values();
+        for (int i = 0; i < heights.length; i++) {
+            final CharacterHeight h = heights[i];
+            int bx = lpX + 10;
+            int by = heightY + 12 + i * 22;
+            int bw = LEFT_PANEL_W - 20;
+            String label = h.getDisplayName() + " (" + Math.round(h.getScale() * 100) + "%)";
+            Button btn = this.addRenderableWidget(
+                    Button.builder(Component.literal(label), b -> {
+                                this.selectedHeight = h;
+                                this.syncPreviewAppearances();
+                                this.updateHeightButtonStates();
+                            })
+                            .bounds(bx, by, bw, 20)
+                            .build()
+            );
+            this.heightButtons[i] = btn;
+        }
+        this.updateHeightButtonStates();
+
+        // Right panel: < > vanilla arrow Buttons for Face, Hair, Beard
+        int faceRowY = pTop + 24;
+        int hairRowY = pTop + 82;
+        int beardRowY = pTop + 140;
+
+        this.addRenderableWidget(Button.builder(Component.literal("<"), b -> { this.selectedFace = this.selectedFace.prev(); this.syncPreviewAppearances(); }).bounds(rCenter - 52, faceRowY + 18, 20, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal(">"), b -> { this.selectedFace = this.selectedFace.next(); this.syncPreviewAppearances(); }).bounds(rCenter + 32, faceRowY + 18, 20, 20).build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("<"), b -> { this.selectedHair = this.selectedHair.prev(); this.syncPreviewAppearances(); }).bounds(rCenter - 52, hairRowY + 18, 20, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal(">"), b -> { this.selectedHair = this.selectedHair.next(); this.syncPreviewAppearances(); }).bounds(rCenter + 32, hairRowY + 18, 20, 20).build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("<"), b -> { this.selectedFacialHair = this.selectedFacialHair.prev(); this.syncPreviewAppearances(); }).bounds(rCenter - 52, beardRowY + 18, 20, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal(">"), b -> { this.selectedFacialHair = this.selectedFacialHair.next(); this.syncPreviewAppearances(); }).bounds(rCenter + 32, beardRowY + 18, 20, 20).build());
+
+        // Bottom center: Random, Confirm, Reset Camera vanilla Buttons
+        int stageLeft = lpX + LEFT_PANEL_W;
+        int stageRight = rpX;
+        int stageCenter = (stageLeft + stageRight) / 2;
+        int randomW = 72;
+        int confirmW = 104;
+        int resetW = 24;
+        int btnGap = 6;
+        int totalW = randomW + btnGap + confirmW + btnGap + resetW;
+        int startX = stageCenter - totalW / 2;
+        int confirmY = this.height - 32;
+
+        this.addRenderableWidget(Button.builder(Component.literal("Random"), b -> this.randomizeAppearance()).bounds(startX, confirmY, randomW, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Confirm"), b -> this.confirmAndClose()).bounds(startX + randomW + btnGap, confirmY, confirmW, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("R"), b -> {
+            this.previewYaw = 180.0F;
+            this.previewPitch = 0.0F;
+            this.previewZoom = 1.0F;
+        }).bounds(startX + randomW + btnGap + confirmW + btnGap, confirmY, resetW, 20).build());
+    }
+
+    private void updateHeightButtonStates() {
+        CharacterRace activeRace = CharacterRace.fromSkinTone(this.selectedTone);
+        CharacterHeight lockedH = activeRace.getLockedHeight();
+        CharacterHeight[] heights = CharacterHeight.values();
+        for (int i = 0; i < heights.length; i++) {
+            Button btn = this.heightButtons[i];
+            if (btn == null) continue;
+            CharacterHeight h = heights[i];
+            boolean disabled = lockedH != null && h != lockedH;
+            btn.active = !disabled;
+            String base = h.getDisplayName() + " (" + Math.round(h.getScale() * 100) + "%)";
+            btn.setMessage(Component.literal(h == this.selectedHeight ? "▸ " + base : base));
+        }
     }
 
     private static RemotePlayer makeDummy(Minecraft mc, String key) {
@@ -135,15 +232,12 @@ public class CharacterCreationScreen extends Screen {
             PlayerCharacterData.updateClient(this.heroEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, this.selectedFacialHair, this.selectedHeight, true, false);
         }
         if (this.facePreviewEntity != null) {
-            // Clean head showing ONLY the face clearly
             PlayerCharacterData.updateClient(this.facePreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, HairStyle.NONE, this.selectedHairColor, FacialHairStyle.NONE, CharacterHeight.MEDIUM, true, false);
         }
         if (this.hairPreviewEntity != null) {
-            // Clean head showing ONLY the hair + hair color
             PlayerCharacterData.updateClient(this.hairPreviewEntity.getUUID(), this.selectedTone, FaceStyle.NONE, EyeColor.BLACK, this.selectedHair, this.selectedHairColor, FacialHairStyle.NONE, CharacterHeight.MEDIUM, true, false);
         }
         if (this.beardPreviewEntity != null) {
-            // Clean head showing ONLY the beard + hair color
             PlayerCharacterData.updateClient(this.beardPreviewEntity.getUUID(), this.selectedTone, this.selectedFace, EyeColor.BLACK, HairStyle.NONE, this.selectedHairColor, this.selectedFacialHair, CharacterHeight.MEDIUM, true, false);
         }
     }
@@ -175,13 +269,24 @@ public class CharacterCreationScreen extends Screen {
     }
 
     private int panelBottom() {
-        return this.height - 16;
+        return this.height - 14;
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // Let vanilla Minecraft Button widgets handle clicks first!
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
         if (button != 0) {
-            return super.mouseClicked(mouseX, mouseY, button);
+            return false;
+        }
+
+        // Top-right close icon (only shown when re-customizing via Appearance Ticket)
+        if (PlayerCharacterData.isClientCustomized() && inside(mouseX, mouseY, this.closeBtnX, this.closeBtnY, CLOSE_SIZE, CLOSE_SIZE)) {
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.6F));
+            this.onClose();
+            return true;
         }
 
         int lpX = leftPanelX();
@@ -206,11 +311,13 @@ public class CharacterCreationScreen extends Screen {
                 }
                 this.selectedHeight = clicked.resolveHeight(this.selectedHeight);
                 this.syncPreviewAppearances();
+                this.updateHeightButtonStates();
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.55F));
                 return true;
             }
         }
 
-        // --- LEFT PANEL: Human Base Skin Tones (only when Human is selected) ---
+        // --- LEFT PANEL: Human Base Skin Tones ---
         int toneBarY = raceGridY + 4 * (RACE_CELL_H + RACE_GAP) + 14;
         if (activeRace.hasMultipleTones()) {
             List<SkinTone> humanTones = activeRace.getSkinTones();
@@ -221,40 +328,14 @@ public class CharacterCreationScreen extends Screen {
                 if (inside(mouseX, mouseY, sx, toneBarY, HUMAN_SWATCH, HUMAN_SWATCH)) {
                     this.selectedTone = humanTones.get(i);
                     this.syncPreviewAppearances();
+                    Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.05F, 0.5F));
                     return true;
                 }
             }
         }
-
-        // --- LEFT PANEL: Height buttons (disabled when race locks height) ---
-        int heightY = toneBarY + HUMAN_SWATCH + 22;
-        if (activeRace.getLockedHeight() == null) {
-            CharacterHeight[] heights = CharacterHeight.values();
-            for (int i = 0; i < heights.length; i++) {
-                int bx = lpX + 12;
-                int by = heightY + i * 22;
-                if (inside(mouseX, mouseY, bx, by, LEFT_PANEL_W - 24, 18)) {
-                    this.selectedHeight = heights[i];
-                    this.syncPreviewAppearances();
-                    return true;
-                }
-            }
-        }
-
-        // --- RIGHT PANEL: Visual Head-Preview < > selectors ---
-        int rCenter = rpX + RIGHT_PANEL_W / 2;
-        int faceRowY = pTop + 24;
-        int hairRowY = pTop + 82;
-        int beardRowY = pTop + 140;
-
-        if (hitArrow(mouseX, mouseY, rCenter - 52, faceRowY + 10)) { this.selectedFace = this.selectedFace.prev(); this.syncPreviewAppearances(); return true; }
-        if (hitArrow(mouseX, mouseY, rCenter + 34, faceRowY + 10)) { this.selectedFace = this.selectedFace.next(); this.syncPreviewAppearances(); return true; }
-        if (hitArrow(mouseX, mouseY, rCenter - 52, hairRowY + 10)) { this.selectedHair = this.selectedHair.prev(); this.syncPreviewAppearances(); return true; }
-        if (hitArrow(mouseX, mouseY, rCenter + 34, hairRowY + 10)) { this.selectedHair = this.selectedHair.next(); this.syncPreviewAppearances(); return true; }
-        if (hitArrow(mouseX, mouseY, rCenter - 52, beardRowY + 10)) { this.selectedFacialHair = this.selectedFacialHair.prev(); this.syncPreviewAppearances(); return true; }
-        if (hitArrow(mouseX, mouseY, rCenter + 34, beardRowY + 10)) { this.selectedFacialHair = this.selectedFacialHair.next(); this.syncPreviewAppearances(); return true; }
 
         // --- RIGHT PANEL: Hair / Beard Color 2x7 Swatches ---
+        int rCenter = rpX + RIGHT_PANEL_W / 2;
         HairColor[] colors = HairColor.values();
         int swW = 7 * SWATCH_SIZE + 6 * SWATCH_GAP;
         int swX = rCenter - swW / 2;
@@ -267,46 +348,20 @@ public class CharacterCreationScreen extends Screen {
             if (inside(mouseX, mouseY, sx, sy, SWATCH_SIZE, SWATCH_SIZE)) {
                 this.selectedHairColor = colors[i];
                 this.syncPreviewAppearances();
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.05F, 0.5F));
                 return true;
             }
         }
 
-        // --- BOTTOM CENTER: Random, Confirm & Reset View buttons ---
+        // --- CENTER STAGE: Start drag to rotate ---
         int stageLeft = lpX + LEFT_PANEL_W;
         int stageRight = rpX;
-        int stageCenter = (stageLeft + stageRight) / 2;
-        int confirmW = 100;
-        int randomW = 70;
-        int resetW = 22;
-        int btnGap = 6;
-        int totalW = randomW + btnGap + confirmW + btnGap + resetW;
-        int startX = stageCenter - totalW / 2;
-        int confirmY = this.height - 34;
-        int confirmH = 22;
-        if (inside(mouseX, mouseY, startX, confirmY, randomW, confirmH)) {
-            this.randomizeAppearance();
-            return true;
-        }
-        int confirmX = startX + randomW + btnGap;
-        if (inside(mouseX, mouseY, confirmX, confirmY, confirmW, confirmH)) {
-            this.confirmAndClose();
-            return true;
-        }
-        int resetX = confirmX + confirmW + btnGap;
-        if (inside(mouseX, mouseY, resetX, confirmY, resetW, confirmH)) {
-            this.previewYaw = 180.0F;
-            this.previewPitch = 0.0F;
-            this.previewZoom = 1.0F;
-            return true;
-        }
-
-        // --- CENTER STAGE: Start drag to rotate ---
         if (mouseX > stageLeft && mouseX < stageRight) {
             this.draggingPreview = true;
             return true;
         }
 
-        return super.mouseClicked(mouseX, mouseY, button);
+        return false;
     }
 
     @Override
@@ -350,6 +405,7 @@ public class CharacterCreationScreen extends Screen {
         this.selectedHairColor = colors[this.random.nextInt(colors.length)];
         this.selectedHeight = race.resolveHeight(heights[this.random.nextInt(heights.length)]);
         this.syncPreviewAppearances();
+        this.updateHeightButtonStates();
     }
 
     private void confirmAndClose() {
@@ -379,13 +435,11 @@ public class CharacterCreationScreen extends Screen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // Smooth lerp camera zoom (0.6 = wide forest clearing, 1.0 = default campfire framing, 2.5 = close-up face)
         this.smoothZoom = Mth.lerp(0.14F, this.smoothZoom, this.previewZoom);
         float zoomProgress = Mth.clamp((this.smoothZoom - 1.0F) / 1.5F, -0.26F, 1.0F);
         float heightScale = (float) this.selectedHeight.getScale();
 
-        // 1. Render isolated client-only 3D campfire forest diorama + hero standing beside the fire!
-        // Camera looks from +Z toward -Z, so sceneYaw=0 faces the player straight toward the camera.
+        // 1. Render isolated 3D campfire diorama behind the RPG panels
         float sceneYaw = this.previewYaw - 180.0F;
         this.campfireScene.render(guiGraphics, this.width, this.height, this.heroEntity, sceneYaw, this.previewPitch, heightScale, zoomProgress);
 
@@ -397,16 +451,21 @@ public class CharacterCreationScreen extends Screen {
         int stageRight = rpX;
         int stageCenter = (stageLeft + stageRight) / 2;
 
-        // Top translucent dark-glass title bar
-        guiGraphics.fill(0, 0, this.width, 24, 0xC007090F);
-        guiGraphics.fill(0, 24, this.width, 25, 0xAA3A4256);
-        guiGraphics.drawCenteredString(this.font, "CHARACTER CREATION", this.width / 2, 8, 0xFFE6C200);
+        // 2. Top bar using the sliced resource-pack espresso panel
+        RpgGuiTheme.drawPanel(guiGraphics, -2, -2, this.width + 4, 26);
+        guiGraphics.drawCenteredString(this.font, "CHARACTER CREATION", this.width / 2, 8, COLOR_TITLE);
 
-        // 3. LEFT PANEL: Race (2x4) + Human Base Skin Tone + Height (Short / Medium / Tall)
-        drawPanel(guiGraphics, lpX, pTop, LEFT_PANEL_W, pBot - pTop, "RACE & BODY");
+        if (PlayerCharacterData.isClientCustomized()) {
+            this.closeBtnX = this.width - CLOSE_SIZE - 4;
+            this.closeBtnY = 3;
+            RpgGuiTheme.drawCloseIcon(guiGraphics, this.closeBtnX, this.closeBtnY, CLOSE_SIZE);
+        }
+
+        // 3. LEFT PANEL: Race (2x4) + Human Skin Tone + Height
+        drawRpgPanel(guiGraphics, lpX, pTop, LEFT_PANEL_W, pBot - pTop, "RACE & BODY");
         CharacterRace activeRace = CharacterRace.fromSkinTone(this.selectedTone);
 
-        guiGraphics.drawCenteredString(this.font, "RACE: " + activeRace.getDisplayName().toUpperCase(), lpX + LEFT_PANEL_W / 2, pTop + 19, 0xFFE6C200);
+        guiGraphics.drawCenteredString(this.font, "RACE: " + activeRace.getDisplayName().toUpperCase(), lpX + LEFT_PANEL_W / 2, pTop + 19, COLOR_TITLE);
         int raceGridW = 2 * RACE_CELL_W + RACE_GAP;
         int raceGridX = lpX + (LEFT_PANEL_W - raceGridW) / 2;
         int raceGridY = pTop + 31;
@@ -423,19 +482,21 @@ public class CharacterCreationScreen extends Screen {
             if (hovered) hoveredRace = race;
 
             boolean selected = race == activeRace;
-            guiGraphics.fill(bx, by, bx + RACE_CELL_W, by + RACE_CELL_H, selected ? 0xFF1F2738 : 0xFF0D1017);
-            guiGraphics.renderOutline(bx, by, RACE_CELL_W, RACE_CELL_H, selected ? 0xFFE6C200 : (hovered ? 0xFFFFFFFF : 0xFF3A4254));
+            RpgGuiTheme.drawSlot(guiGraphics, bx, by, RACE_CELL_W, RACE_CELL_H);
+            if (selected || hovered) {
+                guiGraphics.renderOutline(bx, by, RACE_CELL_W, RACE_CELL_H, selected ? COLOR_SELECTED : 0xFFFFFFFF);
+            }
 
             RemotePlayer dummy = this.racePreviewEntities.get(race);
             if (dummy != null) {
-                renderHeadPreview(guiGraphics, bx + 1, by + 1, RACE_CELL_W - 2, RACE_CELL_H - 2, 18.0F, dummy);
+                renderHeadPreview(guiGraphics, bx + 2, by + 2, RACE_CELL_W - 4, RACE_CELL_H - 4, 18.0F, dummy);
             }
         }
 
         int toneBarLabelY = raceGridY + 4 * (RACE_CELL_H + RACE_GAP) + 3;
         int toneBarY = toneBarLabelY + 11;
         if (activeRace.hasMultipleTones()) {
-            drawScaledCenteredString(guiGraphics, "BASE SKIN TONE", lpX + LEFT_PANEL_W / 2, toneBarLabelY, 0xFFAAB4C8, 0.72F);
+            drawScaledCenteredString(guiGraphics, "BASE SKIN TONE", lpX + LEFT_PANEL_W / 2, toneBarLabelY, COLOR_LABEL, 0.72F);
             List<SkinTone> humanTones = activeRace.getSkinTones();
             int totalSwW = humanTones.size() * HUMAN_SWATCH + (humanTones.size() - 1) * HUMAN_SWATCH_GAP;
             int swStartX = lpX + (LEFT_PANEL_W - totalSwW) / 2;
@@ -445,38 +506,24 @@ public class CharacterCreationScreen extends Screen {
                 boolean hovered = inside(mouseX, mouseY, sx, toneBarY, HUMAN_SWATCH, HUMAN_SWATCH);
                 if (hovered) hoveredHumanTone = ht;
                 int rgb = (0xFF << 24) | (ht.getTargetR() << 16) | (ht.getTargetG() << 8) | ht.getTargetB();
-                guiGraphics.fill(sx, toneBarY, sx + HUMAN_SWATCH, toneBarY + HUMAN_SWATCH, rgb);
-                guiGraphics.renderOutline(sx, toneBarY, HUMAN_SWATCH, HUMAN_SWATCH, ht == this.selectedTone ? 0xFFE6C200 : (hovered ? 0xFFFFFFFF : 0xFF3A4254));
+                RpgGuiTheme.drawSlot(guiGraphics, sx - 1, toneBarY - 1, HUMAN_SWATCH + 2);
+                guiGraphics.fill(sx + 1, toneBarY + 1, sx + HUMAN_SWATCH - 1, toneBarY + HUMAN_SWATCH - 1, rgb);
+                if (ht == this.selectedTone || hovered) {
+                    guiGraphics.renderOutline(sx - 1, toneBarY - 1, HUMAN_SWATCH + 2, HUMAN_SWATCH + 2, ht == this.selectedTone ? COLOR_SELECTED : 0xFFFFFFFF);
+                }
             }
         } else {
-            drawScaledCenteredString(guiGraphics, "RACIAL TRAIT (LOCKED)", lpX + LEFT_PANEL_W / 2, toneBarLabelY, 0xFF8C97B2, 0.68F);
+            drawScaledCenteredString(guiGraphics, "RACIAL TRAIT (LOCKED)", lpX + LEFT_PANEL_W / 2, toneBarLabelY, COLOR_MUTED, 0.68F);
             String trait = activeRace.getHornsModel() != null ? "Demon Horns" : "Pointed Ears";
-            drawScaledCenteredString(guiGraphics, trait + " • " + this.selectedTone.getDisplayName(), lpX + LEFT_PANEL_W / 2, toneBarY + 5, 0xFFD8DFEE, 0.70F);
+            drawScaledCenteredString(guiGraphics, trait + " • " + this.selectedTone.getDisplayName(), lpX + LEFT_PANEL_W / 2, toneBarY + 5, COLOR_LABEL, 0.70F);
         }
 
         int heightY = toneBarY + HUMAN_SWATCH + 10;
         CharacterHeight lockedH = activeRace.getLockedHeight();
-        guiGraphics.drawCenteredString(this.font, lockedH != null ? "HEIGHT (LOCKED)" : "HEIGHT", lpX + LEFT_PANEL_W / 2, heightY, lockedH != null ? 0xFF8C97B2 : 0xFFAAB4C8);
-        CharacterHeight[] heights = CharacterHeight.values();
-        for (int i = 0; i < heights.length; i++) {
-            CharacterHeight h = heights[i];
-            int bx = lpX + 12;
-            int by = heightY + 12 + i * 22;
-            int bw = LEFT_PANEL_W - 24;
-            boolean disabled = lockedH != null && h != lockedH;
-            boolean hovered = !disabled && inside(mouseX, mouseY, bx, by, bw, 18);
-            boolean selected = h == this.selectedHeight;
-            int bg = disabled ? 0xFF0A0C12 : (selected ? 0xFF2B2412 : (hovered ? 0xFF1E2433 : 0xFF121620));
-            int border = disabled ? 0xFF222733 : (selected ? 0xFFE6C200 : (hovered ? 0xFF9AA6C0 : 0xFF363E4F));
-            int textCol = disabled ? 0xFF4A5368 : (selected ? 0xFFE6C200 : 0xFFD8DFEE);
-            guiGraphics.fill(bx, by, bx + bw, by + 18, bg);
-            guiGraphics.renderOutline(bx, by, bw, 18, border);
-            String label = h.getDisplayName() + " (" + Math.round(h.getScale() * 100) + "%)";
-            drawScaledCenteredString(guiGraphics, label, bx + bw / 2, by + 6, textCol, 0.78F);
-        }
+        guiGraphics.drawCenteredString(this.font, lockedH != null ? "HEIGHT (LOCKED)" : "HEIGHT", lpX + LEFT_PANEL_W / 2, heightY, lockedH != null ? COLOR_MUTED : COLOR_LABEL);
 
         // 4. RIGHT PANEL: Visual Head Previews for Face, Hair, Beard + Hair Color
-        drawPanel(guiGraphics, rpX, pTop, RIGHT_PANEL_W, pBot - pTop, "HEAD & STYLE");
+        drawRpgPanel(guiGraphics, rpX, pTop, RIGHT_PANEL_W, pBot - pTop, "HEAD & STYLE");
         int rCenter = rpX + RIGHT_PANEL_W / 2;
 
         Component hoveredTooltip = null;
@@ -500,7 +547,7 @@ public class CharacterCreationScreen extends Screen {
                 this.selectedFacialHair.getDisplayName(), this.beardPreviewEntity, mouseX, mouseY, hoveredTooltip);
 
         // Hair/Beard Color Swatches (2x7)
-        guiGraphics.drawCenteredString(this.font, "HAIR COLOR", rCenter, pTop + 195, 0xFFAAB4C8);
+        guiGraphics.drawCenteredString(this.font, "HAIR COLOR", rCenter, pTop + 195, COLOR_LABEL);
         HairColor[] colors = HairColor.values();
         int swW = 7 * SWATCH_SIZE + 6 * SWATCH_GAP;
         int swX = rCenter - swW / 2;
@@ -516,43 +563,14 @@ public class CharacterCreationScreen extends Screen {
                 hoveredTooltip = Component.literal("Color: " + c.getDisplayName());
             }
             guiGraphics.fill(sx, sy, sx + SWATCH_SIZE, sy + SWATCH_SIZE, c.getArgb());
-            guiGraphics.renderOutline(sx, sy, SWATCH_SIZE, SWATCH_SIZE, c == this.selectedHairColor ? 0xFFE6C200 : (hovered ? 0xFFFFFFFF : 0xFF3A4254));
+            guiGraphics.renderOutline(sx, sy, SWATCH_SIZE, SWATCH_SIZE, c == this.selectedHairColor ? COLOR_SELECTED : (hovered ? 0xFFFFFFFF : COLOR_BORDER_DARK));
         }
 
-        // 5. BOTTOM CENTER: Random + Confirm + Reset View + Control Hint
-        int confirmW = 100;
-        int randomW = 70;
-        int resetW = 22;
-        int btnGap = 6;
-        int totalW = randomW + btnGap + confirmW + btnGap + resetW;
-        int startX = stageCenter - totalW / 2;
-        int confirmH = 22;
-        int confirmY = this.height - 34;
+        // Control hint above vanilla bottom buttons
+        drawScaledCenteredString(guiGraphics, "Drag: Rotate  |  Scroll: Zoom (" + Math.round(this.previewZoom * 100) + "%)", stageCenter, this.height - 44, COLOR_LABEL, 0.75F);
 
-        boolean randomHover = inside(mouseX, mouseY, startX, confirmY, randomW, confirmH);
-        guiGraphics.fill(startX, confirmY, startX + randomW, confirmY + confirmH, randomHover ? 0xFF283750 : 0xFF161E2E);
-        guiGraphics.renderOutline(startX, confirmY, randomW, confirmH, randomHover ? 0xFF9AC5FF : 0xFF4B6288);
-        guiGraphics.drawCenteredString(this.font, "RANDOM", startX + randomW / 2, confirmY + 7, randomHover ? 0xFFFFFFFF : 0xFFBBD6FF);
-        if (randomHover) {
-            hoveredTooltip = Component.literal("Randomize Appearance");
-        }
-
-        int confirmX = startX + randomW + btnGap;
-        boolean confirmHover = inside(mouseX, mouseY, confirmX, confirmY, confirmW, confirmH);
-        guiGraphics.fill(confirmX, confirmY, confirmX + confirmW, confirmY + confirmH, confirmHover ? 0xFF4C3D12 : 0xFF31280E);
-        guiGraphics.renderOutline(confirmX, confirmY, confirmW, confirmH, confirmHover ? 0xFFFFE066 : 0xFFE6C200);
-        guiGraphics.drawCenteredString(this.font, "CONFIRM", confirmX + confirmW / 2, confirmY + 7, confirmHover ? 0xFFFFFFFF : 0xFFFFE066);
-
-        int resetX = confirmX + confirmW + btnGap;
-        boolean resetHover = inside(mouseX, mouseY, resetX, confirmY, resetW, confirmH);
-        guiGraphics.fill(resetX, confirmY, resetX + resetW, confirmY + confirmH, resetHover ? 0xFF283145 : 0xFF151924);
-        guiGraphics.renderOutline(resetX, confirmY, resetW, confirmH, resetHover ? 0xFFFFFFFF : 0xFF485269);
-        guiGraphics.drawCenteredString(this.font, "R", resetX + resetW / 2, confirmY + 7, 0xFFD8DFEE);
-        if (resetHover) {
-            hoveredTooltip = Component.literal("Reset Camera");
-        }
-
-        drawScaledCenteredString(guiGraphics, "Drag: Rotate  |  Scroll: Zoom (" + Math.round(this.previewZoom * 100) + "%)", stageCenter, this.height - 46, 0xFF7B87A2, 0.75F);
+        // 5. Render vanilla Minecraft Button widgets (auto-adapts to active resource pack!)
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
 
         if (hoveredTooltip != null) {
             guiGraphics.renderTooltip(this.font, hoveredTooltip, mouseX, mouseY);
@@ -560,22 +578,22 @@ public class CharacterCreationScreen extends Screen {
     }
 
     private Component drawHeadSelector(GuiGraphics guiGraphics, int rCenter, int topY, String title, String countLabel, String fullName, RemotePlayer entity, int mouseX, int mouseY, Component currentTooltip) {
-        drawScaledCenteredString(guiGraphics, title, rCenter, topY, 0xFFAAB4C8, 0.78F);
+        drawScaledCenteredString(guiGraphics, title, rCenter, topY, COLOR_LABEL, 0.78F);
 
         int boxLeft = rCenter - HEAD_BOX_W / 2;
         int boxTop = topY + 9;
-        drawArrowButton(guiGraphics, rCenter - 52, topY + 18, "<", mouseX, mouseY);
-        drawArrowButton(guiGraphics, rCenter + 34, topY + 18, ">", mouseX, mouseY);
-
         boolean boxHovered = inside(mouseX, mouseY, boxLeft, boxTop, HEAD_BOX_W, HEAD_BOX_H);
-        guiGraphics.fill(boxLeft, boxTop, boxLeft + HEAD_BOX_W, boxTop + HEAD_BOX_H, 0xFF0A0D14);
-        guiGraphics.renderOutline(boxLeft, boxTop, HEAD_BOX_W, HEAD_BOX_H, boxHovered ? 0xFFE6C200 : 0xFF424B60);
-
-        if (entity != null) {
-            renderHeadPreview(guiGraphics, boxLeft + 1, boxTop + 1, HEAD_BOX_W - 2, HEAD_BOX_H - 2, 30.0F, entity);
+        // Draw recessed inventory slot box using resource-pack slot texture
+        RpgGuiTheme.drawSlot(guiGraphics, boxLeft, boxTop, HEAD_BOX_W, HEAD_BOX_H);
+        if (boxHovered) {
+            guiGraphics.renderOutline(boxLeft, boxTop, HEAD_BOX_W, HEAD_BOX_H, COLOR_SELECTED);
         }
 
-        drawScaledCenteredString(guiGraphics, countLabel, rCenter, boxTop + HEAD_BOX_H + 2, 0xFF8C97B2, 0.68F);
+        if (entity != null) {
+            renderHeadPreview(guiGraphics, boxLeft + 2, boxTop + 2, HEAD_BOX_W - 4, HEAD_BOX_H - 4, 30.0F, entity);
+        }
+
+        drawScaledCenteredString(guiGraphics, countLabel, rCenter, boxTop + HEAD_BOX_H + 2, COLOR_MUTED, 0.68F);
 
         if (boxHovered) {
             return Component.literal(title + ": " + fullName);
@@ -583,15 +601,16 @@ public class CharacterCreationScreen extends Screen {
         return currentTooltip;
     }
 
-    private void drawPanel(GuiGraphics guiGraphics, int x, int y, int w, int h, String header) {
-        guiGraphics.fill(x, y, x + w, y + h, 0xB80E121B);
-        guiGraphics.renderOutline(x, y, w, h, 0xCC444E66);
-        guiGraphics.fill(x + 1, y + 1, x + w - 1, y + 12, 0xCC192030);
-        drawScaledCenteredString(guiGraphics, header, x + w / 2, y + 4, 0xFFE6C200, 0.72F);
+    private void drawRpgPanel(GuiGraphics guiGraphics, int x, int y, int w, int h, String header) {
+        guiGraphics.fill(x + 2, y + 2, x + w + 2, y + h + 2, 0x77000000);
+        RpgGuiTheme.drawPanel(guiGraphics, x, y, w, h);
+        // Subtle recessed header strip inside the brown panel
+        guiGraphics.fill(x + 4, y + 4, x + w - 4, y + 14, 0x44000000);
+        guiGraphics.fill(x + 4, y + 14, x + w - 4, y + 15, COLOR_BORDER_DARK);
+        drawScaledCenteredString(guiGraphics, header, x + w / 2, y + 6, COLOR_TITLE, 0.72F);
     }
 
     private static void renderHeadPreview(GuiGraphics guiGraphics, int x, int y, int w, int h, float scale, RemotePlayer entity) {
-        // Shift anchor downward so ONLY the head (face/hair/beard) fills the box crisply
         float centerX = x + w / 2.0F;
         float anchorY = y + h * 0.78F + scale * 1.48F;
         renderStaticEntity(guiGraphics, x, y, x + w, y + h, centerX, anchorY, scale, 180.0F, 0.0F, entity);
@@ -633,17 +652,6 @@ public class CharacterCreationScreen extends Screen {
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
-    }
-
-    private static boolean hitArrow(double mouseX, double mouseY, int x, int y) {
-        return inside(mouseX, mouseY, x, y, 18, 18);
-    }
-
-    private void drawArrowButton(GuiGraphics guiGraphics, int x, int y, String symbol, int mouseX, int mouseY) {
-        boolean hovered = hitArrow(mouseX, mouseY, x, y);
-        guiGraphics.fill(x, y, x + 18, y + 18, hovered ? 0xFF2B3448 : 0xFF161B26);
-        guiGraphics.renderOutline(x, y, 18, 18, hovered ? 0xFFE6C200 : 0xFF424B60);
-        guiGraphics.drawCenteredString(this.font, symbol, x + 9, y + 5, hovered ? 0xFFE6C200 : 0xFFE4E9F4);
     }
 
     private void drawScaledCenteredString(GuiGraphics guiGraphics, String text, int centerX, int y, int color, float scale) {
