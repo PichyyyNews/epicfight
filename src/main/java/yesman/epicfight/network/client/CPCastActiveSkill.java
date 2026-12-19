@@ -59,9 +59,10 @@ public record CPCastActiveSkill(int slot) implements ManagedCustomPacketPayload 
 
             int[] cds = PlayerActiveSkillData.getServerCooldowns(player.getUUID());
             int[] charges = PlayerActiveSkillData.getServerCharges(player);
+            int[] delays = PlayerActiveSkillData.getServerCastDelays(player.getUUID());
             boolean isCharged = entry.maxCharges() > 1;
             if (isCharged) {
-                if (charges[this.slot] <= 0) {
+                if (charges[this.slot] <= 0 || delays[this.slot] > 0) {
                     return;
                 }
             } else if (cds[this.slot] > 0) {
@@ -86,9 +87,11 @@ public record CPCastActiveSkill(int slot) implements ManagedCustomPacketPayload 
                 if (charges[this.slot] <= 0) {
                     // Exhausted all 3 charges -> full 4.5s lockout cooldown
                     cds[this.slot] = entry.fullLockoutTicks();
-                } else if (cds[this.slot] <= 0) {
-                    // Partial use -> 1.5s recharge per missing charge
+                    delays[this.slot] = 0;
+                } else {
+                    // Reset 1.5s recharge timer and apply 0.5s anti-spam delay between casts
                     cds[this.slot] = entry.cooldownTicks();
+                    delays[this.slot] = PlayerActiveSkillData.CHARGED_CAST_DELAY_TICKS;
                 }
             } else {
                 cds[this.slot] = entry.cooldownTicks();

@@ -220,12 +220,15 @@ public final class CustomHudOverlay {
                 int cdTicks = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientSlotCooldown(i);
                 int maxCd = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientSlotMaxCooldown(i);
                 int charges = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientSlotCharges(i);
+                int castDelay = yesman.epicfight.world.activeskill.PlayerActiveSkillData.getClientSlotCastDelay(i);
                 boolean isCharged = entry.maxCharges() > 1;
                 boolean onLockout = isCharged ? (charges <= 0 && cdTicks > 0) : (cdTicks > 0);
                 boolean lowMana = clientMana < entry.manaCost();
                 com.mojang.blaze3d.systems.RenderSystem.enableBlend();
                 if (onLockout || lowMana) {
                     com.mojang.blaze3d.systems.RenderSystem.setShaderColor(0.55F, 0.55F, 0.62F, 0.85F);
+                } else if (isCharged && castDelay > 0) {
+                    com.mojang.blaze3d.systems.RenderSystem.setShaderColor(0.70F, 0.70F, 0.74F, 0.92F);
                 }
                 g.blit(entry.icon(), sx + 2, qy + 2, 0.0F, 0.0F, slotSize - 4, slotSize - 4, slotSize - 4, slotSize - 4);
                 com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);

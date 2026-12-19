@@ -30,10 +30,12 @@ public final class PlayerActiveSkillData {
 
     public static final float DEFAULT_MAX_MANA = 100.0F;
     public static final float MANA_REGEN_PER_TICK = 8.0F / 20.0F; // +8 Mana/sec
+    public static final int CHARGED_CAST_DELAY_TICKS = 10; // 0.5s anti-spam delay between roll/step casts
 
     // Server-side per-player cooldowns & charges: slot index 0..4
     private static final Map<UUID, int[]> SERVER_COOLDOWNS = new ConcurrentHashMap<>();
     private static final Map<UUID, int[]> SERVER_CHARGES = new ConcurrentHashMap<>();
+    private static final Map<UUID, int[]> SERVER_CAST_DELAYS = new ConcurrentHashMap<>();
 
     // Client-side mirrors
     private static int clientPoints = 1;
@@ -44,6 +46,7 @@ public final class PlayerActiveSkillData {
     private static final int[] clientCooldowns = new int[ActiveSkillCatalog.SLOT_COUNT];
     private static final int[] clientMaxCooldowns = new int[ActiveSkillCatalog.SLOT_COUNT];
     private static final int[] clientCharges = { 1, 1, 1, 1, 1 };
+    private static final int[] clientCastDelays = new int[ActiveSkillCatalog.SLOT_COUNT];
 
     private PlayerActiveSkillData() {}
 
@@ -182,10 +185,16 @@ public final class PlayerActiveSkillData {
         return ch;
     }
 
+    public static int[] getServerCastDelays(UUID uuid) {
+        return SERVER_CAST_DELAYS.computeIfAbsent(uuid, k -> new int[ActiveSkillCatalog.SLOT_COUNT]);
+    }
+
     public static void resetServerSlot(Player player, int slot) {
         if (slot < 0 || slot >= ActiveSkillCatalog.SLOT_COUNT) return;
         int[] cds = getServerCooldowns(player.getUUID());
         cds[slot] = 0;
+        int[] delays = getServerCastDelays(player.getUUID());
+        delays[slot] = 0;
         List<String> slots = getSlots(player);
         ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(slots.get(slot));
         int[] ch = SERVER_CHARGES.computeIfAbsent(player.getUUID(), k -> {
@@ -199,14 +208,17 @@ public final class PlayerActiveSkillData {
     public static void clearServerCooldowns(UUID uuid) {
         SERVER_COOLDOWNS.remove(uuid);
         SERVER_CHARGES.remove(uuid);
+        SERVER_CAST_DELAYS.remove(uuid);
     }
 
     public static void tickServerCooldowns(Player player) {
         UUID uuid = player.getUUID();
         int[] cds = getServerCooldowns(uuid);
         int[] ch = getServerCharges(player);
+        int[] delays = getServerCastDelays(uuid);
         List<String> slots = getSlots(player);
         for (int i = 0; i < ActiveSkillCatalog.SLOT_COUNT; i++) {
+            if (delays[i] > 0) delays[i]--;
             ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(slots.get(i));
             if (entry != null && entry.maxCharges() > 1) {
                 int maxC = entry.maxCharges();
@@ -273,8 +285,29 @@ public final class PlayerActiveSkillData {
         }
     }
 
+    public static void predictClientCast(int slot, ActiveSkillCatalog.Entry entry) {
+        if (slot < 0 || slot >= ActiveSkillCatalog.SLOT_COUNT || entry == null) return;
+        clientMana = Math.max(0.0F, clientMana - entry.manaCost());
+        if (entry.maxCharges() > 1) {
+            clientCharges[slot] = Math.max(0, clientCharges[slot] - 1);
+            if (clientCharges[slot] <= 0) {
+                clientCooldowns[slot] = entry.fullLockoutTicks();
+                clientMaxCooldowns[slot] = entry.fullLockoutTicks();
+                clientCastDelays[slot] = 0;
+            } else {
+                clientCooldowns[slot] = entry.cooldownTicks();
+                clientMaxCooldowns[slot] = entry.cooldownTicks();
+                clientCastDelays[slot] = CHARGED_CAST_DELAY_TICKS;
+            }
+        } else {
+            clientCooldowns[slot] = entry.cooldownTicks();
+            clientMaxCooldowns[slot] = entry.cooldownTicks();
+        }
+    }
+
     public static void tickClient() {
         for (int i = 0; i < ActiveSkillCatalog.SLOT_COUNT; i++) {
+            if (clientCastDelays[i] > 0) clientCastDelays[i]--;
             ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(clientSlots[i]);
             if (entry != null && entry.maxCharges() > 1) {
                 int maxC = entry.maxCharges();
@@ -335,6 +368,10 @@ public final class PlayerActiveSkillData {
 
     public static int getClientSlotCharges(int slot) {
         return (slot >= 0 && slot < ActiveSkillCatalog.SLOT_COUNT) ? clientCharges[slot] : 1;
+    }
+
+    public static int getClientSlotCastDelay(int slot) {
+        return (slot >= 0 && slot < ActiveSkillCatalog.SLOT_COUNT) ? clientCastDelays[slot] : 0;
     }
 
     public static int findClientEquippedSlot(String skillId) {

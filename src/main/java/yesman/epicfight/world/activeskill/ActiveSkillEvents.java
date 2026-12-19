@@ -214,7 +214,7 @@ public final class ActiveSkillEvents {
                 String skillId = PlayerActiveSkillData.getClientSlotSkill(slot);
                 ActiveSkillCatalog.Entry entry = ActiveSkillCatalog.get(skillId);
                 boolean ready = entry != null && (entry.maxCharges() > 1
-                        ? PlayerActiveSkillData.getClientSlotCharges(slot) > 0
+                        ? (PlayerActiveSkillData.getClientSlotCharges(slot) > 0 && PlayerActiveSkillData.getClientSlotCastDelay(slot) <= 0)
                         : PlayerActiveSkillData.getClientSlotCooldown(slot) <= 0);
                 if (ready && PlayerActiveSkillData.getClientMana() >= entry.manaCost()) {
                     // Always draw weapons/shields from back immediately before executing skill!
@@ -222,6 +222,7 @@ public final class ActiveSkillEvents {
                     if (yesman.epicfight.world.inventory.WeaponSheatheManager.isClientSheathed()) {
                         yesman.epicfight.world.inventory.WeaponSheatheManager.unsheathe(true);
                     }
+                    PlayerActiveSkillData.predictClientCast(slot, entry);
                     EpicFightNetworkManager.sendToServer(new CPCastActiveSkill(slot));
                 }
             }
