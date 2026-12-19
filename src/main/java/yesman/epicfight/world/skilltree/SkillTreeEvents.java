@@ -1,11 +1,14 @@
 package yesman.epicfight.world.skilltree;
 
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.protocol.game.ClientboundSetExperiencePacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -44,6 +47,11 @@ public final class SkillTreeEvents {
             PlayerSkillTreeData.applyAttributes(serverPlayer);
             PlayerCharacterData.applyHeight(serverPlayer);
             serverPlayer.setHealth(serverPlayer.getMaxHealth());
+            serverPlayer.connection.send(new ClientboundSetExperiencePacket(
+                    serverPlayer.experienceProgress,
+                    serverPlayer.totalExperience,
+                    serverPlayer.experienceLevel
+            ));
             sync(serverPlayer);
         }
     }
@@ -61,6 +69,22 @@ public final class SkillTreeEvents {
                     "epicfight_skill_tree",
                     event.getOriginal().getPersistentData().getCompound("epicfight_skill_tree").copy()
             );
+        }
+        // Full RPG XP retention: preserve Level, Progress, and Total XP across death
+        if (event.isWasDeath()) {
+            Player oldPlayer = event.getOriginal();
+            Player newPlayer = event.getEntity();
+            newPlayer.experienceLevel = oldPlayer.experienceLevel;
+            newPlayer.experienceProgress = oldPlayer.experienceProgress;
+            newPlayer.totalExperience = oldPlayer.totalExperience;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLivingExperienceDrop(LivingExperienceDropEvent event) {
+        if (event.getEntity() instanceof Player) {
+            event.setDroppedExperience(0);
+            event.setCanceled(true);
         }
     }
 

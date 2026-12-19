@@ -121,6 +121,9 @@ public final class PlayerSkillTreeData {
         list.add(StringTag.valueOf(PassiveSkillTree.START_NODE_ID));
         tag.put(TAG_NODES, list);
         applyAttributes(player);
+        if (player.getHealth() > player.getMaxHealth()) {
+            player.setHealth(player.getMaxHealth());
+        }
     }
 
     public static void applyAttributes(Player player) {

@@ -188,6 +188,16 @@ public class EpicFightNetworkManager {
 	    		, yesman.epicfight.network.client.CPAllocateSkillNode.STREAM_CODEC
 	    		, yesman.epicfight.network.client.CPAllocateSkillNode::handle
 	    	)
+	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_ALLOCATE_SKILL_NODES
+	    		, yesman.epicfight.network.client.CPAllocateSkillNodes.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPAllocateSkillNodes::handle
+	    	)
+	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_RESET_SKILL_TREE
+	    		, yesman.epicfight.network.client.CPResetSkillTree.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPResetSkillTree::handle
+	    	)
 	    	.playToClient(
 	    		  ManagedCustomPacketPayload.CLIENT_BOUND_SKILL_TREE_SYNC
 	    		, yesman.epicfight.network.server.SPSkillTreeSync.STREAM_CODEC

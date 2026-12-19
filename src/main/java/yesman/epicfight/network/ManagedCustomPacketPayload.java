@@ -49,6 +49,8 @@ public interface ManagedCustomPacketPayload extends CustomPacketPayload {
 	CustomPacketPayload.Type<CPAnimatorControl> SERVER_BOUND_ANIMATOR_CONTROL = registerPayloadType(CPAnimatorControl.class, EpicFightMod.MODID, "server_bound_animator_control");
 	CustomPacketPayload.Type<CPChangePlayerMode> SERVER_BOUND_CHANGE_PLAYER_MODE = registerPayloadType(CPChangePlayerMode.class, EpicFightMod.MODID, "server_bound_change_player_mode");
 	CustomPacketPayload.Type<CPAllocateSkillNode> SERVER_BOUND_ALLOCATE_SKILL_NODE = registerPayloadType(CPAllocateSkillNode.class, EpicFightMod.MODID, "server_bound_allocate_skill_node");
+	CustomPacketPayload.Type<CPAllocateSkillNodes> SERVER_BOUND_ALLOCATE_SKILL_NODES = registerPayloadType(CPAllocateSkillNodes.class, EpicFightMod.MODID, "server_bound_allocate_skill_nodes");
+	CustomPacketPayload.Type<CPResetSkillTree> SERVER_BOUND_RESET_SKILL_TREE = registerPayloadType(CPResetSkillTree.class, EpicFightMod.MODID, "server_bound_reset_skill_tree");
 	CustomPacketPayload.Type<SPSkillTreeSync> CLIENT_BOUND_SKILL_TREE_SYNC = registerPayloadType(SPSkillTreeSync.class, EpicFightMod.MODID, "client_bound_skill_tree_sync");
 	CustomPacketPayload.Type<CPSetSkinTone> SERVER_BOUND_SET_SKIN_TONE = registerPayloadType(CPSetSkinTone.class, EpicFightMod.MODID, "server_bound_set_skin_tone");
 	CustomPacketPayload.Type<SPSkinToneSync> CLIENT_BOUND_SKIN_TONE_SYNC = registerPayloadType(SPSkinToneSync.class, EpicFightMod.MODID, "client_bound_skin_tone_sync");

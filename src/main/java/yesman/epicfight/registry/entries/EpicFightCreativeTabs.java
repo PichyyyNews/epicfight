@@ -26,7 +26,7 @@ public final class EpicFightCreativeTabs {
 				EpicFightItems.REGISTRY.getEntries().forEach(item -> {
 					// FIXME: bad implement, maybe based protocol better yet.
 					// ignore UCHIGATANA_SHEATH
-					if (item == EpicFightItems.UCHIGATANA_SHEATH || item == EpicFightItems.SKILLBOOK || item == EpicFightItems.APPEARANCE_TICKET || item == EpicFightItems.TRAINING_DUMMY) {
+					if (item == EpicFightItems.UCHIGATANA_SHEATH || item == EpicFightItems.SKILLBOOK || item == EpicFightItems.APPEARANCE_TICKET || item == EpicFightItems.PASSIVE_RESET_SCROLL || item == EpicFightItems.TRAINING_DUMMY) {
 						return;
 					}
 					
@@ -43,6 +43,7 @@ public final class EpicFightCreativeTabs {
 			.withTabsBefore(CreativeModeTabs.SPAWN_EGGS)
 			.displayItems((params, output) -> {
 				output.accept(EpicFightItems.APPEARANCE_TICKET.get());
+				output.accept(EpicFightItems.PASSIVE_RESET_SCROLL.get());
 			})
 			.build()
 		);

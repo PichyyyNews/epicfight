@@ -15,6 +15,7 @@ import yesman.epicfight.world.item.DaggerItem;
 import yesman.epicfight.world.item.GloveItem;
 import yesman.epicfight.world.item.GreatswordItem;
 import yesman.epicfight.world.item.LongswordItem;
+import yesman.epicfight.world.item.PassiveResetScrollItem;
 import yesman.epicfight.world.item.SkillBookItem;
 import yesman.epicfight.world.item.SpearItem;
 import yesman.epicfight.world.item.TachiItem;
@@ -149,5 +150,6 @@ public final class EpicFightItems {
 	
 	public static final DeferredHolder<Item, SkillBookItem> SKILLBOOK = REGISTRY.register("skillbook", () -> new SkillBookItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(1)));
 	public static final DeferredHolder<Item, AppearanceTicketItem> APPEARANCE_TICKET = REGISTRY.register("appearance_ticket", () -> new AppearanceTicketItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
+	public static final DeferredHolder<Item, PassiveResetScrollItem> PASSIVE_RESET_SCROLL = REGISTRY.register("passive_reset_scroll", () -> new PassiveResetScrollItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(16)));
 	public static final DeferredHolder<Item, BlockItem> TRAINING_DUMMY = REGISTRY.register("training_dummy", () -> new BlockItem(EpicFightBlocks.TRAINING_DUMMY.get(), new Item.Properties()));
 }

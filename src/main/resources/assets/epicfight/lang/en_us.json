@@ -350,6 +350,7 @@
   "itemGroup.epicfight.items": "Epic Fight Items",
   "itemGroup.epicfight.util_items": "Util Items",
   "itemGroup.epicfight.blocks": "Blocks",
+  "item.epicfight.passive_reset_scroll": "Passive Reset Scroll",
   "block.epicfight.training_dummy": "Training Dummy",
   "entity.epicfight.training_dummy": "Training Dummy",
 
