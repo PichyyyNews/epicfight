@@ -16,33 +16,29 @@ import yesman.epicfight.network.client.CPUnlockActiveSkill;
 import yesman.epicfight.world.activeskill.ActiveSkillCatalog;
 import yesman.epicfight.world.activeskill.PlayerActiveSkillData;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Unified Tier-ordered Active Skill screen (Common -> Rare -> Epic -> Legendary)
- * with smooth scrolling, unequal unlock point costs (1 / 2 / 3 / 4 pts),
+ * Full, clean, responsive Tier-ordered Active Skill screen (Common -> Rare -> Epic -> Legendary)
+ * with large borderless skill icons, unequal unlock point costs (1 / 2 / 3 / 4 pts),
  * varied Mana & Cooldown values, and Q/E/R/T/G hotbar binding.
  */
 public class ActiveSkillScreen extends Screen {
-    private static final int CARD_W = 368;
-    private static final int CARD_H = 240;
     private static final int CLOSE_SIZE = 12;
-
-    private static final int COLS = 5;
-    private static final int CELL_W = 64;
-    private static final int CELL_H = 44;
-    private static final int CELL_GAP = 5;
-    private static final int ICON_SIZE = 22;
-
-    private static final int GRID_TOP_OFFSET = 32;
-    private static final int GRID_BOTTOM_MARGIN = 46;
+    private static final int CELL_GAP_X = 6;
+    private static final int CELL_GAP_Y = 6;
+    private static final int CELL_H = 54;
+    private static final int ICON_SIZE = 32;
+    private static final int HOTBAR_SLOT = 32;
+    private static final int HOTBAR_GAP = 8;
 
     private static final int COLOR_TITLE = 0xFFF2D69A;
-    private static final int COLOR_LABEL = 0xFFE6D6C2;
+    private static final int COLOR_LABEL = 0xFFEDE0D0;
     private static final int COLOR_MUTED = 0xFFB09E8B;
     private static final int COLOR_GOLD = 0xFFF2C94C;
-    private static final int COLOR_MANA = 0xFF4FD8FF;
+    private static final int COLOR_MANA = 0xFF56DCFF;
     private static final int COLOR_GOOD = 0xFF8BE28B;
     private static final int COLOR_DARK_LINE = 0xFF281E1A;
 
@@ -63,190 +59,235 @@ public class ActiveSkillScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // Disable 1.21.1 menu blur
+        // Disable 1.21.1 menu blur for razor-sharp borderless artwork
     }
 
-    private int gridStartX(int x0) {
-        int gridW = COLS * CELL_W + (COLS - 1) * CELL_GAP;
-        return x0 + (CARD_W - gridW) / 2;
+    private int cardW() {
+        return Math.min(this.width - 16, 560);
     }
 
-    private int gridViewTop(int y0) {
-        return y0 + GRID_TOP_OFFSET;
+    private int cardH() {
+        return Math.min(this.height - 12, 332);
     }
 
-    private int gridViewBottom(int y0) {
-        return y0 + CARD_H - GRID_BOTTOM_MARGIN;
+    private int cols(int innerW) {
+        return innerW >= 430 ? 6 : 5;
     }
 
-    private int slotStripY(int y0) {
-        return y0 + CARD_H - 34;
+    private int cellW(int innerW, int cols) {
+        return (innerW - (cols - 1) * CELL_GAP_X) / cols;
     }
 
-    private int slotStripX(int x0) {
-        int totalW = ActiveSkillCatalog.SLOT_COUNT * 28 + (ActiveSkillCatalog.SLOT_COUNT - 1) * 6;
-        return x0 + (CARD_W - totalW) / 2;
+    private int viewTop(int y0) {
+        return y0 + 28;
+    }
+
+    private int viewBottom(int y0, int cardH) {
+        return y0 + cardH - 52;
+    }
+
+    private int slotStripY(int y0, int cardH) {
+        return y0 + cardH - 38;
+    }
+
+    private int slotStripX(int x0, int cardW) {
+        int totalW = ActiveSkillCatalog.SLOT_COUNT * HOTBAR_SLOT + (ActiveSkillCatalog.SLOT_COUNT - 1) * HOTBAR_GAP;
+        return x0 + (cardW - totalW) / 2;
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, this.width, this.height, 0x990A0807);
+        g.fill(0, 0, this.width, this.height, 0xAA090706);
 
-        int x0 = (this.width - CARD_W) / 2;
-        int y0 = (this.height - CARD_H) / 2;
+        int cw = cardW();
+        int ch = cardH();
+        int x0 = (this.width - cw) / 2;
+        int y0 = (this.height - ch) / 2;
 
-        g.fill(x0 + 3, y0 + 3, x0 + CARD_W + 3, y0 + CARD_H + 3, 0x88000000);
-        RpgGuiTheme.drawPanel(g, x0, y0, CARD_W, CARD_H);
+        // Shadow + outer RPG panel
+        g.fill(x0 + 3, y0 + 3, x0 + cw + 3, y0 + ch + 3, 0x99000000);
+        RpgGuiTheme.drawPanel(g, x0, y0, cw, ch);
 
-        // Header
-        g.fill(x0 + 4, y0 + 4, x0 + CARD_W - 4, y0 + 23, 0x44000000);
-        g.fill(x0 + 4, y0 + 23, x0 + CARD_W - 4, y0 + 24, COLOR_DARK_LINE);
-        g.drawString(this.font, "ACTIVE SKILLS", x0 + 10, y0 + 9, COLOR_TITLE, true);
+        // Header strip
+        g.fill(x0 + 4, y0 + 4, x0 + cw - 4, y0 + 24, 0x55000000);
+        g.fill(x0 + 4, y0 + 24, x0 + cw - 4, y0 + 25, COLOR_DARK_LINE);
+        g.drawString(this.font, "ACTIVE SKILLS", x0 + 12, y0 + 10, COLOR_TITLE, true);
 
         int pts = PlayerActiveSkillData.getClientPoints();
         int mana = Math.round(PlayerActiveSkillData.getClientMana());
         int maxMana = Math.round(PlayerActiveSkillData.getClientMaxMana());
-        String info = "Skill Pts: " + pts + "   |   Mana: " + mana + "/" + maxMana + "   |   Scroll: Tier List";
-        drawScaledLeft(g, info, x0 + 100, y0 + 10, pts > 0 ? COLOR_GOOD : COLOR_MANA, 0.72F);
 
-        this.closeBtnX = x0 + CARD_W - CLOSE_SIZE - 6;
-        this.closeBtnY = y0 + 5;
+        // Header stat pills
+        int pillRight = x0 + cw - CLOSE_SIZE - 14;
+        String manaTxt = "Mana " + mana + "/" + maxMana;
+        int manaW = Math.round(this.font.width(manaTxt) * 0.72F) + 12;
+        int manaX = pillRight - manaW;
+        drawPill(g, manaX, y0 + 7, manaW, 13, 0xFF0E1D26, 0xAA4FD8FF, manaTxt, COLOR_MANA, 0.72F);
+
+        String ptsTxt = "Skill Pts: " + pts;
+        int ptsW = Math.round(this.font.width(ptsTxt) * 0.72F) + 12;
+        int ptsX = manaX - ptsW - 6;
+        drawPill(g, ptsX, y0 + 7, ptsW, 13, pts > 0 ? 0xFF162414 : 0xFF1E1916, pts > 0 ? 0xAA8BE28B : 0xFF554A42, ptsTxt, pts > 0 ? COLOR_GOOD : COLOR_MUTED, 0.72F);
+
+        this.closeBtnX = x0 + cw - CLOSE_SIZE - 6;
+        this.closeBtnY = y0 + 6;
         RpgGuiTheme.drawCloseIcon(g, this.closeBtnX, this.closeBtnY, CLOSE_SIZE, inside(mouseX, mouseY, this.closeBtnX, this.closeBtnY, CLOSE_SIZE, CLOSE_SIZE));
 
         // Scrollable Tier-Ordered Grid
         List<ActiveSkillCatalog.Entry> list = ActiveSkillCatalog.allOrdered();
-        int viewTop = gridViewTop(y0);
-        int viewBottom = gridViewBottom(y0);
-        int viewH = viewBottom - viewTop;
-        int gx = gridStartX(x0);
+        int padX = 12;
+        int innerW = cw - padX * 2 - 8; // leave room for scrollbar
+        int cols = cols(innerW);
+        int cellW = cellW(innerW, cols);
+        int gx = x0 + padX;
+        int vTop = viewTop(y0);
+        int vBot = viewBottom(y0, ch);
+        int vH = vBot - vTop;
 
-        int cursorY = viewTop;
+        int cursorY = vTop + 2;
         ActiveSkillCatalog.Tier lastTier = null;
         int col = 0;
         ActiveSkillCatalog.Entry hoveredEntry = null;
 
-        g.enableScissor(x0 + 6, viewTop, x0 + CARD_W - 6, viewBottom);
+        g.enableScissor(x0 + 6, vTop, x0 + cw - 6, vBot);
 
-        for (int i = 0; i < list.size(); i++) {
-            ActiveSkillCatalog.Entry entry = list.get(i);
+        for (ActiveSkillCatalog.Entry entry : list) {
             if (entry.tier() != lastTier) {
                 if (col > 0) {
-                    cursorY += CELL_H + CELL_GAP;
+                    cursorY += CELL_H + CELL_GAP_Y;
                     col = 0;
+                }
+                if (lastTier != null) {
+                    cursorY += 4;
                 }
                 lastTier = entry.tier();
                 int headerY = cursorY - Math.round(this.scrollY);
-                if (headerY + 14 >= viewTop && headerY <= viewBottom) {
-                    g.fill(gx, headerY + 9, gx + COLS * CELL_W + (COLS - 1) * CELL_GAP, headerY + 10, (entry.tier().getColor() & 0x00FFFFFF) | 0x66000000);
-                    String tierHeader = entry.tier().getDisplayName().toUpperCase() + "  (" + entry.pointCost() + (entry.pointCost() == 1 ? " pt)" : " pts)");
-                    drawScaledLeft(g, tierHeader, gx + 2, headerY + 1, entry.tier().getColor(), 0.68F);
+                if (headerY + 15 >= vTop && headerY <= vBot) {
+                    int tColor = entry.tier().getColor();
+                    int unlockedInTier = 0;
+                    int totalInTier = 0;
+                    for (ActiveSkillCatalog.Entry e2 : list) {
+                        if (e2.tier() == lastTier) {
+                            totalInTier++;
+                            if (PlayerActiveSkillData.isClientUnlocked(e2.id())) unlockedInTier++;
+                        }
+                    }
+                    g.fill(gx, headerY + 1, gx + 3, headerY + 11, tColor);
+                    String tierLabel = lastTier.getDisplayName().toUpperCase() + "  •  " + entry.pointCost() + (entry.pointCost() == 1 ? " pt" : " pts") + "   (" + unlockedInTier + "/" + totalInTier + ")";
+                    drawScaledLeft(g, tierLabel, gx + 7, headerY + 3, tColor, 0.72F);
+                    g.fill(gx, headerY + 13, gx + innerW, headerY + 14, (tColor & 0x00FFFFFF) | 0x44000000);
                 }
-                cursorY += 13;
+                cursorY += 17;
             }
 
-            int cx = gx + col * (CELL_W + CELL_GAP);
+            int cx = gx + col * (cellW + CELL_GAP_X);
             int cy = cursorY - Math.round(this.scrollY);
 
-            if (cy + CELL_H >= viewTop && cy <= viewBottom) {
-                boolean hovered = mouseY >= viewTop && mouseY <= viewBottom && inside(mouseX, mouseY, cx, cy, CELL_W, CELL_H);
+            if (cy + CELL_H >= vTop && cy <= vBot) {
+                boolean hovered = mouseY >= vTop && mouseY <= vBot && inside(mouseX, mouseY, cx, cy, cellW, CELL_H);
                 if (hovered) hoveredEntry = entry;
 
                 boolean unlocked = PlayerActiveSkillData.isClientUnlocked(entry.id());
                 boolean selected = entry.id().equals(this.selectedSkillId);
                 boolean canAfford = pts >= entry.pointCost();
                 int eqSlot = PlayerActiveSkillData.findClientEquippedSlot(entry.id());
+                int tColor = entry.tier().getColor();
 
-                RpgGuiTheme.drawSlot(g, cx, cy, CELL_W, CELL_H);
-                int tierColor = entry.tier().getColor();
+                RpgGuiTheme.drawSlot(g, cx, cy, cellW, CELL_H);
+
+                // Subtle tier tint wash inside card
                 if (selected) {
-                    g.fill(cx + 1, cy + 1, cx + CELL_W - 1, cy + CELL_H - 1, 0x2DF2C94C);
-                    g.renderOutline(cx, cy, CELL_W, CELL_H, COLOR_GOLD);
-                } else if (hovered) {
-                    g.renderOutline(cx, cy, CELL_W, CELL_H, unlocked ? 0xFFFFFFFF : (canAfford ? COLOR_GOOD : 0xFF886666));
-                } else {
-                    g.renderOutline(cx, cy, CELL_W, CELL_H, unlocked ? tierColor : ((tierColor & 0x00FFFFFF) | 0x55000000));
+                    g.fill(cx + 1, cy + 1, cx + cellW - 1, cy + CELL_H - 1, 0x33F2C94C);
+                } else if (unlocked) {
+                    g.fill(cx + 1, cy + 1, cx + cellW - 1, cy + CELL_H - 1, (tColor & 0x00FFFFFF) | 0x16000000);
+                } else if (hovered && canAfford) {
+                    g.fill(cx + 1, cy + 1, cx + cellW - 1, cy + CELL_H - 1, 0x1A8BE28B);
                 }
 
-                // Icon
-                int ix = cx + (CELL_W - ICON_SIZE) / 2;
+                // Crisp Tier / State outline
+                int outline = selected ? COLOR_GOLD
+                        : (hovered ? (unlocked ? 0xFFFFFFFF : (canAfford ? COLOR_GOOD : 0xFF996666))
+                        : (unlocked ? tColor : ((tColor & 0x00FFFFFF) | 0x66000000)));
+                g.renderOutline(cx, cy, cellW, CELL_H, outline);
+
+                // Large borderless full-bleed icon
+                int ix = cx + (cellW - ICON_SIZE) / 2;
                 int iy = cy + 3;
+                g.renderOutline(ix - 1, iy - 1, ICON_SIZE + 2, ICON_SIZE + 2, unlocked ? ((tColor & 0x00FFFFFF) | 0xAA000000) : 0x66222222);
                 RenderSystem.enableBlend();
                 if (!unlocked) {
-                    RenderSystem.setShaderColor(0.45F, 0.45F, 0.48F, 0.72F);
+                    RenderSystem.setShaderColor(0.48F, 0.48F, 0.52F, 0.78F);
                 }
                 g.blit(entry.icon(), ix, iy, 0.0F, 0.0F, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
                 RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
                 RenderSystem.disableBlend();
 
-                // Top-left badge: equipped key OR unlock point cost
+                // Top-left badge: equipped key OR unlock cost
                 if (eqSlot >= 0) {
-                    drawScaledLeft(g, ActiveSkillCatalog.SLOT_KEYS[eqSlot], cx + 3, cy + 2, COLOR_GOLD, 0.62F);
+                    drawMiniTag(g, ActiveSkillCatalog.SLOT_KEYS[eqSlot], cx + 2, cy + 2, 0xCC1C1408, COLOR_GOLD);
                 } else if (!unlocked) {
-                    drawScaledLeft(g, entry.pointCost() + "pt", cx + 3, cy + 2, canAfford ? COLOR_GOOD : COLOR_MUTED, 0.56F);
+                    drawMiniTag(g, entry.pointCost() + "pt", cx + 2, cy + 2, 0xBB141210, canAfford ? COLOR_GOOD : COLOR_MUTED);
                 }
 
-                // Multi-hit badge top-right
+                // Top-right badge: combo stage count (2x / 3x)
                 if (entry.chain().size() > 1) {
-                    drawScaledLeft(g, entry.chain().size() + "x", cx + CELL_W - 11, cy + 2, tierColor, 0.54F);
+                    drawMiniTag(g, entry.chain().size() + "x", cx + cellW - 14, cy + 2, 0xBB141210, tColor);
                 }
 
-                String label = entry.displayName();
-                if (label.length() > 13) label = label.substring(0, 12) + "…";
-                drawScaledCentered(g, label, cx + CELL_W / 2, cy + 28, unlocked ? COLOR_LABEL : COLOR_MUTED, 0.54F);
-
+                // Full crisp skill name & Mana/CD line
+                drawScaledCentered(g, entry.displayName(), cx + cellW / 2, cy + 37, unlocked ? COLOR_LABEL : COLOR_MUTED, 0.56F);
                 String cdStr = (entry.cooldownTicks() % 20 == 0) ? (entry.cooldownTicks() / 20) + "s" : String.format("%.1fs", entry.cooldownSeconds());
-                drawScaledCentered(g, entry.manaCost() + "M • " + cdStr, cx + CELL_W / 2, cy + 36, COLOR_MANA, 0.50F);
+                drawScaledCentered(g, entry.manaCost() + "M  •  " + cdStr, cx + cellW / 2, cy + 45, COLOR_MANA, 0.50F);
             }
 
             col++;
-            if (col >= COLS) {
+            if (col >= cols) {
                 col = 0;
-                cursorY += CELL_H + CELL_GAP;
+                cursorY += CELL_H + CELL_GAP_Y;
             }
         }
         if (col > 0) {
-            cursorY += CELL_H + CELL_GAP;
+            cursorY += CELL_H + CELL_GAP_Y;
         }
         g.disableScissor();
 
-        int contentH = cursorY - viewTop;
-        this.maxScrollY = Math.max(0.0F, contentH - viewH);
+        int contentH = cursorY - vTop;
+        this.maxScrollY = Math.max(0.0F, contentH - vH);
         this.scrollY = Mth.clamp(this.scrollY, 0.0F, this.maxScrollY);
 
-        // Subtle scrollbar indicator on right edge
+        // Clean scrollbar on right edge
         if (this.maxScrollY > 0.0F) {
-            int barX = x0 + CARD_W - 8;
-            g.fill(barX, viewTop, barX + 3, viewBottom, 0x44000000);
-            int thumbH = Math.max(16, Math.round(viewH * (viewH / (float) contentH)));
-            int thumbY = viewTop + Math.round((viewH - thumbH) * (this.scrollY / this.maxScrollY));
-            g.fill(barX, thumbY, barX + 3, thumbY + thumbH, 0xCCBFAA90);
+            int barX = x0 + cw - 9;
+            g.fill(barX, vTop + 2, barX + 4, vBot - 2, 0x55000000);
+            int trackH = vH - 4;
+            int thumbH = Math.max(20, Math.round(trackH * (vH / (float) contentH)));
+            int thumbY = vTop + 2 + Math.round((trackH - thumbH) * (this.scrollY / this.maxScrollY));
+            g.fill(barX, thumbY, barX + 4, thumbY + thumbH, 0xDDCCB494);
         }
 
-        // Bottom Hotbar Binding Strip (Q, E, R, T, G)
-        int stripY = slotStripY(y0);
-        int stripX = slotStripX(x0);
-        g.fill(x0 + 10, stripY - 12, x0 + CARD_W - 10, stripY - 11, COLOR_DARK_LINE);
+        // Bottom Hotbar Binding Strip (Q, E, R, T, G) with large borderless icons
+        int stripY = slotStripY(y0, ch);
+        int stripX = slotStripX(x0, cw);
+        g.fill(x0 + 10, stripY - 12, x0 + cw - 10, stripY - 11, COLOR_DARK_LINE);
         String hint = (this.selectedSkillId != null)
-                ? "Click a slot or press Q/E/R/T/G to equip: " + ActiveSkillCatalog.get(this.selectedSkillId).displayName()
-                : "Click locked skill to unlock  •  Click unlocked skill to bind Q/E/R/T/G  •  RMB slot: Clear";
-        drawScaledCentered(g, hint, x0 + CARD_W / 2, stripY - 9, this.selectedSkillId != null ? COLOR_GOLD : COLOR_MUTED, 0.58F);
+                ? "Click a slot or press Q / E / R / T / G to bind: " + ActiveSkillCatalog.get(this.selectedSkillId).displayName()
+                : "Click locked skill to unlock  •  Click unlocked skill to bind Q / E / R / T / G  •  Right-Click slot: Clear";
+        drawScaledCentered(g, hint, x0 + cw / 2, stripY - 9, this.selectedSkillId != null ? COLOR_GOLD : COLOR_MUTED, 0.62F);
 
         for (int s = 0; s < ActiveSkillCatalog.SLOT_COUNT; s++) {
-            int sx = stripX + s * 34;
-            boolean hov = inside(mouseX, mouseY, sx, stripY, 28, 28);
-            RpgGuiTheme.drawSlot(g, sx, stripY, 28, 28);
-            if (this.selectedSkillId != null) {
-                g.renderOutline(sx, stripY, 28, 28, hov ? COLOR_GOLD : 0x88F2C94C);
-            } else if (hov) {
-                g.renderOutline(sx, stripY, 28, 28, 0x88FFFFFF);
-            }
+            int sx = stripX + s * (HOTBAR_SLOT + HOTBAR_GAP);
+            boolean hov = inside(mouseX, mouseY, sx, stripY, HOTBAR_SLOT, HOTBAR_SLOT);
             ActiveSkillCatalog.Entry bound = ActiveSkillCatalog.get(PlayerActiveSkillData.getClientSlotSkill(s));
+            RpgGuiTheme.drawSlot(g, sx, stripY, HOTBAR_SLOT, HOTBAR_SLOT);
             if (bound != null) {
                 RenderSystem.enableBlend();
-                g.blit(bound.icon(), sx + 2, stripY + 2, 0.0F, 0.0F, 24, 24, 24, 24);
+                g.blit(bound.icon(), sx + 2, stripY + 2, 0.0F, 0.0F, HOTBAR_SLOT - 4, HOTBAR_SLOT - 4, HOTBAR_SLOT - 4, HOTBAR_SLOT - 4);
                 RenderSystem.disableBlend();
             }
-            drawScaledLeft(g, ActiveSkillCatalog.SLOT_KEYS[s], sx + 2, stripY + 1, COLOR_GOLD, 0.62F);
+            int slotBorder = (this.selectedSkillId != null) ? (hov ? COLOR_GOLD : 0x99F2C94C)
+                    : (hov ? 0xFFFFFFFF : (bound != null ? bound.tier().getColor() : 0x66586E8E));
+            g.renderOutline(sx, stripY, HOTBAR_SLOT, HOTBAR_SLOT, slotBorder);
+            drawMiniTag(g, ActiveSkillCatalog.SLOT_KEYS[s], sx + 2, stripY + 2, 0xCC1C1408, COLOR_GOLD);
         }
 
         super.render(g, mouseX, mouseY, partialTick);
@@ -255,7 +296,7 @@ public class ActiveSkillScreen extends Screen {
             boolean unlocked = PlayerActiveSkillData.isClientUnlocked(hoveredEntry.id());
             boolean canAfford = pts >= hoveredEntry.pointCost();
             String cdStr = (hoveredEntry.cooldownTicks() % 20 == 0) ? (hoveredEntry.cooldownTicks() / 20) + "s" : String.format("%.1fs", hoveredEntry.cooldownSeconds());
-            List<Component> tip = new java.util.ArrayList<>();
+            List<Component> tip = new ArrayList<>();
             tip.add(Component.literal(hoveredEntry.displayName() + " [" + hoveredEntry.tier().getDisplayName() + "]").withColor(hoveredEntry.tier().getColor()));
             tip.add(Component.literal("Cost: " + hoveredEntry.manaCost() + " Mana  |  CD: " + cdStr).withColor(COLOR_MANA));
             if (hoveredEntry.chain().size() > 1) {
@@ -271,14 +312,16 @@ public class ActiveSkillScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        this.scrollY = Mth.clamp(this.scrollY - (float) scrollY * 22.0F, 0.0F, this.maxScrollY);
+        this.scrollY = Mth.clamp(this.scrollY - (float) scrollY * 26.0F, 0.0F, this.maxScrollY);
         return true;
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int x0 = (this.width - CARD_W) / 2;
-        int y0 = (this.height - CARD_H) / 2;
+        int cw = cardW();
+        int ch = cardH();
+        int x0 = (this.width - cw) / 2;
+        int y0 = (this.height - ch) / 2;
 
         if (button == 0 && inside(mouseX, mouseY, this.closeBtnX, this.closeBtnY, CLOSE_SIZE, CLOSE_SIZE)) {
             playClick(1.0F);
@@ -287,11 +330,11 @@ public class ActiveSkillScreen extends Screen {
         }
 
         // Bottom hotbar strip clicks
-        int stripY = slotStripY(y0);
-        int stripX = slotStripX(x0);
+        int stripY = slotStripY(y0, ch);
+        int stripX = slotStripX(x0, cw);
         for (int s = 0; s < ActiveSkillCatalog.SLOT_COUNT; s++) {
-            int sx = stripX + s * 34;
-            if (inside(mouseX, mouseY, sx, stripY, 28, 28)) {
+            int sx = stripX + s * (HOTBAR_SLOT + HOTBAR_GAP);
+            if (inside(mouseX, mouseY, sx, stripY, HOTBAR_SLOT, HOTBAR_SLOT)) {
                 if (button == 1) {
                     EpicFightNetworkManager.sendToServer(new CPEquipActiveSkill(s, ""));
                     playClick(0.8F);
@@ -307,12 +350,16 @@ public class ActiveSkillScreen extends Screen {
         }
 
         // Tier-ordered scrollable grid clicks
-        int viewTop = gridViewTop(y0);
-        int viewBottom = gridViewBottom(y0);
-        if (button == 0 && mouseY >= viewTop && mouseY <= viewBottom) {
+        int vTop = viewTop(y0);
+        int vBot = viewBottom(y0, ch);
+        if (button == 0 && mouseY >= vTop && mouseY <= vBot) {
             List<ActiveSkillCatalog.Entry> list = ActiveSkillCatalog.allOrdered();
-            int gx = gridStartX(x0);
-            int cursorY = viewTop;
+            int padX = 12;
+            int innerW = cw - padX * 2 - 8;
+            int cols = cols(innerW);
+            int cellW = cellW(innerW, cols);
+            int gx = x0 + padX;
+            int cursorY = vTop + 2;
             ActiveSkillCatalog.Tier lastTier = null;
             int col = 0;
             int pts = PlayerActiveSkillData.getClientPoints();
@@ -320,15 +367,16 @@ public class ActiveSkillScreen extends Screen {
             for (ActiveSkillCatalog.Entry entry : list) {
                 if (entry.tier() != lastTier) {
                     if (col > 0) {
-                        cursorY += CELL_H + CELL_GAP;
+                        cursorY += CELL_H + CELL_GAP_Y;
                         col = 0;
                     }
+                    if (lastTier != null) cursorY += 4;
                     lastTier = entry.tier();
-                    cursorY += 13;
+                    cursorY += 17;
                 }
-                int cx = gx + col * (CELL_W + CELL_GAP);
+                int cx = gx + col * (cellW + CELL_GAP_X);
                 int cy = cursorY - Math.round(this.scrollY);
-                if (inside(mouseX, mouseY, cx, cy, CELL_W, CELL_H)) {
+                if (inside(mouseX, mouseY, cx, cy, cellW, CELL_H)) {
                     if (PlayerActiveSkillData.isClientUnlocked(entry.id())) {
                         this.selectedSkillId = entry.id();
                         playClick(1.05F);
@@ -342,9 +390,9 @@ public class ActiveSkillScreen extends Screen {
                     return true;
                 }
                 col++;
-                if (col >= COLS) {
+                if (col >= cols) {
                     col = 0;
-                    cursorY += CELL_H + CELL_GAP;
+                    cursorY += CELL_H + CELL_GAP_Y;
                 }
             }
         }
@@ -371,6 +419,18 @@ public class ActiveSkillScreen extends Screen {
             }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    private void drawPill(GuiGraphics g, int x, int y, int w, int h, int bg, int border, String text, int color, float scale) {
+        g.fill(x, y, x + w, y + h, bg);
+        g.renderOutline(x, y, w, h, border);
+        drawScaledCentered(g, text, x + w / 2, y + 4, color, scale);
+    }
+
+    private void drawMiniTag(GuiGraphics g, String text, int x, int y, int bg, int color) {
+        int tw = Math.round(this.font.width(text) * 0.56F) + 4;
+        g.fill(x, y, x + tw, y + 8, bg);
+        drawScaledLeft(g, text, x + 2, y + 2, color, 0.56F);
     }
 
     private static void playClick(float pitch) {
