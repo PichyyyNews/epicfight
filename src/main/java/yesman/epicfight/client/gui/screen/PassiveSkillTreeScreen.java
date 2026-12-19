@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -21,6 +22,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
+import yesman.epicfight.client.gui.RpgGuiTheme;
 import yesman.epicfight.client.input.EpicFightKeyMappings;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
@@ -107,9 +109,11 @@ public class PassiveSkillTreeScreen extends Screen {
     private final Set<String> hoverPathNodes = new HashSet<>();
     private int hoverPathCost = 0;
 
-    // Confirm bar hitboxes
-    private int confirmBtnX, confirmBtnY, confirmBtnW = 86, confirmBtnH = 22;
-    private int cancelBtnX, cancelBtnY, cancelBtnW = 72, cancelBtnH = 22;
+    // Confirm bar widgets (vanilla Minecraft Buttons so resource packs restyle them!)
+    private Button confirmBtn;
+    private Button cancelBtn;
+    private int confirmBtnX, confirmBtnY, confirmBtnW = 86, confirmBtnH = 20;
+    private int cancelBtnX, cancelBtnY, cancelBtnW = 72, cancelBtnH = 20;
     private boolean confirmBarVisible = false;
 
     // Pre-allocated ambient cave dust & soft drifting mist (zero per-frame GC churn!)
@@ -208,6 +212,32 @@ public class PassiveSkillTreeScreen extends Screen {
         if (mc.player != null && mc.screen == null && EpicFightKeyMappings.OPEN_SKILL_TREE.consumeClick()) {
             mc.setScreen(new PassiveSkillTreeScreen());
         }
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        int barW = 204;
+        int barH = 48;
+        int bx = this.width / 2 - barW / 2;
+        int by = this.height - 76;
+        this.confirmBtnX = bx + 16;
+        this.confirmBtnY = by + 20;
+        this.cancelBtnX = bx + barW - this.cancelBtnW - 16;
+        this.cancelBtnY = by + 20;
+
+        this.confirmBtn = this.addRenderableWidget(
+                Button.builder(Component.literal("Confirm"), b -> confirmPending())
+                        .bounds(this.confirmBtnX, this.confirmBtnY, this.confirmBtnW, this.confirmBtnH)
+                        .build()
+        );
+        this.cancelBtn = this.addRenderableWidget(
+                Button.builder(Component.literal("Cancel"), b -> cancelPending())
+                        .bounds(this.cancelBtnX, this.cancelBtnY, this.cancelBtnW, this.cancelBtnH)
+                        .build()
+        );
+        this.confirmBtn.visible = !this.pendingNodes.isEmpty();
+        this.cancelBtn.visible = !this.pendingNodes.isEmpty();
     }
 
     @Override
@@ -547,71 +577,55 @@ public class PassiveSkillTreeScreen extends Screen {
                 unlocked++;
             }
         }
-        guiGraphics.fill(10, 10, 212, 64, 0xCC0D1016);
-        guiGraphics.renderOutline(10, 10, 202, 54, 0xFF3E4658);
-        guiGraphics.drawString(this.font, "PASSIVE SKILL TREE", 18, 17, 0xFFE6C200, true);
+        guiGraphics.fill(10, 10, 214, 64, 0x77000000);
+        RpgGuiTheme.drawPanel(guiGraphics, 8, 8, 206, 56);
+        guiGraphics.drawString(this.font, "PASSIVE SKILL TREE", 17, 16, 0xFFF2D69A, true);
         String ptText = this.pendingNodes.isEmpty()
                 ? "Skill Points: " + totalPoints
                 : "Points: " + remainingPoints + "  (-" + this.pendingNodes.size() + " pending)";
-        guiGraphics.drawString(this.font, ptText, 18, 31, remainingPoints > 0 ? 0xFF40C057 : (this.pendingNodes.isEmpty() ? 0xFFAAAAAA : 0xFFFFD43B), true);
-        guiGraphics.drawString(this.font, "Allocated: " + unlocked + " / " + this.totalSelectable, 18, 45, 0xFF9AA4B8, true);
+        guiGraphics.drawString(this.font, ptText, 17, 30, remainingPoints > 0 ? 0xFF8BE28B : (this.pendingNodes.isEmpty() ? 0xFFCDBBA9 : 0xFFF2C94C), true);
+        guiGraphics.drawString(this.font, "Allocated: " + unlocked + " / " + this.totalSelectable, 17, 44, 0xFFB09E8B, true);
 
-        int lx = this.width - 102;
-        guiGraphics.fill(lx, 10, this.width - 10, 74, 0xCC0D1016);
-        guiGraphics.renderOutline(lx, 10, 92, 64, 0xFF3E4658);
-        drawLegendRow(guiGraphics, lx + 8, 17, SkillTreeBranch.STR, "STR (Red)");
-        drawLegendRow(guiGraphics, lx + 8, 31, SkillTreeBranch.AGI, "AGI (Yellow)");
-        drawLegendRow(guiGraphics, lx + 8, 45, SkillTreeBranch.INT, "INT (Blue)");
-        drawLegendRow(guiGraphics, lx + 8, 59, SkillTreeBranch.VIT, "VIT (Green)");
+        int lx = this.width - 104;
+        guiGraphics.fill(lx + 2, 10, this.width - 6, 76, 0x77000000);
+        RpgGuiTheme.drawPanel(guiGraphics, lx, 8, 96, 66);
+        drawLegendRow(guiGraphics, lx + 9, 16, SkillTreeBranch.STR, "STR (Red)");
+        drawLegendRow(guiGraphics, lx + 9, 30, SkillTreeBranch.AGI, "AGI (Yellow)");
+        drawLegendRow(guiGraphics, lx + 9, 44, SkillTreeBranch.INT, "INT (Blue)");
+        drawLegendRow(guiGraphics, lx + 9, 58, SkillTreeBranch.VIT, "VIT (Green)");
 
         // 6. Floating Confirm / Cancel bar when nodes are pending
         this.confirmBarVisible = !this.pendingNodes.isEmpty();
+        if (this.confirmBtn != null) this.confirmBtn.visible = this.confirmBarVisible;
+        if (this.cancelBtn != null) this.cancelBtn.visible = this.confirmBarVisible;
         if (this.confirmBarVisible) {
-            renderConfirmBar(guiGraphics, mouseX, mouseY, remainingPoints);
+            renderConfirmBar(guiGraphics, remainingPoints);
         }
 
         // Bottom controls hint
-        guiGraphics.fill(8, this.height - 20, 322, this.height - 4, 0xAA0D1016);
-        guiGraphics.drawString(this.font, "Click: Queue  |  Drag: Pan  |  Scroll: Zoom  |  Enter: Confirm  |  K: Close", 14, this.height - 16, 0xFFC5CDDD, true);
+        RpgGuiTheme.drawPanel(guiGraphics, 8, this.height - 23, 330, 19);
+        guiGraphics.drawString(this.font, "Click: Queue  |  Drag: Pan  |  Scroll: Zoom  |  Enter: Confirm  |  K: Close", 15, this.height - 17, 0xFFD9C7B4, true);
 
-        // 7. Branch-colored Epic Fight–style tooltip
+        // Render vanilla Minecraft Buttons (Confirm / Cancel) before tooltips
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
+
+        // 7. Branch-colored tooltip on top of resource-pack RPG panel
         if (hoveredNode != null) {
             drawEpicFightTooltip(guiGraphics, hoveredNode, allocated, remainingPoints, mouseX, mouseY);
         }
-
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
-    private void renderConfirmBar(GuiGraphics g, int mouseX, int mouseY, int remainingPoints) {
+    private void renderConfirmBar(GuiGraphics g, int remainingPoints) {
         int barW = 204;
         int barH = 48;
         int bx = this.width / 2 - barW / 2;
-        int by = this.height - 72;
+        int by = this.height - 76;
 
-        g.fill(bx + 2, by + 2, bx + barW + 2, by + barH + 2, 0x99000000);
-        g.fill(bx, by, bx + barW, by + barH, 0xEE0D1016);
-        g.fillGradient(bx + 1, by + 1, bx + barW - 1, by + 16, 0x33FFE066, 0x00000000);
-        g.renderOutline(bx - 1, by - 1, barW + 2, barH + 2, 0xFF06070A);
-        g.renderOutline(bx, by, barW, barH, 0xFFE6C200);
+        g.fill(bx + 2, by + 2, bx + barW + 2, by + barH + 2, 0x88000000);
+        RpgGuiTheme.drawPanel(g, bx, by, barW, barH);
 
         String header = "Pending: " + this.pendingNodes.size() + " node" + (this.pendingNodes.size() == 1 ? "" : "s") + "  |  Left: " + remainingPoints + " pt";
-        g.drawCenteredString(this.font, header, this.width / 2, by + 6, 0xFFFFE066);
-
-        this.confirmBtnX = bx + 16;
-        this.confirmBtnY = by + 20;
-        this.cancelBtnX = bx + barW - this.cancelBtnW - 16;
-        this.cancelBtnY = by + 20;
-
-        boolean hovConfirm = isInside(mouseX, mouseY, this.confirmBtnX, this.confirmBtnY, this.confirmBtnW, this.confirmBtnH);
-        boolean hovCancel = isInside(mouseX, mouseY, this.cancelBtnX, this.cancelBtnY, this.cancelBtnW, this.cancelBtnH);
-
-        g.fill(this.confirmBtnX, this.confirmBtnY, this.confirmBtnX + this.confirmBtnW, this.confirmBtnY + this.confirmBtnH, hovConfirm ? 0xFF1E7E45 : 0xFF155730);
-        g.renderOutline(this.confirmBtnX, this.confirmBtnY, this.confirmBtnW, this.confirmBtnH, hovConfirm ? 0xFFFFFFFF : 0xFF4ADE80);
-        g.drawCenteredString(this.font, "CONFIRM", this.confirmBtnX + this.confirmBtnW / 2, this.confirmBtnY + 7, 0xFFFFFFFF);
-
-        g.fill(this.cancelBtnX, this.cancelBtnY, this.cancelBtnX + this.cancelBtnW, this.cancelBtnY + this.cancelBtnH, hovCancel ? 0xFF5A2525 : 0xFF361717);
-        g.renderOutline(this.cancelBtnX, this.cancelBtnY, this.cancelBtnW, this.cancelBtnH, hovCancel ? 0xFFFFFFFF : 0xFFFF6B6B);
-        g.drawCenteredString(this.font, "CANCEL", this.cancelBtnX + this.cancelBtnW / 2, this.cancelBtnY + 7, 0xFFF3F4F6);
+        g.drawCenteredString(this.font, header, this.width / 2, by + 7, 0xFFF2D69A);
     }
 
     private static int resolveBorderColor(PassiveNode node, boolean isHovered, boolean isAllocated, boolean isPending, boolean isAvailable, boolean isPathNode, float slowPulse) {
@@ -1080,12 +1094,11 @@ public class PassiveSkillTreeScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(0.0F, 0.0F, 400.0F);
 
-        g.fill(tx + 2, ty + 2, tx + cardW + 3, ty + cardH + 3, 0x99000000);
-        g.fill(tx, ty, tx + cardW, ty + cardH, 0xF20B0D14);
-        int headerTint = (0x48 << 24) | (branchColor & 0x00FFFFFF);
-        g.fillGradient(tx + 1, ty + 1, tx + cardW - 1, ty + 22, headerTint, 0x00000000);
+        g.fill(tx + 2, ty + 2, tx + cardW + 3, ty + cardH + 3, 0x88000000);
+        RpgGuiTheme.drawPanel(g, tx, ty, cardW, cardH);
+        int headerTint = (0x3A << 24) | (branchColor & 0x00FFFFFF);
+        g.fillGradient(tx + 3, ty + 3, tx + cardW - 3, ty + 22, headerTint, 0x00000000);
 
-        g.renderOutline(tx - 1, ty - 1, cardW + 2, cardH + 2, 0xFF06070A);
         g.renderOutline(tx, ty, cardW, cardH, branchColor);
         g.fill(tx, ty, tx + 3, ty + 3, branchColor);
         g.fill(tx + cardW - 3, ty, tx + cardW, ty + 3, branchColor);
@@ -1144,8 +1157,9 @@ public class PassiveSkillTreeScreen extends Screen {
     }
 
     private void drawLegendRow(GuiGraphics g, int x, int y, SkillTreeBranch branch, String label) {
+        g.renderOutline(x - 1, y, 9, 9, 0xFF281E1A);
         g.fill(x, y + 1, x + 7, y + 8, branch.getColor());
-        g.drawString(this.font, label, x + 11, y, 0xFFD8DFEE, true);
+        g.drawString(this.font, label, x + 12, y, 0xFFD9C7B4, true);
     }
 
     private static boolean isInside(double mx, double my, int x, int y, int w, int h) {
@@ -1180,22 +1194,15 @@ public class PassiveSkillTreeScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
         if (button == 0) {
-            if (this.confirmBarVisible) {
-                if (isInside(mouseX, mouseY, this.confirmBtnX, this.confirmBtnY, this.confirmBtnW, this.confirmBtnH)) {
-                    confirmPending();
-                    return true;
-                }
-                if (isInside(mouseX, mouseY, this.cancelBtnX, this.cancelBtnY, this.cancelBtnW, this.cancelBtnH)) {
-                    cancelPending();
-                    return true;
-                }
-            }
             this.dragging = true;
             this.dragDistance = 0.0;
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return false;
     }
 
     @Override
