@@ -18,8 +18,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.joml.Vector3f;
+import yesman.epicfight.api.utils.LevelUtil;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.network.EpicFightNetworkManager;
+import yesman.epicfight.network.server.SPCameraShake;
 import yesman.epicfight.network.server.SPPlayBbModelVfx;
 
 import java.util.ArrayList;
@@ -129,6 +131,14 @@ public final class AwakenedClericVfxManager {
         }
     }
 
+    private static void fracture(ServerLevel level, ServerPlayer player, Vec3 pos, double radius) {
+        LevelUtil.circleSlamFracture(player, level, pos.subtract(0.0D, 0.5D, 0.0D), radius, true, false, false);
+    }
+
+    private static void shake(ServerLevel level, Vec3 pos, double range, float intensity, float durationSec) {
+        SPCameraShake.broadcast(level, pos, range, intensity, durationSec);
+    }
+
     // ==================== 7 AWAKENED CLERIC SKILLS (REAL .BBMODEL ANIMATIONS) ====================
 
     /** 1. Sacred Combo: swing_left -> swing_right -> holy_bash -> holy_ground_smash */
@@ -139,6 +149,7 @@ public final class AwakenedClericVfxManager {
             Vec3 pos = player.position().add(flatLook(player).scale(0.8D));
             playSound(level, pos.x, pos.y, pos.z, "mace_swing", 0.9F, 1.0F);
             sendBbVfx(level, "sacred_combo_vfx_1.bbmodel", "swing_left", pos, 1.0D, player.getYRot(), 1.0F, 0.55F, 1.25F, -1);
+            shake(level, pos, 10.0D, 0.35F, 0.10F);
             damageEnemies(level, player, pos.add(flatLook(player).scale(1.6D)).add(0, 1, 0), 2.6D, 1.9D, 4.0F, 0.08D, 0);
         });
         // Hit 2: swing_right
@@ -147,6 +158,7 @@ public final class AwakenedClericVfxManager {
             Vec3 pos = player.position().add(flatLook(player).scale(0.8D));
             playSound(level, pos.x, pos.y, pos.z, "mace_swing", 0.95F, 1.08F);
             sendBbVfx(level, "sacred_combo_vfx_2.bbmodel", "swing_right", pos, 1.0D, player.getYRot(), 1.0F, 0.55F, 1.25F, -1);
+            shake(level, pos, 10.0D, 0.42F, 0.10F);
             damageEnemies(level, player, pos.add(flatLook(player).scale(1.6D)).add(0, 1, 0), 2.6D, 1.9D, 5.0F, 0.08D, 0);
         });
         // Hit 3: holy_bash
@@ -155,6 +167,7 @@ public final class AwakenedClericVfxManager {
             Vec3 pos = player.position().add(flatLook(player).scale(1.2D));
             playSound(level, pos.x, pos.y, pos.z, "bash", 1.05F, 1.0F);
             sendBbVfx(level, "sacred_combo_vfx_3.bbmodel", "holy_bash", pos, 1.0D, player.getYRot(), 1.0F, 0.65F, 1.2F, -1);
+            shake(level, pos, 12.0D, 0.60F, 0.14F);
             damageEnemies(level, player, pos.add(flatLook(player).scale(1.5D)).add(0, 1, 0), 2.8D, 2.0D, 6.0F, 0.14D, 0);
         });
         // Hit 4: holy_ground_smash + heal
@@ -163,6 +176,8 @@ public final class AwakenedClericVfxManager {
             Vec3 pos = player.position().add(flatLook(player).scale(1.8D));
             playSound(level, pos.x, pos.y, pos.z, "holy_impact", 1.2F, 1.0F);
             sendBbVfx(level, "sacred_combo_vfx_4.bbmodel", "holy_ground_smash", pos, 0.15D, player.getYRot(), 1.0F, 0.85F, 1.15F, -1);
+            fracture(level, player, pos, 2.8D);
+            shake(level, pos, 18.0D, 1.25F, 0.24F);
             spawnRing(level, player.position().add(0.0D, 0.25D, 0.0D), 2.8D, 22, HOLY_GOLD);
             damageEnemies(level, player, pos.add(0, 1, 0), 3.2D, 2.2D, 7.0F, 0.25D, 20);
             healAndBuffAllies(level, player, player.position(), 4.2D, 3.0F);
@@ -175,6 +190,8 @@ public final class AwakenedClericVfxManager {
         float yaw = player.getYRot();
         Vec3 start = player.position();
         playSound(level, start.x, start.y, start.z, "holy_wave_x", 1.05F, 1.0F);
+        fracture(level, player, start, 2.2D);
+        shake(level, start, 16.0D, 0.95F, 0.20F);
         sendBbVfx(level, "divine_revelation_vfx.bbmodel", "on", start, 0.1D, yaw, 1.0F, 1.4F, 1.0F, player.getId());
         sendBbVfx(level, "sacred_combo_vfx_5.bbmodel", "holy_wave", start.add(fwd.scale(2.0D)).add(0, 1.0D, 0), 0.0D, yaw, 1.05F, 1.0F, 1.0F, -1);
         for (int i = 1; i <= 8; i++) {
@@ -192,6 +209,7 @@ public final class AwakenedClericVfxManager {
     /** 3. Orbs of Benediction: orbs_of_benediction_vfx ("loop") following player */
     public static void castOrbsOfBenediction(ServerPlayer player, ServerLevel level) {
         playSound(level, player.getX(), player.getY(), player.getZ(), "orbs", 1.1F, 1.0F);
+        shake(level, player.position(), 10.0D, 0.35F, 0.15F);
         sendBbVfx(level, "orbs_of_benediction_vfx.bbmodel", "loop", player.position(), 0.2D, player.getYRot(), 1.15F, 4.0F, 1.0F, player.getId());
         for (int t = 0; t <= 80; t += 20) {
             schedule(t, () -> {
@@ -212,6 +230,8 @@ public final class AwakenedClericVfxManager {
             if (!player.isAlive()) return;
             Vec3 impact = player.position().add(fwd.scale(6.0D));
             playSound(level, impact.x, impact.y, impact.z, "holy_explosion", 1.35F, 0.95F);
+            fracture(level, player, impact, 4.2D);
+            shake(level, impact, 26.0D, 1.85F, 0.30F);
             sendBbVfx(level, "cruciform_judgment_vfx.bbmodel", "holy_explosion", impact, 0.2D, yaw, 1.25F, 1.3F, 1.0F, -1);
             spawnRing(level, impact.add(0.0D, 0.25D, 0.0D), 4.2D, 28, HOLY_GOLD);
             damageEnemies(level, player, impact, 4.8D, 3.5D, 12.5F, 0.45D, 40);
@@ -248,6 +268,8 @@ public final class AwakenedClericVfxManager {
             if (!player.isAlive()) return;
             INVINCIBLE_UNTIL.put(player.getUUID(), level.getGameTime() + 50L);
             playSound(level, c.x, c.y, c.z, "holy_explosion", 1.25F, 1.1F);
+            fracture(level, player, c, 3.8D);
+            shake(level, c, 22.0D, 1.45F, 0.28F);
             sendBbVfx(level, "bell_of_absolution_vfx_shield.bbmodel", "divine_shield", player.position(), 0.0D, yaw, 1.1F, 2.5F, 1.0F, player.getId());
             spawnRing(level, c.add(0.0D, 0.8D, 0.0D), 5.6D, 38, HOLY_GOLD);
             damageEnemies(level, player, c, 5.8D, 2.8D, 8.5F, 0.35D, 30);
@@ -259,11 +281,14 @@ public final class AwakenedClericVfxManager {
         Vec3 fwd = flatLook(player);
         Vec3 targetCenter = player.position().add(fwd.scale(5.0D));
         playSound(level, targetCenter.x, targetCenter.y, targetCenter.z, "stream_loop", 1.25F, 1.0F);
+        fracture(level, player, targetCenter, 3.0D);
+        shake(level, targetCenter, 20.0D, 1.10F, 0.25F);
         sendBbVfx(level, "sanctuary_beam_vfx.bbmodel", "on", targetCenter, 0.0D, player.getYRot(), 1.0F, 2.5F, 1.0F, -1);
         for (int t = 0; t <= 40; t += 8) {
             schedule(t, () -> {
                 if (!player.isAlive()) return;
                 playSound(level, targetCenter.x, targetCenter.y, targetCenter.z, "holy_impact", 0.85F, 1.1F);
+                shake(level, targetCenter, 16.0D, 0.55F, 0.14F);
                 spawnRing(level, targetCenter.add(0.0D, 0.3D, 0.0D), 2.5D, 20, HOLY_GOLD);
                 damageEnemies(level, player, targetCenter, 3.8D, 5.0D, 4.5F, 0.08D, 20);
                 healAndBuffAllies(level, player, targetCenter, 4.2D, 2.0F);
@@ -289,6 +314,12 @@ public final class AwakenedClericVfxManager {
             schedule(w * 8, () -> {
                 if (!player.isAlive()) return;
                 playSound(level, c.x, c.y, c.z, wave == 5 ? "explosion_big" : "holy_explosion", 1.2F, 0.9F + wave * 0.05F);
+                if (wave == 5) {
+                    fracture(level, player, c, 5.5D);
+                    shake(level, c, 32.0D, 2.30F, 0.42F);
+                } else {
+                    shake(level, c, 20.0D, 0.70F, 0.16F);
+                }
                 spawnRing(level, c.add(0.0D, 0.3D + wave * 0.3D, 0.0D), 2.0D + wave * 1.3D, 32, HOLY_GOLD);
                 level.sendParticles(ParticleTypes.END_ROD, c.x, c.y + 4.5D, c.z, 18, 3.5D, 1.3D, 3.5D, 0.08D);
                 damageEnemies(level, player, c, 7.2D, 4.5D, wave == 5 ? 10.0F : 4.2F, 0.20D, 30);

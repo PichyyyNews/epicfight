@@ -244,6 +244,11 @@ public class EpicFightNetworkManager {
 	    		, yesman.epicfight.network.server.SPPlayBbModelVfx::handle
 	    	)
 	    	.playToClient(
+	    		  ManagedCustomPacketPayload.CLIENT_BOUND_CAMERA_SHAKE
+	    		, yesman.epicfight.network.server.SPCameraShake.STREAM_CODEC
+	    		, yesman.epicfight.network.server.SPCameraShake::handle
+	    	)
+	    	.playToClient(
 	    		  ManagedCustomPacketPayload.CLIENT_BOUND_SKILL_TREE_SYNC
 	    		, yesman.epicfight.network.server.SPSkillTreeSync.STREAM_CODEC
 	    		, yesman.epicfight.network.server.SPSkillTreeSync::handle
