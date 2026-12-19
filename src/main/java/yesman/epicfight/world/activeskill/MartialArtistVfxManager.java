@@ -1,20 +1,21 @@
 package yesman.epicfight.world.activeskill;
 
+import net.minecraft.core.Rotations;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.FloatTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.phys.AABB;
@@ -34,12 +35,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Plays animated 3D VFX sequences (Display.ItemDisplay using martial_artist_vfx custom_model_data),
- * imported .ogg sound effects, particles, and timed multi-hit/buff logic for all 7 Martial Artist skills.
+ * Exact 1:1 port of Martial Artist v1.4 ArmorStand VFX positioning, equipment slot,
+ * bone pose rotation, frame-by-frame animation timing, sounds, and multi-hit logic.
  */
 @EventBusSubscriber(modid = EpicFightMod.MODID)
 public final class MartialArtistVfxManager {
-    // Exact custom_model_data ranges matching assets/epicfight/models/item/martial_artist_vfx.json
+    // Exact custom_model_data IDs matching assets/epicfight/models/item/martial_artist_vfx.json
     public static final int[] AGILE_STRIKE = { 1, 2, 3, 4 };
     public static final int[] BASIC_STRIKE = { 5, 6, 7, 8, 9, 10 };
     public static final int[] BLUE_BASIC_STRIKE = { 11, 12, 13, 14, 15, 16 };
@@ -57,6 +58,11 @@ public final class MartialArtistVfxManager {
     public static final int[] STRIKE_SLASH = { 71, 72, 73, 74, 75, 76 };
     public static final int[] UPPERCUT = { 77, 78, 79, 80, 81, 82 };
 
+    private static final int[] TIMING_FAST_6 = { 0, 1, 2, 3, 4, 5 }; // remove at 6
+    private static final int[] TIMING_STEP2_4 = { 0, 2, 4, 6 };       // remove at 8
+    private static final int[] TIMING_STEP3_4 = { 0, 3, 6, 9 };       // remove at 12
+    private static final int[] TIMING_RUPTURE = { 0, 12, 14, 16, 18, 20 }; // remove at 22
+
     private static final List<ActiveVfx> ACTIVE_VFX = new ArrayList<>();
     private static final List<ScheduledTask> TASKS = new ArrayList<>();
     private static final Map<UUID, Long> EVASION_UNTIL = new ConcurrentHashMap<>();
@@ -65,15 +71,19 @@ public final class MartialArtistVfxManager {
     private MartialArtistVfxManager() {}
 
     private static final class ActiveVfx {
-        final Display.ItemDisplay entity;
+        final ArmorStand entity;
+        final EquipmentSlot slot;
         final int[] frames;
-        final int ticksPerFrame;
+        final int[] frameTicks;
+        final int removeAtTick;
         int tick = 0;
 
-        ActiveVfx(Display.ItemDisplay entity, int[] frames, int ticksPerFrame) {
+        ActiveVfx(ArmorStand entity, EquipmentSlot slot, int[] frames, int[] frameTicks, int removeAtTick) {
             this.entity = entity;
+            this.slot = slot;
             this.frames = frames;
-            this.ticksPerFrame = Math.max(1, ticksPerFrame);
+            this.frameTicks = frameTicks;
+            this.removeAtTick = removeAtTick;
         }
 
         boolean step() {
@@ -81,13 +91,14 @@ public final class MartialArtistVfxManager {
                 return true;
             }
             this.tick++;
-            int frameIdx = this.tick / this.ticksPerFrame;
-            if (frameIdx >= this.frames.length) {
+            if (this.tick >= this.removeAtTick) {
                 this.entity.discard();
                 return true;
             }
-            if (this.tick % this.ticksPerFrame == 0) {
-                this.entity.getSlot(0).set(makeVfxStack(this.frames[frameIdx]));
+            for (int i = 0; i < this.frameTicks.length && i < this.frames.length; i++) {
+                if (this.tick == this.frameTicks[i]) {
+                    this.entity.setItemSlot(this.slot, makeVfxStack(this.frames[i]));
+                }
             }
             return false;
         }
@@ -114,51 +125,50 @@ public final class MartialArtistVfxManager {
         level.playSound(null, x, y, z, SoundEvent.createVariableRangeEvent(id), SoundSource.PLAYERS, volume, pitch);
     }
 
-    public static void spawnVfx(ServerLevel level, Vec3 pos, float yaw, float pitch, float scale, int[] frames, int ticksPerFrame) {
-        Display.ItemDisplay display = EntityType.ITEM_DISPLAY.create(level);
-        if (display == null) return;
-        CompoundTag nbt = new CompoundTag();
-        nbt.putString("item_display", "fixed");
-        nbt.putFloat("view_range", 2.0F);
-        CompoundTag bright = new CompoundTag();
-        bright.putInt("block", 15);
-        bright.putInt("sky", 15);
-        nbt.put("brightness", bright);
-        CompoundTag transform = new CompoundTag();
-        ListTag trans = new ListTag();
-        trans.add(FloatTag.valueOf(0.0F));
-        trans.add(FloatTag.valueOf(0.0F));
-        trans.add(FloatTag.valueOf(0.0F));
-        transform.put("translation", trans);
-        ListTag leftRot = new ListTag();
-        leftRot.add(FloatTag.valueOf(0.0F));
-        leftRot.add(FloatTag.valueOf(0.0F));
-        leftRot.add(FloatTag.valueOf(0.0F));
-        leftRot.add(FloatTag.valueOf(1.0F));
-        transform.put("left_rotation", leftRot);
-        ListTag rightRot = new ListTag();
-        rightRot.add(FloatTag.valueOf(0.0F));
-        rightRot.add(FloatTag.valueOf(0.0F));
-        rightRot.add(FloatTag.valueOf(0.0F));
-        rightRot.add(FloatTag.valueOf(1.0F));
-        transform.put("right_rotation", rightRot);
-        ListTag scl = new ListTag();
-        scl.add(FloatTag.valueOf(scale));
-        scl.add(FloatTag.valueOf(scale));
-        scl.add(FloatTag.valueOf(scale));
-        transform.put("scale", scl);
-        nbt.put("transformation", transform);
-        display.load(nbt);
-        display.setPos(pos.x, pos.y, pos.z);
-        display.setYRot(yaw);
-        display.setXRot(pitch);
-        display.getSlot(0).set(makeVfxStack(frames[0]));
-        display.setNoGravity(true);
-        display.setInvulnerable(true);
-        level.addFreshEntity(display);
-        synchronized (ACTIVE_VFX) {
-            ACTIVE_VFX.add(new ActiveVfx(display, frames, ticksPerFrame));
+    /**
+     * Spawns an invisible marker ArmorStand with exact bone pose and equipment slot,
+     * preserving the pack's native display.head / thirdperson_righthand / thirdperson_lefthand transforms.
+     */
+    private static ArmorStand spawnStandVfx(
+            ServerLevel level,
+            Vec3 pos,
+            float yaw,
+            EquipmentSlot slot,
+            float rightArmZ,
+            float leftArmZ,
+            boolean marker,
+            int[] frames,
+            int[] frameTicks,
+            int removeAtTick
+    ) {
+        ArmorStand stand = EntityType.ARMOR_STAND.create(level);
+        if (stand == null) return null;
+
+        stand.moveTo(pos.x, pos.y, pos.z, yaw, 0.0F);
+        stand.setYBodyRot(yaw);
+        stand.setYHeadRot(yaw);
+        stand.setInvisible(true);
+        stand.setInvulnerable(true);
+        stand.setNoGravity(true);
+        stand.setSilent(true);
+        stand.setNoBasePlate(true);
+        stand.setShowArms(true);
+        stand.setHeadPose(new Rotations(0.0F, 0.0F, 0.0F));
+        stand.setRightArmPose(new Rotations(0.0F, 0.0F, rightArmZ));
+        stand.setLeftArmPose(new Rotations(0.0F, 0.0F, leftArmZ));
+        if (marker) {
+            CompoundTag nbt = new CompoundTag();
+            stand.saveWithoutId(nbt);
+            nbt.putBoolean("Marker", true);
+            stand.load(nbt);
         }
+        stand.setItemSlot(slot, makeVfxStack(frames[0]));
+        level.addFreshEntity(stand);
+
+        synchronized (ACTIVE_VFX) {
+            ACTIVE_VFX.add(new ActiveVfx(stand, slot, frames, frameTicks, removeAtTick));
+        }
+        return stand;
     }
 
     public static void schedule(int delayTicks, Runnable action) {
@@ -177,8 +187,14 @@ public final class MartialArtistVfxManager {
         return flat.lengthSqr() > 1.0E-4D ? flat.normalize() : new Vec3(0.0D, 0.0D, 1.0D);
     }
 
-    private static Vec3 sideOffset(Vec3 flatLook, double rightOffset) {
-        return new Vec3(-flatLook.z * rightOffset, 0.0D, flatLook.x * rightOffset);
+    /** Right-hand side offset matching MythicMobs sideOffset (positive = right). */
+    private static Vec3 rightVec(Vec3 flatLook, double sideOffset) {
+        return new Vec3(-flatLook.z * sideOffset, 0.0D, flatLook.x * sideOffset);
+    }
+
+    private static Vec3 forwardPos(ServerPlayer player, double forward, double yOffset, double sideOffset) {
+        Vec3 fwd = flatLook(player);
+        return player.position().add(fwd.scale(forward)).add(rightVec(fwd, sideOffset)).add(0.0D, yOffset, 0.0D);
     }
 
     private static void dealAreaDamage(ServerLevel level, ServerPlayer player, Vec3 center, double radiusH, double radiusV, float dmg, double kbH, double kbV) {
@@ -195,178 +211,213 @@ public final class MartialArtistVfxManager {
         }
     }
 
-    // ==================== 7 MARTIAL ARTIST SKILLS ====================
+    // ==================== 7 MARTIAL ARTIST SKILLS (1:1 from MythicMobs YAML) ====================
 
     public static void castEvasion(ServerPlayer player, ServerLevel level) {
-        long now = level.getGameTime();
-        EVASION_UNTIL.put(player.getUUID(), now + 18L); // 0.9s dodge window
+        EVASION_UNTIL.put(player.getUUID(), level.getGameTime() + 18L);
         Vec3 fwd = flatLook(player);
         player.setDeltaMovement(-fwd.x * 0.65D, 0.14D, -fwd.z * 0.65D);
         player.hurtMarked = true;
         playSound(level, player.getX(), player.getY(), player.getZ(), "evasion", 1.0F, 1.0F);
-        spawnVfx(level, player.position().add(0.0D, 1.0D, 0.0D), player.getYRot(), 0.0F, 2.2F, EVASION, 2);
-        level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.4D, player.getZ(), 10, 0.35D, 0.25D, 0.35D, 0.04D);
+        spawnStandVfx(level, player.position(), player.getYRot(), EquipmentSlot.HEAD, 0.0F, 0.0F, true, EVASION, TIMING_STEP3_4, 12);
+        level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.4D, player.getZ(), 8, 0.3D, 0.2D, 0.3D, 0.04D);
     }
 
     public static void castDoubleStrike(ServerPlayer player, ServerLevel level) {
-        Vec3 fwd = flatLook(player);
-        float yaw = player.getYRot();
-        // Hit 1: Red strike
+        // Hit 1: Red slash (f=5, y=0.2, side=0.3) + Red hit (f=3) at delay 3
+        float yaw1 = player.getYRot();
         playSound(level, player.getX(), player.getY(), player.getZ(), "small_swing", 1.0F, 1.0F);
-        spawnVfx(level, player.position().add(fwd.scale(2.6D)).add(sideOffset(fwd, 0.35D)).add(0.0D, 1.25D, 0.0D), yaw, 0.0F, 2.4F, STRIKE_SLASH, 1);
+        spawnStandVfx(level, forwardPos(player, 5.0D, 0.2D, 0.3D), yaw1, EquipmentSlot.MAINHAND, 0.0F, 0.0F, true, STRIKE_SLASH, TIMING_FAST_6, 6);
         schedule(3, () -> {
             if (!player.isAlive()) return;
-            Vec3 hitPos = player.position().add(fwd.scale(2.4D)).add(0.0D, 1.0D, 0.0D);
-            playSound(level, hitPos.x, hitPos.y, hitPos.z, "small_punch", 1.0F, 1.0F);
-            spawnVfx(level, hitPos, yaw, 0.0F, 2.1F, BASIC_STRIKE, 1);
-            dealAreaDamage(level, player, hitPos, 2.1D, 1.5D, 4.5F, 0.25D, 0.08D);
-            level.sendParticles(ParticleTypes.CRIT, hitPos.x, hitPos.y, hitPos.z, 6, 0.3D, 0.25D, 0.3D, 0.05D);
+            Vec3 hitPos = forwardPos(player, 3.0D, 0.0D, 0.0D);
+            playSound(level, player.getX(), player.getY(), player.getZ(), "small_punch", 1.0F, 1.0F);
+            spawnStandVfx(level, hitPos, player.getYRot(), EquipmentSlot.MAINHAND, 0.0F, 0.0F, true, BASIC_STRIKE, TIMING_FAST_6, 6);
+            dealAreaDamage(level, player, hitPos.add(0.0D, 1.0D, 0.0D), 2.1D, 1.5D, 4.5F, 0.25D, 0.08D);
         });
 
-        // Hit 2: Blue strike
+        // Hit 2 (delay 5): Blue slash (f=5, y=-0.2, side=-0.7, RightArm Z=180) + Blue hit (f=3) at +3
         schedule(5, () -> {
             if (!player.isAlive()) return;
-            Vec3 f2 = flatLook(player);
-            float y2 = player.getYRot();
-            playSound(level, player.getX(), player.getY(), player.getZ(), "small_swing", 1.0F, 1.12F);
-            spawnVfx(level, player.position().add(f2.scale(2.6D)).add(sideOffset(f2, -0.45D)).add(0.0D, 1.05D, 0.0D), y2, 0.0F, 2.4F, BLUE_STRIKE_SLASH, 1);
+            float yaw2 = player.getYRot();
+            playSound(level, player.getX(), player.getY(), player.getZ(), "small_swing", 1.0F, 1.0F);
+            spawnStandVfx(level, forwardPos(player, 5.0D, -0.2D, -0.7D), yaw2, EquipmentSlot.MAINHAND, 180.0F, 0.0F, true, BLUE_STRIKE_SLASH, TIMING_FAST_6, 6);
             schedule(3, () -> {
                 if (!player.isAlive()) return;
-                Vec3 hitPos = player.position().add(f2.scale(2.4D)).add(0.0D, 1.0D, 0.0D);
-                playSound(level, hitPos.x, hitPos.y, hitPos.z, "small_punch", 1.0F, 1.08F);
-                spawnVfx(level, hitPos, y2, 0.0F, 2.2F, BLUE_BASIC_STRIKE, 1);
-                dealAreaDamage(level, player, hitPos, 2.2D, 1.5D, 5.0F, 0.35D, 0.12D);
-                level.sendParticles(ParticleTypes.SWEEP_ATTACK, hitPos.x, hitPos.y, hitPos.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                Vec3 hitPos = forwardPos(player, 3.0D, 0.0D, 0.0D);
+                playSound(level, player.getX(), player.getY(), player.getZ(), "small_punch", 1.0F, 1.0F);
+                spawnStandVfx(level, hitPos, player.getYRot(), EquipmentSlot.MAINHAND, 0.0F, 0.0F, true, BLUE_BASIC_STRIKE, TIMING_FAST_6, 6);
+                dealAreaDamage(level, player, hitPos.add(0.0D, 1.0D, 0.0D), 2.2D, 1.5D, 5.0F, 0.35D, 0.12D);
             });
         });
     }
 
     public static void castAgileStrike(ServerPlayer player, ServerLevel level) {
         Vec3 fwd = flatLook(player);
-        float yaw = player.getYRot();
-        player.setDeltaMovement(fwd.x * 1.35D, 0.12D, fwd.z * 1.35D);
+        player.setDeltaMovement(fwd.x * 1.45D, 0.05D, fwd.z * 1.45D);
         player.hurtMarked = true;
         playSound(level, player.getX(), player.getY(), player.getZ(), "agile_strike_dash", 1.0F, 1.0F);
-        schedule(3, () -> {
+        schedule(4, () -> {
             if (!player.isAlive()) return;
-            spawnVfx(level, player.position().add(0.0D, 1.0D, 0.0D), yaw, 0.0F, 2.8F, AGILE_STRIKE, 1);
-            level.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.3D, player.getZ(), 8, 0.3D, 0.2D, 0.3D, 0.05D);
+            spawnStandVfx(level, player.position(), player.getYRot(), EquipmentSlot.MAINHAND, 0.0F, 0.0F, true, AGILE_STRIKE, TIMING_STEP2_4, 8);
         });
         schedule(5, () -> {
             if (!player.isAlive()) return;
-            Vec3 hitPos = player.position().add(flatLook(player).scale(2.2D)).add(0.0D, 1.0D, 0.0D);
-            playSound(level, hitPos.x, hitPos.y, hitPos.z, "big_punch", 1.15F, 1.0F);
-            spawnVfx(level, hitPos, player.getYRot(), 0.0F, 2.7F, STRIKE, 1);
-            dealAreaDamage(level, player, hitPos, 2.4D, 2.0D, 7.5F, 1.05D, 0.35D);
-            level.sendParticles(ParticleTypes.CRIT, hitPos.x, hitPos.y, hitPos.z, 12, 0.4D, 0.3D, 0.4D, 0.12D);
+            Vec3 hitPos = forwardPos(player, 2.5D, 0.0D, 0.0D);
+            playSound(level, player.getX(), player.getY(), player.getZ(), "big_punch", 1.0F, 1.0F);
+            spawnStandVfx(level, hitPos, player.getYRot(), EquipmentSlot.MAINHAND, 0.0F, 0.0F, true, BLUE_STRIKE, TIMING_FAST_6, 6);
+            dealAreaDamage(level, player, hitPos.add(0.0D, 1.0D, 0.0D), 2.3D, 2.5D, 7.5F, 1.05D, 0.35D);
         });
     }
 
     public static void castUppercut(ServerPlayer player, ServerLevel level) {
         FALL_IMMUNE_UNTIL.put(player.getUUID(), level.getGameTime() + 45L);
         Vec3 fwd = flatLook(player);
-        float yaw = player.getYRot();
         player.setDeltaMovement(fwd.x * 0.25D, 0.72D, fwd.z * 0.25D);
         player.hurtMarked = true;
         playSound(level, player.getX(), player.getY(), player.getZ(), "uppercut_swing", 1.0F, 1.0F);
-        spawnVfx(level, player.position().add(fwd.scale(1.0D)).add(0.0D, 1.2D, 0.0D), yaw, 0.0F, 2.8F, UPPERCUT, 1);
+        spawnStandVfx(level, player.position(), player.getYRot(), EquipmentSlot.MAINHAND, 0.0F, 0.0F, true, UPPERCUT, TIMING_FAST_6, 6);
         schedule(4, () -> {
             if (!player.isAlive()) return;
-            Vec3 hitPos = player.position().add(flatLook(player).scale(1.8D)).add(0.0D, 1.2D, 0.0D);
-            playSound(level, hitPos.x, hitPos.y, hitPos.z, "small_punch", 1.0F, 1.0F);
-            playSound(level, hitPos.x, hitPos.y, hitPos.z, "uppercut_punch", 1.3F, 1.0F);
-            spawnVfx(level, hitPos.add(0.0D, 0.6D, 0.0D), player.getYRot(), 0.0F, 2.6F, BLUE_UPPERCUT, 1);
-            dealAreaDamage(level, player, hitPos, 2.3D, 2.4D, 8.0F, 0.12D, 0.85D);
-            level.sendParticles(ParticleTypes.EXPLOSION, hitPos.x, hitPos.y, hitPos.z, 1, 0.1D, 0.1D, 0.1D, 0.0D);
+            playSound(level, player.getX(), player.getY(), player.getZ(), "small_punch", 1.0F, 1.0F);
+            playSound(level, player.getX(), player.getY(), player.getZ(), "uppercut_punch", 1.5F, 1.0F);
+            Vec3 hitPos = forwardPos(player, 1.0D, 2.0D, 0.0D);
+            spawnStandVfx(level, hitPos, player.getYRot(), EquipmentSlot.HEAD, 0.0F, 0.0F, true, STRIKE, TIMING_FAST_6, 6);
+            dealAreaDamage(level, player, forwardPos(player, 2.0D, 1.0D, 0.0D), 2.2D, 2.2D, 8.0F, 0.12D, 0.85D);
         });
     }
 
     public static void castDivingStrike(ServerPlayer player, ServerLevel level) {
         FALL_IMMUNE_UNTIL.put(player.getUUID(), level.getGameTime() + 45L);
         Vec3 fwd = flatLook(player);
-        player.setDeltaMovement(fwd.x * 0.85D, -0.85D, fwd.z * 0.85D);
+        player.setDeltaMovement(fwd.x * 0.90D, -0.95D, fwd.z * 0.90D);
         player.hurtMarked = true;
-        playSound(level, player.getX(), player.getY(), player.getZ(), "diving_strike_swing", 1.1F, 1.0F);
-        schedule(5, () -> {
+        schedule(2, () -> {
+            if (!player.isAlive()) return;
+            playSound(level, player.getX(), player.getY(), player.getZ(), "diving_strike_swing", 1.0F, 1.0F);
+            spawnStandVfx(level, player.position(), player.getYRot(), EquipmentSlot.MAINHAND, 0.0F, 0.0F, true, BLUE_UPPERCUT, TIMING_FAST_6, 6);
+        });
+        schedule(6, () -> {
             if (!player.isAlive()) return;
             Vec3 impact = player.position();
-            playSound(level, impact.x, impact.y, impact.z, "diving_strike_smash", 1.4F, 0.95F);
-            spawnVfx(level, impact.add(0.0D, 0.35D, 0.0D), player.getYRot(), 0.0F, 3.6F, DIVING_STRIKE_RUPTURE, 2);
-            level.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y + 0.2D, impact.z, 2, 0.5D, 0.1D, 0.5D, 0.0D);
-            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, impact.x, impact.y + 0.2D, impact.z, 14, 1.3D, 0.2D, 1.3D, 0.04D);
-            dealAreaDamage(level, player, impact, 4.0D, 2.2D, 10.5F, 0.35D, -0.45D);
+            float yaw = player.getYRot();
+            playSound(level, impact.x, impact.y, impact.z, "diving_strike_smash", 1.5F, 1.0F);
+            spawnStandVfx(level, impact, yaw, EquipmentSlot.OFFHAND, 0.0F, 0.0F, true, BLUE_STRIKE, TIMING_FAST_6, 6);
+            spawnStandVfx(level, impact, yaw, EquipmentSlot.OFFHAND, 0.0F, 0.0F, true, DIVING_STRIKE_RUPTURE, TIMING_RUPTURE, 22);
+            dealAreaDamage(level, player, impact, 4.0D, 2.5D, 10.5F, 0.25D, -0.45D);
         });
     }
 
     public static void castDeadlySquash(ServerPlayer player, ServerLevel level) {
-        Vec3 fwd = flatLook(player);
-        Vec3 targetPos = player.position().add(fwd.scale(5.5D));
+        Vec3 origin = forwardPos(player, 5.0D, 0.0D, 0.0D);
         float yaw = player.getYRot();
-        playSound(level, player.getX(), player.getY(), player.getZ(), "deadly_squash_swing", 1.1F, 1.0F);
-        schedule(6, () -> {
+        schedule(10, () -> {
             if (!player.isAlive()) return;
-            spawnVfx(level, targetPos.add(0.0D, 2.4D, 0.0D), yaw, 0.0F, 4.2F, DEADLY_SQUASH, 3);
-            playSound(level, targetPos.x, targetPos.y, targetPos.z, "deadly_squash_punch", 1.2F, 0.95F);
+            playSound(level, player.getX(), player.getY(), player.getZ(), "deadly_squash_swing", 1.0F, 1.0F);
         });
-        schedule(14, () -> {
+        // Spawn giant palm at origin + 5Y, drop smoothly to origin ground at delay 13
+        ArmorStand palm = spawnStandVfx(
+                level,
+                origin.add(0.0D, 5.0D, 0.0D),
+                yaw,
+                EquipmentSlot.MAINHAND,
+                0.0F, 0.0F, true,
+                DEADLY_SQUASH,
+                new int[]{ 0, 2, 4, 6 },
+                38
+        );
+        if (palm != null) {
+            for (int t = 13; t <= 17; t++) {
+                final double yTarget = origin.y + Math.max(0.0D, 5.0D - (t - 12) * 1.15D);
+                schedule(t, () -> {
+                    if (palm.isAlive()) {
+                        palm.setPos(origin.x, yTarget, origin.z);
+                    }
+                });
+            }
+        }
+        schedule(15, () -> {
             if (!player.isAlive()) return;
-            playSound(level, targetPos.x, targetPos.y, targetPos.z, "deadly_squash_smash", 1.5F, 0.85F);
-            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, targetPos.x, targetPos.y + 0.3D, targetPos.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, targetPos.x, targetPos.y + 0.2D, targetPos.z, 18, 1.6D, 0.25D, 1.6D, 0.05D);
-            AABB area = new AABB(targetPos.x - 4.8D, targetPos.y - 2.0D, targetPos.z - 4.8D, targetPos.x + 4.8D, targetPos.y + 3.5D, targetPos.z + 4.8D);
+            spawnStandVfx(level, origin.add(0.0D, -1.0D, 0.0D), yaw, EquipmentSlot.OFFHAND, 0.0F, 0.0F, true, STRIKE, TIMING_FAST_6, 6);
+        });
+        schedule(20, () -> {
+            if (!player.isAlive()) return;
+            playSound(level, origin.x, origin.y, origin.z, "deadly_squash_punch", 1.0F, 1.0F);
+        });
+        schedule(22, () -> {
+            if (!player.isAlive()) return;
+            playSound(level, origin.x, origin.y, origin.z, "deadly_squash_smash", 1.0F, 1.0F);
+            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, origin.x, origin.y + 0.2D, origin.z, 12, 1.3D, 0.2D, 1.3D, 0.04D);
+            AABB area = new AABB(origin.x - 5.0D, origin.y - 2.0D, origin.z - 5.0D, origin.x + 5.0D, origin.y + 3.5D, origin.z + 5.0D);
             for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area, e -> e != player && e.isAlive())) {
                 target.hurt(player.damageSources().playerAttack(player), 14.0F);
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 4, false, false));
-                target.push(0.0D, -0.55D, 0.0D);
+                target.push(0.0D, -0.5D, 0.0D);
                 target.hurtMarked = true;
             }
         });
     }
 
     public static void castMultiStrike(ServerPlayer player, ServerLevel level) {
-        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 42, 4, false, false));
-        int[] shadowCycle = { 1, 2, 1, 2, 1, 2, 1, 2 };
-        int t = 0;
-        for (int i = 0; i < shadowCycle.length; i++) {
-            final int step = i;
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 4, false, false));
+        int[] delays = { 0, 4, 4, 4, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2 };
+        int elapsed = 0;
+        for (int i = 0; i < delays.length; i++) {
+            elapsed += delays[i];
             final boolean isRed = (i % 2 == 0);
-            t += 3;
-            schedule(t, () -> {
+            final int tStart = elapsed;
+            schedule(tStart, () -> {
                 if (!player.isAlive()) return;
-                Vec3 fwd = flatLook(player);
                 float yaw = player.getYRot();
-                Vec3 side = sideOffset(fwd, isRed ? 0.35D : -0.45D);
-                Vec3 fxPos = player.position().add(fwd.scale(2.9D)).add(side).add(0.0D, isRed ? 1.25D : 1.0D, 0.0D);
-                Vec3 shadowPos = player.position().add(fwd.scale(1.1D)).add(0.0D, 1.0D, 0.0D);
-                playSound(level, fxPos.x, fxPos.y, fxPos.z, "multi_strike_small", 0.85F, 0.95F + (step * 0.03F));
-                spawnVfx(level, fxPos, yaw, 0.0F, 2.3F, isRed ? STRIKE_SLASH : BLUE_STRIKE_SLASH, 1);
-                spawnVfx(level, shadowPos, yaw, 0.0F, 1.9F, isRed ? MULTI_STRIKE_1 : MULTI_STRIKE_2, 1);
-                dealAreaDamage(level, player, player.position().add(fwd.scale(2.5D)).add(0.0D, 1.0D, 0.0D), 2.5D, 1.8D, 2.8F, 0.10D, 0.04D);
-                level.sendParticles(ParticleTypes.CRIT, fxPos.x, fxPos.y, fxPos.z, 4, 0.35D, 0.25D, 0.35D, 0.08D);
+                if (isRed) {
+                    spawnStandVfx(level, forwardPos(player, 4.0D, 0.2D, 0.3D), yaw, EquipmentSlot.OFFHAND, 0.0F, 0.0F, true, UPPERCUT, TIMING_FAST_6, 6);
+                } else {
+                    spawnStandVfx(level, forwardPos(player, 4.0D, -0.2D, -0.7D), yaw, EquipmentSlot.OFFHAND, 0.0F, 180.0F, true, BLUE_UPPERCUT, TIMING_FAST_6, 6);
+                }
+            });
+            schedule(tStart + 3, () -> {
+                if (!player.isAlive()) return;
+                float yaw = player.getYRot();
+                playSound(level, player.getX(), player.getY(), player.getZ(), "multi_strike_small", 0.8F, 1.0F);
+                spawnStandVfx(level, forwardPos(player, 5.0D, 0.0D, 0.0D), yaw, EquipmentSlot.MAINHAND, 0.0F, 0.0F, true, isRed ? STRIKE : BLUE_STRIKE, TIMING_FAST_6, 6);
+                spawnStandVfx(level, forwardPos(player, 1.2D, 0.0D, 0.0D), yaw, EquipmentSlot.HEAD, 0.0F, 0.0F, true, isRed ? MULTI_STRIKE_1 : MULTI_STRIKE_2, TIMING_STEP2_4, 8);
+                dealAreaDamage(level, player, forwardPos(player, 3.0D, 1.0D, 0.0D), 2.2D, 1.8D, 2.5F, 0.10D, 0.0D);
             });
         }
-        // Wind-up shadow backstep + massive finisher
-        schedule(t + 6, () -> {
+
+        // Backstep shadow 3
+        final int tBack = elapsed + 10;
+        schedule(tBack, () -> {
             if (!player.isAlive()) return;
             Vec3 fwd = flatLook(player);
-            player.setDeltaMovement(-fwd.x * 0.45D, 0.08D, -fwd.z * 0.45D);
+            player.setDeltaMovement(-fwd.x * 0.75D, 0.05D, -fwd.z * 0.75D);
             player.hurtMarked = true;
-            playSound(level, player.getX(), player.getY(), player.getZ(), "big_swing", 1.0F, 0.95F);
-            spawnVfx(level, player.position().add(fwd.scale(1.0D)).add(0.0D, 1.0D, 0.0D), player.getYRot(), 0.0F, 2.2F, MULTI_STRIKE_3, 1);
         });
-        schedule(t + 13, () -> {
+        schedule(tBack + 3, () -> {
+            if (!player.isAlive()) return;
+            playSound(level, player.getX(), player.getY(), player.getZ(), "big_swing", 0.9F, 1.0F);
+            spawnStandVfx(level, forwardPos(player, 1.2D, 0.0D, 0.0D), player.getYRot(), EquipmentSlot.HEAD, 0.0F, 0.0F, true, MULTI_STRIKE_3, TIMING_STEP2_4, 8);
+        });
+
+        // Final massive punch shadow 4
+        final int tFin = tBack + 10;
+        schedule(tFin, () -> {
             if (!player.isAlive()) return;
             Vec3 fwd = flatLook(player);
             float yaw = player.getYRot();
-            player.setDeltaMovement(fwd.x * 0.95D, 0.10D, fwd.z * 0.95D);
+            player.setDeltaMovement(fwd.x * 0.85D, 0.05D, fwd.z * 0.85D);
             player.hurtMarked = true;
-            Vec3 hitPos = player.position().add(fwd.scale(3.0D)).add(0.0D, 1.1D, 0.0D);
-            playSound(level, hitPos.x, hitPos.y, hitPos.z, "multi_strike_final_punch", 1.35F, 0.95F);
-            spawnVfx(level, player.position().add(fwd.scale(1.2D)).add(0.0D, 1.0D, 0.0D), yaw, 0.0F, 2.4F, MULTI_STRIKE_4, 1);
-            spawnVfx(level, hitPos, yaw, 0.0F, 3.4F, STRIKE, 1);
-            spawnVfx(level, hitPos, yaw, 0.0F, 3.2F, BLUE_STRIKE, 1);
-            level.sendParticles(ParticleTypes.EXPLOSION, hitPos.x, hitPos.y, hitPos.z, 2, 0.35D, 0.25D, 0.35D, 0.0D);
-            dealAreaDamage(level, player, hitPos, 3.5D, 2.5D, 12.0F, 1.25D, 0.30D);
+            spawnStandVfx(level, forwardPos(player, 4.0D, -0.2D, -0.7D), yaw, EquipmentSlot.OFFHAND, 0.0F, 180.0F, true, BLUE_UPPERCUT, TIMING_FAST_6, 6);
+            spawnStandVfx(level, forwardPos(player, 4.0D, 0.2D, 0.3D), yaw, EquipmentSlot.OFFHAND, 0.0F, 0.0F, true, UPPERCUT, TIMING_FAST_6, 6);
+        });
+        schedule(tFin + 3, () -> {
+            if (!player.isAlive()) return;
+            float yaw = player.getYRot();
+            playSound(level, player.getX(), player.getY(), player.getZ(), "multi_strike_final_punch", 1.1F, 1.0F);
+            spawnStandVfx(level, forwardPos(player, 1.2D, 0.0D, 0.0D), yaw, EquipmentSlot.HEAD, 0.0F, 0.0F, true, MULTI_STRIKE_4, TIMING_STEP2_4, 8);
+            spawnStandVfx(level, forwardPos(player, 5.0D, 0.0D, 0.0D), yaw, EquipmentSlot.MAINHAND, 0.0F, 0.0F, true, BLUE_STRIKE, TIMING_FAST_6, 6);
+            spawnStandVfx(level, forwardPos(player, 6.0D, 0.0D, 0.0D), yaw, EquipmentSlot.MAINHAND, 0.0F, 0.0F, true, STRIKE, TIMING_FAST_6, 6);
+            dealAreaDamage(level, player, forwardPos(player, 3.0D, 1.0D, 0.0D), 3.2D, 2.6D, 12.0F, 1.2D, 0.25D);
         });
     }
 
@@ -412,13 +463,13 @@ public final class MartialArtistVfxManager {
             EVASION_UNTIL.remove(player.getUUID());
             if (player.level() instanceof ServerLevel sl) {
                 playSound(sl, player.getX(), player.getY(), player.getZ(), "evasion", 1.15F, 1.15F);
-                spawnVfx(sl, player.position().add(0.0D, 1.0D, 0.0D), player.getYRot(), 0.0F, 2.6F, EVASION, 2);
-                sl.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.8D, player.getZ(), 10, 0.3D, 0.3D, 0.3D, 0.05D);
+                spawnStandVfx(sl, player.position(), player.getYRot(), EquipmentSlot.HEAD, 0.0F, 0.0F, true, EVASION, TIMING_STEP3_4, 12);
+                sl.sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 0.8D, player.getZ(), 8, 0.3D, 0.3D, 0.3D, 0.05D);
             }
             return;
         }
         Long fallUntil = FALL_IMMUNE_UNTIL.get(player.getUUID());
-        if (fallUntil != null && now <= fallUntil && event.getSource().is(net.minecraft.tags.DamageTypeTags.IS_FALL)) {
+        if (fallUntil != null && now <= fallUntil && event.getSource().is(DamageTypeTags.IS_FALL)) {
             event.setCanceled(true);
         }
     }
