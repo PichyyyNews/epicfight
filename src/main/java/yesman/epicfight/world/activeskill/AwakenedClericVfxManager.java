@@ -115,6 +115,15 @@ public final class AwakenedClericVfxManager {
         }
     }
 
+    private static void sendFlipbook(ServerLevel level, String prefix, int frameCount, String anim, Vec3 pos, double yOffset, float yaw, float scale, int ticksPerFrame, int followEntityId) {
+        float frameSec = (ticksPerFrame + 0.5F) / 20.0F;
+        for (int f = 1; f <= frameCount; f++) {
+            final int frame = f;
+            schedule((f - 1) * ticksPerFrame, () ->
+                    sendBbVfx(level, prefix + "_" + frame + ".bbmodel", anim, pos, yOffset, yaw, scale, frameSec, 1.0F, followEntityId));
+        }
+    }
+
     public static void schedule(int delayTicks, Runnable action) {
         if (delayTicks <= 0) {
             action.run();
@@ -228,7 +237,7 @@ public final class AwakenedClericVfxManager {
             float yaw = player.getYRot();
             Vec3 pos = player.position().add(flatLook(player).scale(0.2D)).add(0, 1.4D, 0);
             playSound(level, player.getX(), player.getY(), player.getZ(), "mace_swing", 0.8F, 1.0F);
-            sendBbVfx(level, "sacred_combo_vfx_1.bbmodel", "swing_left", pos, 0.0D, yaw, 1.0F, 0.55F, 1.25F, -1);
+            sendFlipbook(level, "sacred_combo_vfx", 8, "swing_left", pos, 0.0D, yaw, 1.0F, 1, -1);
             shake(level, pos, 10.0D, 0.35F, 0.10F);
             damageEnemies(level, player, player.position().add(flatLook(player).scale(1.6D)).add(0, 1, 0), 3.0D, 2.0D, 4.0F, 0.08D, 0, false);
         });
@@ -238,7 +247,7 @@ public final class AwakenedClericVfxManager {
             float yaw = player.getYRot();
             Vec3 pos = player.position().add(flatLook(player).scale(0.2D)).add(0, 1.4D, 0);
             playSound(level, player.getX(), player.getY(), player.getZ(), "mace_swing", 0.8F, 1.08F);
-            sendBbVfx(level, "sacred_combo_vfx_2.bbmodel", "swing_right", pos, 0.0D, yaw, 1.0F, 0.55F, 1.25F, -1);
+            sendFlipbook(level, "sacred_combo_vfx", 8, "swing_right", pos, 0.0D, yaw, 1.0F, 1, -1);
             shake(level, pos, 10.0D, 0.45F, 0.10F);
             damageEnemies(level, player, player.position().add(flatLook(player).scale(1.6D)).add(0, 1, 0), 3.0D, 2.0D, 5.0F, 0.08D, 0, false);
         });
@@ -255,7 +264,7 @@ public final class AwakenedClericVfxManager {
             Vec3 fwd = flatLook(player);
             Vec3 pos = player.position().add(fwd.scale(2.2D)).add(0, 1.1D, 0);
             playSound(level, pos.x, pos.y, pos.z, "bash", 0.85F, 1.0F);
-            sendBbVfx(level, "sacred_combo_vfx_3.bbmodel", "holy_bash", pos, 0.0D, player.getYRot(), 1.0F, 0.65F, 1.2F, -1);
+            sendFlipbook(level, "sacred_combo_vfx", 8, "holy_bash", pos, 0.0D, player.getYRot(), 1.0F, 1, -1);
             shake(level, pos, 12.0D, 0.65F, 0.14F);
             damageEnemies(level, player, pos, 3.0D, 2.0D, 6.0F, 0.12D, 0, false);
         });
@@ -264,7 +273,7 @@ public final class AwakenedClericVfxManager {
             if (!player.isAlive()) return;
             Vec3 pos = player.position().add(flatLook(player).scale(1.5D));
             playSound(level, pos.x, pos.y, pos.z, "holy_impact", 0.9F, 0.65F);
-            sendBbVfx(level, "sacred_combo_vfx_4.bbmodel", "holy_ground_smash", pos, 0.0D, player.getYRot(), 1.0F, 0.9F, 1.1F, -1);
+            sendFlipbook(level, "sacred_combo_vfx", 8, "holy_ground_smash", pos, 0.0D, player.getYRot(), 1.0F, 2, -1);
             damageEnemies(level, player, pos.add(0, 1, 0), 4.0D, 2.5D, 7.5F, 0.25D, 0, false);
             healAllies(level, pos, 4.0D, 3.5F, DUST_HEAL);
             schedule(2, () -> {
