@@ -1,5 +1,6 @@
 package yesman.epicfight.world.inventory;
 
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -13,16 +14,12 @@ import yesman.epicfight.registry.entries.EpicFightMenuTypes;
 
 /**
  * PoE2-style MMORPG Equipment & Inventory container backed by the player's real Inventory.
- * <ul>
- *     <li>Slot 0 (Main Weapon — locked held hand)</li>
- *     <li>Slot 40 (Off-Hand / Shield)</li>
- *     <li>Slots 39, 38, 37, 36 (Helmet, Chest, Legs, Boots)</li>
- *     <li>Slots 1, 2, 3 (Quick Flask / Consumable slots bound to keys 1/2/3)</li>
- *     <li>Slots 9..35 (27-slot Backpack grid)</li>
- * </ul>
+ * Layout (220x222) flanks a central 3D Player Display Entity with:
+ * - Left: Helmet, Leggings, Main Weapon (locked hand slot 0) + placeholder Ring 1 & Amulet
+ * - Right: Chestplate, Boots, Off-Hand/Shield (slot 40) + placeholder Ring 2 & Bracelet
+ * - Bottom: Quick Flask slots (1, 2, 3 -> inv slots 1..3) and 27-slot Backpack (inv slots 9..35)
  */
 public class MmoInventoryMenu extends AbstractContainerMenu {
-    // Menu slot indices
     public static final int IDX_WEAPON = 0;
     public static final int IDX_OFFHAND = 1;
     public static final int IDX_HELMET = 2;
@@ -34,17 +31,41 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
     public static final int IDX_BAG_START = 9;     // 9..35 -> inv slots 9..35
     public static final int IDX_BAG_END = 36;
 
-    // Layout coordinates relative to screen (leftPos, topPos)
-    public static final int WEAPON_X = 28;
-    public static final int WEAPON_Y = 46;
-    public static final int OFFHAND_X = 132;
-    public static final int OFFHAND_Y = 46;
-    public static final int ARMOR_X = 80;
-    public static final int ARMOR_Y = 22;
-    public static final int QUICK_X = 60;
-    public static final int QUICK_Y = 112;
-    public static final int BAG_X = 8;
-    public static final int BAG_Y = 142;
+    // Symmetrical item coordinates (top-left of 16x16 item, relative to leftPos/topPos)
+    public static final int WEAPON_X = 44;
+    public static final int WEAPON_Y = 48;
+    public static final int OFFHAND_X = 160;
+    public static final int OFFHAND_Y = 48;
+
+    public static final int HELMET_X = 13;
+    public static final int HELMET_Y = 29;
+    public static final int LEGS_X = 13;
+    public static final int LEGS_Y = 51;
+
+    public static final int CHEST_X = 191;
+    public static final int CHEST_Y = 29;
+    public static final int BOOTS_X = 191;
+    public static final int BOOTS_Y = 51;
+
+    // Placeholder accessory visual slot positions (drawn by MmoInventoryScreen)
+    public static final int RING1_X = 12;
+    public static final int RING1_Y = 76;
+    public static final int AMULET_X = 12;
+    public static final int AMULET_Y = 98;
+    public static final int RING2_X = 190;
+    public static final int RING2_Y = 76;
+    public static final int BRACELET_X = 190;
+    public static final int BRACELET_Y = 98;
+
+    public static final int PORTRAIT_X = 74;
+    public static final int PORTRAIT_Y = 26;
+    public static final int PORTRAIT_W = 72;
+    public static final int PORTRAIT_H = 92;
+
+    public static final int QUICK_X = 82;
+    public static final int QUICK_Y = 133;
+    public static final int BAG_X = 30;
+    public static final int BAG_Y = 160;
 
     public MmoInventoryMenu(int containerId, Inventory playerInventory) {
         super(EpicFightMenuTypes.MMO_INVENTORY.get(), containerId);
@@ -55,24 +76,14 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
         // 1: Off-Hand / Shield (real inventory slot 40)
         this.addSlot(new Slot(playerInventory, 40, OFFHAND_X, OFFHAND_Y));
 
-        // 2..5: Armor slots (Helmet 39, Chest 38, Legs 37, Boots 36)
-        EquipmentSlot[] armorSlots = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
-        for (int i = 0; i < 4; i++) {
-            final EquipmentSlot eq = armorSlots[i];
-            int invIndex = 39 - i;
-            this.addSlot(new Slot(playerInventory, invIndex, ARMOR_X, ARMOR_Y + i * 20) {
-                @Override
-                public int getMaxStackSize() {
-                    return 1;
-                }
-
-                @Override
-                public boolean mayPlace(ItemStack stack) {
-                    Equipable equipable = Equipable.get(stack);
-                    return equipable != null && equipable.getEquipmentSlot() == eq;
-                }
-            });
-        }
+        // 2: Helmet (39) — Left top
+        this.addSlot(makeArmorSlot(playerInventory, 39, HELMET_X, HELMET_Y, EquipmentSlot.HEAD));
+        // 3: Chestplate (38) — Right top
+        this.addSlot(makeArmorSlot(playerInventory, 38, CHEST_X, CHEST_Y, EquipmentSlot.CHEST));
+        // 4: Leggings (37) — Left second
+        this.addSlot(makeArmorSlot(playerInventory, 37, LEGS_X, LEGS_Y, EquipmentSlot.LEGS));
+        // 5: Boots (36) — Right second
+        this.addSlot(makeArmorSlot(playerInventory, 36, BOOTS_X, BOOTS_Y, EquipmentSlot.FEET));
 
         // 6..8: Quick Flask / Consumable slots (real inventory slots 1, 2, 3)
         for (int i = 0; i < 3; i++) {
@@ -85,6 +96,21 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
                 this.addSlot(new Slot(playerInventory, 9 + row * 9 + col, BAG_X + col * 18, BAG_Y + row * 18));
             }
         }
+    }
+
+    private static Slot makeArmorSlot(Inventory inv, int invIndex, int x, int y, EquipmentSlot eq) {
+        return new Slot(inv, invIndex, x, y) {
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                Equipable equipable = Equipable.get(stack);
+                return equipable != null && equipable.getEquipmentSlot() == eq;
+            }
+        };
     }
 
     @Override
@@ -102,12 +128,10 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
         ItemStack copy = stack.copy();
 
         if (index < IDX_BAG_START) {
-            // Equipment / Quick slot -> Backpack
             if (!this.moveItemStackTo(stack, IDX_BAG_START, IDX_BAG_END, false)) {
                 return ItemStack.EMPTY;
             }
         } else {
-            // Backpack -> Smart equip!
             Equipable equipable = Equipable.get(stack);
             if (stack.getItem() instanceof ArmorItem && equipable != null) {
                 int target = switch (equipable.getEquipmentSlot()) {
@@ -117,23 +141,18 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
                     case FEET -> IDX_BOOTS;
                     default -> -1;
                 };
-                if (target >= 0 && this.moveItemStackTo(stack, target, target + 1, false)) {
-                    // Equipped into armor slot
-                } else {
+                if (target < 0 || !this.moveItemStackTo(stack, target, target + 1, false)) {
                     return ItemStack.EMPTY;
                 }
             } else if (stack.getItem() instanceof ShieldItem) {
                 if (!this.moveItemStackTo(stack, IDX_OFFHAND, IDX_OFFHAND + 1, false)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (stack.is(net.minecraft.tags.ItemTags.SWORDS)
-                    || stack.is(net.minecraft.tags.ItemTags.AXES)
-                    || stack.is(net.minecraft.tags.ItemTags.PICKAXES)) {
+            } else if (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || stack.is(ItemTags.PICKAXES)) {
                 if (!this.moveItemStackTo(stack, IDX_WEAPON, IDX_WEAPON + 1, false)) {
                     return ItemStack.EMPTY;
                 }
             } else {
-                // Default Shift-click tries Quick Flask slots 1/2/3
                 if (!this.moveItemStackTo(stack, IDX_QUICK_START, IDX_QUICK_END, false)) {
                     return ItemStack.EMPTY;
                 }
