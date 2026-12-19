@@ -239,12 +239,9 @@ public final class CustomHudOverlay {
                     g.pose().scale(0.60F, 0.60F, 1.0F);
                     g.drawString(mc.font, cdTxt, -mc.font.width(cdTxt) / 2, 0, 0xFFFFFFFF, true);
                     g.pose().popPose();
-                    g.renderOutline(sx, qy, slotSize, slotSize, 0x88667799);
-                } else {
-                    g.renderOutline(sx, qy, slotSize, slotSize, lowMana ? 0x88CC5555 : 0xAA4FD8FF);
+                } else if (lowMana) {
+                    g.renderOutline(sx, qy, slotSize, slotSize, 0x88CC5555);
                 }
-            } else {
-                g.renderOutline(sx, qy, slotSize, slotSize, 0x55586E8E);
             }
             drawMiniKey(g, mc, skillKeys[i], sx + 2, qy + 1, entry != null ? 0xFFF2D69A : 0xFF9AC5FF);
         }
