@@ -96,6 +96,10 @@ public final class MmoInventoryEvents {
                 if (player.getInventory().selected != 0) {
                     player.getInventory().selected = 0;
                 }
+                // Reserve Q (drop), F (swap), E (inventory) for Skill slots in Survival
+                while (mc.options.keyDrop.consumeClick()) {}
+                while (mc.options.keySwapOffhand.consumeClick()) {}
+                while (mc.options.keyInventory.consumeClick()) {}
             }
         }
 

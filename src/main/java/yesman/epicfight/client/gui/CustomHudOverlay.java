@@ -52,7 +52,9 @@ public final class CustomHudOverlay {
         ResourceLocation name = event.getName();
         if (name.equals(VanillaGuiLayers.PLAYER_HEALTH)
                 || name.equals(VanillaGuiLayers.FOOD_LEVEL)
-                || name.equals(VanillaGuiLayers.ARMOR_LEVEL)) {
+                || name.equals(VanillaGuiLayers.ARMOR_LEVEL)
+                || name.equals(VanillaGuiLayers.EXPERIENCE_BAR)
+                || name.equals(VanillaGuiLayers.EXPERIENCE_LEVEL)) {
             event.setCanceled(true);
             return;
         }
@@ -109,14 +111,30 @@ public final class CustomHudOverlay {
         drawIconBox(guiGraphics, HUD_X, staminaY, 11, ICON_STAMINA);
         drawStyledBar(guiGraphics, barX, staminaY + 2, staminaW, staminaH, staminaRatio, 0xFF00C8F0, BAR_BACKGROUND, BAR_PROGRESS);
 
+        // 3.5 Compact XP bar + Level badge (moved from bottom hotbar!)
+        int xpY = staminaY + 13;
+        int xpW = 92;
+        int xpH = 5;
+        float xpRatio = Mth.clamp(player.experienceProgress, 0.0F, 1.0F);
+        guiGraphics.fill(HUD_X, xpY, HUD_X + 13, xpY + 9, 0xCC1C1410);
+        guiGraphics.renderOutline(HUD_X, xpY, 13, 9, 0xFF5D4838);
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(HUD_X + 6.5F, xpY + 2.0F, 0.0F);
+        guiGraphics.pose().scale(0.56F, 0.56F, 1.0F);
+        String lvStr = String.valueOf(player.experienceLevel);
+        guiGraphics.drawString(minecraft.font, lvStr, -minecraft.font.width(lvStr) / 2, 0, 0xFFB9F664, true);
+        guiGraphics.pose().popPose();
+        drawStyledBar(guiGraphics, barX, xpY + 2, xpW, xpH, xpRatio, 0xFF7AE53B, BAR_BACKGROUND, BAR_PROGRESS);
+        drawBarText(guiGraphics, minecraft, "Lv." + player.experienceLevel + " " + Math.round(xpRatio * 100.0F) + "%", barX + xpW / 2, xpY + 2, 0.48F);
+
         // 4. Player Armor & Hyperbolic Damage Reduction badge (replaces vanilla chestplates!)
-        int armorY = staminaY + 14;
+        int armorY = xpY + 13;
         drawArmorBadge(guiGraphics, minecraft, HUD_X, armorY, player.getAttributeValue(Attributes.ARMOR));
 
         // 5. Compact Target Monster Frame (top-left, right beneath player HUD — shows hovered mob HP + Armor!)
         renderTargetFrame(guiGraphics, minecraft, player, HUD_X, armorY + 20, easeFactor);
 
-        // 6. Minimal bottom-center MMORPG weapon + 3 Quick Flask slots in Survival (replaces vanilla Hotbar!)
+        // 6. Minimal bottom MMORPG bar: [Z] Weapon + [1][2][3] Flasks + [Q][E][R][T][F] 5 Skill slots
         if (!player.isCreative() && !player.isSpectator()) {
             renderSurvivalActionBar(guiGraphics, minecraft, player);
         }
@@ -124,16 +142,18 @@ public final class CustomHudOverlay {
 
     private static void renderSurvivalActionBar(GuiGraphics g, Minecraft mc, Player player) {
         int slotSize = 20;
-        int gap = 4;
+        int gap = 3;
         int wepSize = 22;
-        int totalW = wepSize + 8 + 3 * slotSize + 2 * gap + 10;
         int barH = 30;
+        int skillCount = 5;
+        int sepGap = 8;
+        int totalW = 5 + wepSize + sepGap + (3 * slotSize + 2 * gap) + sepGap + (skillCount * slotSize + (skillCount - 1) * gap) + 5;
         int bx = (g.guiWidth() - totalW) / 2;
         int by = g.guiHeight() - barH - 6;
 
         RpgGuiTheme.drawPanel(g, bx, by, totalW, barH);
 
-        // Main Weapon slot (locked slot 0)
+        // Main Weapon slot (locked slot 0, Z to sheathe/draw)
         int wx = bx + 5;
         int wy = by + (barH - wepSize) / 2;
         boolean sheathed = yesman.epicfight.world.inventory.WeaponSheatheManager.isClientSheathed();
@@ -147,17 +167,14 @@ public final class CustomHudOverlay {
                 g.fill(wx + 2, wy + 2, wx + wepSize - 2, wy + wepSize - 2, 0x66000000);
             }
         }
-        g.pose().pushPose();
-        g.pose().translate(wx + 2, wy + 1, 200.0F);
-        g.pose().scale(0.55F, 0.55F, 1.0F);
-        g.drawString(mc.font, "Z", 0, 0, sheathed ? 0xFFB09E8B : 0xFFF2C94C, true);
-        g.pose().popPose();
+        drawMiniKey(g, mc, "Z", wx + 2, wy + 1, sheathed ? 0xFFB09E8B : 0xFFF2C94C);
 
-        // Divider
-        g.fill(wx + wepSize + 4, by + 5, wx + wepSize + 5, by + barH - 5, 0xFF281E1A);
+        // Divider 1
+        int d1x = wx + wepSize + 4;
+        g.fill(d1x, by + 5, d1x + 1, by + barH - 5, 0xFF281E1A);
 
         // 3 Quick Flask slots (slots 1, 2, 3)
-        int qStartX = wx + wepSize + 8;
+        int qStartX = wx + wepSize + sepGap;
         int qy = by + (barH - slotSize) / 2;
         for (int i = 0; i < 3; i++) {
             int qx = qStartX + i * (slotSize + gap);
@@ -167,12 +184,30 @@ public final class CustomHudOverlay {
                 g.renderItem(stack, qx + 2, qy + 2);
                 g.renderItemDecorations(mc.font, stack, qx + 2, qy + 2);
             }
-            g.pose().pushPose();
-            g.pose().translate(qx + 2, qy + 1, 200.0F);
-            g.pose().scale(0.58F, 0.58F, 1.0F);
-            g.drawString(mc.font, String.valueOf(i + 1), 0, 0, 0xFFF2D69A, true);
-            g.pose().popPose();
+            drawMiniKey(g, mc, String.valueOf(i + 1), qx + 2, qy + 1, 0xFFF2D69A);
         }
+
+        // Divider 2
+        int d2x = qStartX + 3 * slotSize + 2 * gap + 4;
+        g.fill(d2x, by + 5, d2x + 1, by + barH - 5, 0xFF281E1A);
+
+        // 5 Skill Slots (Q, E, R, T, F — ready for Skill System!)
+        String[] skillKeys = { "Q", "E", "R", "T", "F" };
+        int sStartX = qStartX + 3 * slotSize + 2 * gap + sepGap;
+        for (int i = 0; i < skillKeys.length; i++) {
+            int sx = sStartX + i * (slotSize + gap);
+            RpgGuiTheme.drawSlot(g, sx, qy, slotSize, slotSize);
+            g.renderOutline(sx, qy, slotSize, slotSize, 0x55586E8E);
+            drawMiniKey(g, mc, skillKeys[i], sx + 2, qy + 1, 0xFF9AC5FF);
+        }
+    }
+
+    private static void drawMiniKey(GuiGraphics g, Minecraft mc, String key, int x, int y, int color) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 200.0F);
+        g.pose().scale(0.56F, 0.56F, 1.0F);
+        g.drawString(mc.font, key, 0, 0, color, true);
+        g.pose().popPose();
     }
 
     private static void renderTargetFrame(GuiGraphics guiGraphics, Minecraft mc, Player player, int x, int y, float easeFactor) {
