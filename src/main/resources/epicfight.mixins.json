@@ -27,7 +27,8 @@
     "client.MixinMouseHandler",
     "client.MixinOptions",
     "client.MixinParticleEngine",
-    "client.MixinThrownTridentRenderer"
+    "client.MixinThrownTridentRenderer",
+    "client.MixinVfxFullbright"
   ],
   "mixins": [
     "common.MixinCrossbowAttack",

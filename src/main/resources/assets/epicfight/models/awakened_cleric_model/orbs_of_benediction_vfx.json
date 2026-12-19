@@ -70,7 +70,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -138,7 +139,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -215,7 +217,8 @@
      2.72,
      10.325
     ]
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -292,7 +295,8 @@
      2.72,
      10.325
     ]
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -360,7 +364,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -437,7 +442,8 @@
      2.72,
      10.325
     ]
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -514,7 +520,8 @@
      2.72,
      10.325
     ]
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -591,7 +598,8 @@
      2.72,
      10.325
     ]
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -668,7 +676,8 @@
      2.72,
      10.325
     ]
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -700,7 +709,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -732,7 +742,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -773,7 +784,8 @@
      3.079,
      3.753
     ]
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -805,7 +817,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -837,7 +850,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -869,7 +883,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -901,7 +916,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -933,7 +949,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -965,7 +982,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -997,7 +1015,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1029,7 +1048,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1061,7 +1081,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1093,7 +1114,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1125,7 +1147,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1166,7 +1189,8 @@
      3.079,
      3.753
     ]
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1198,7 +1222,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1230,7 +1255,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1271,7 +1297,8 @@
      3.079,
      3.753
     ]
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1303,7 +1330,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1335,7 +1363,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1367,7 +1396,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1399,7 +1429,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1431,7 +1462,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1463,7 +1495,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   },
   {
    "from": [
@@ -1495,7 +1528,8 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false
   }
  ],
  "gui_light": "front",
