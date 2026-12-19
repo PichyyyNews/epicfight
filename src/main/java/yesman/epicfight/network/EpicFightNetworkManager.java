@@ -198,6 +198,16 @@ public class EpicFightNetworkManager {
 	    		, yesman.epicfight.network.client.CPResetSkillTree.STREAM_CODEC
 	    		, yesman.epicfight.network.client.CPResetSkillTree::handle
 	    	)
+	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_OPEN_MMO_INVENTORY
+	    		, yesman.epicfight.network.client.CPOpenMmoInventory.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPOpenMmoInventory::handle
+	    	)
+	    	.playToServer(
+	    		  ManagedCustomPacketPayload.SERVER_BOUND_USE_QUICK_SLOT
+	    		, yesman.epicfight.network.client.CPUseQuickSlot.STREAM_CODEC
+	    		, yesman.epicfight.network.client.CPUseQuickSlot::handle
+	    	)
 	    	.playToClient(
 	    		  ManagedCustomPacketPayload.CLIENT_BOUND_SKILL_TREE_SYNC
 	    		, yesman.epicfight.network.server.SPSkillTreeSync.STREAM_CODEC

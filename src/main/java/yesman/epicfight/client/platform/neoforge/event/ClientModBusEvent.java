@@ -17,6 +17,7 @@ import yesman.epicfight.api.client.model.SoftBodyTranslatable;
 import yesman.epicfight.api.client.physics.cloth.ClothSimulatable;
 import yesman.epicfight.client.ClientEngine;
 import yesman.epicfight.client.events.engine.RenderEngine;
+import yesman.epicfight.client.gui.screen.MmoInventoryScreen;
 import yesman.epicfight.client.particle.*;
 import yesman.epicfight.client.renderer.blockentity.FractureBlockRenderer;
 import yesman.epicfight.client.renderer.entity.DroppedNetherStarRenderer;
@@ -27,6 +28,7 @@ import yesman.epicfight.client.renderer.patched.layer.WearableItemLayer;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.registry.entries.EpicFightBlockEntities;
 import yesman.epicfight.registry.entries.EpicFightEntityTypes;
+import yesman.epicfight.registry.entries.EpicFightMenuTypes;
 import yesman.epicfight.registry.entries.EpicFightParticles;
 import yesman.epicfight.skill.SkillCategory;
 
@@ -79,6 +81,11 @@ public final class ClientModBusEvent {
 		event.registerEntityRenderer(EpicFightEntityTypes.TRAINING_DUMMY.get(), ZombieVillagerRenderer::new);
 		event.registerBlockEntityRenderer(EpicFightBlockEntities.FRACTURE.get(), FractureBlockRenderer::new);
         ClientEngine.getInstance().getAuthHelper().loadPlayerSkin();
+	}
+
+	@SubscribeEvent
+	public static void epicfight$registerMenuScreens(RegisterMenuScreensEvent event) {
+		event.register(EpicFightMenuTypes.MMO_INVENTORY.get(), MmoInventoryScreen::new);
 	}
 	
 	/**

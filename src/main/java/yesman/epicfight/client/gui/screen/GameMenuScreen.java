@@ -16,6 +16,8 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import yesman.epicfight.client.gui.RpgGuiTheme;
 import yesman.epicfight.client.input.EpicFightKeyMappings;
 import yesman.epicfight.main.EpicFightMod;
+import yesman.epicfight.network.EpicFightNetworkManager;
+import yesman.epicfight.network.client.CPOpenMmoInventory;
 import yesman.epicfight.world.skilltree.PlayerSkillTreeData;
 
 /**
@@ -112,11 +114,7 @@ public class GameMenuScreen extends Screen {
     }
 
     private void openVanillaInventory() {
-        Minecraft mc = this.minecraft;
-        if (mc != null && mc.player != null) {
-            bypassMenuOnce = true;
-            mc.setScreen(new InventoryScreen(mc.player));
-        }
+        EpicFightNetworkManager.sendToServer(CPOpenMmoInventory.INSTANCE);
     }
 
     @Override

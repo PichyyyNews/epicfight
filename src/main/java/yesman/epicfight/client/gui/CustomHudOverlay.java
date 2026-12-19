@@ -54,6 +54,13 @@ public final class CustomHudOverlay {
                 || name.equals(VanillaGuiLayers.FOOD_LEVEL)
                 || name.equals(VanillaGuiLayers.ARMOR_LEVEL)) {
             event.setCanceled(true);
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && !mc.player.isCreative() && !mc.player.isSpectator()) {
+            if (name.equals(VanillaGuiLayers.HOTBAR) || name.equals(VanillaGuiLayers.SELECTED_ITEM_NAME)) {
+                event.setCanceled(true);
+            }
         }
     }
 
@@ -108,6 +115,55 @@ public final class CustomHudOverlay {
 
         // 5. Compact Target Monster Frame (top-left, right beneath player HUD — shows hovered mob HP + Armor!)
         renderTargetFrame(guiGraphics, minecraft, player, HUD_X, armorY + 20, easeFactor);
+
+        // 6. Minimal bottom-center MMORPG weapon + 3 Quick Flask slots in Survival (replaces vanilla Hotbar!)
+        if (!player.isCreative() && !player.isSpectator()) {
+            renderSurvivalActionBar(guiGraphics, minecraft, player);
+        }
+    }
+
+    private static void renderSurvivalActionBar(GuiGraphics g, Minecraft mc, Player player) {
+        int slotSize = 20;
+        int gap = 4;
+        int wepSize = 22;
+        int totalW = wepSize + 8 + 3 * slotSize + 2 * gap + 10;
+        int barH = 30;
+        int bx = (g.guiWidth() - totalW) / 2;
+        int by = g.guiHeight() - barH - 6;
+
+        RpgGuiTheme.drawPanel(g, bx, by, totalW, barH);
+
+        // Main Weapon slot (locked slot 0)
+        int wx = bx + 5;
+        int wy = by + (barH - wepSize) / 2;
+        RpgGuiTheme.drawSlot(g, wx, wy, wepSize, wepSize);
+        g.renderOutline(wx, wy, wepSize, wepSize, 0xBBF2C94C);
+        var weapon = player.getInventory().getItem(0);
+        if (!weapon.isEmpty()) {
+            g.renderItem(weapon, wx + 3, wy + 3);
+            g.renderItemDecorations(mc.font, weapon, wx + 3, wy + 3);
+        }
+
+        // Divider
+        g.fill(wx + wepSize + 4, by + 5, wx + wepSize + 5, by + barH - 5, 0xFF281E1A);
+
+        // 3 Quick Flask slots (slots 1, 2, 3)
+        int qStartX = wx + wepSize + 8;
+        int qy = by + (barH - slotSize) / 2;
+        for (int i = 0; i < 3; i++) {
+            int qx = qStartX + i * (slotSize + gap);
+            RpgGuiTheme.drawSlot(g, qx, qy, slotSize, slotSize);
+            var stack = player.getInventory().getItem(1 + i);
+            if (!stack.isEmpty()) {
+                g.renderItem(stack, qx + 2, qy + 2);
+                g.renderItemDecorations(mc.font, stack, qx + 2, qy + 2);
+            }
+            g.pose().pushPose();
+            g.pose().translate(qx + 2, qy + 1, 200.0F);
+            g.pose().scale(0.58F, 0.58F, 1.0F);
+            g.drawString(mc.font, String.valueOf(i + 1), 0, 0, 0xFFF2D69A, true);
+            g.pose().popPose();
+        }
     }
 
     private static void renderTargetFrame(GuiGraphics guiGraphics, Minecraft mc, Player player, int x, int y, float easeFactor) {

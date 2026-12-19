@@ -57,6 +57,7 @@ public abstract class EpicFightRegistries {
         EpicFightGlobalLootModifiers.REGISTRY,
         EpicFightItems.REGISTRY,
         EpicFightLootItemFunctions.REGISTRY,
+        EpicFightMenuTypes.REGISTRY,
         EpicFightMobEffects.REGISTRY,
         EpicFightParticles.REGISTRY,
         EpicFightPotions.REGISTRY,
