@@ -1,0 +1,500 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "minecraft:item/paper"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "custom_model_data": 1
+      },
+      "model": "epicfight:martial_artist_model/agile_strike_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 2
+      },
+      "model": "epicfight:martial_artist_model/agile_strike_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 3
+      },
+      "model": "epicfight:martial_artist_model/agile_strike_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 4
+      },
+      "model": "epicfight:martial_artist_model/agile_strike_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 5
+      },
+      "model": "epicfight:martial_artist_model/basic_strike_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 6
+      },
+      "model": "epicfight:martial_artist_model/basic_strike_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 7
+      },
+      "model": "epicfight:martial_artist_model/basic_strike_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 8
+      },
+      "model": "epicfight:martial_artist_model/basic_strike_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 9
+      },
+      "model": "epicfight:martial_artist_model/basic_strike_5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 10
+      },
+      "model": "epicfight:martial_artist_model/basic_strike_6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 11
+      },
+      "model": "epicfight:martial_artist_model/blue_basic_strike_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 12
+      },
+      "model": "epicfight:martial_artist_model/blue_basic_strike_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 13
+      },
+      "model": "epicfight:martial_artist_model/blue_basic_strike_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 14
+      },
+      "model": "epicfight:martial_artist_model/blue_basic_strike_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 15
+      },
+      "model": "epicfight:martial_artist_model/blue_basic_strike_5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 16
+      },
+      "model": "epicfight:martial_artist_model/blue_basic_strike_6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 17
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 18
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 19
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 20
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 21
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 22
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 23
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_slash_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 24
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_slash_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 25
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_slash_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 26
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_slash_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 27
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_slash_5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 28
+      },
+      "model": "epicfight:martial_artist_model/blue_strike_slash_6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 29
+      },
+      "model": "epicfight:martial_artist_model/blue_uppercut_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 30
+      },
+      "model": "epicfight:martial_artist_model/blue_uppercut_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 31
+      },
+      "model": "epicfight:martial_artist_model/blue_uppercut_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 32
+      },
+      "model": "epicfight:martial_artist_model/blue_uppercut_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 33
+      },
+      "model": "epicfight:martial_artist_model/blue_uppercut_5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 34
+      },
+      "model": "epicfight:martial_artist_model/blue_uppercut_6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 35
+      },
+      "model": "epicfight:martial_artist_model/deadly_squash"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 36
+      },
+      "model": "epicfight:martial_artist_model/deadly_squash_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 37
+      },
+      "model": "epicfight:martial_artist_model/deadly_squash_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 38
+      },
+      "model": "epicfight:martial_artist_model/deadly_squash_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 39
+      },
+      "model": "epicfight:martial_artist_model/diving_strike_rupture_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 40
+      },
+      "model": "epicfight:martial_artist_model/diving_strike_rupture_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 41
+      },
+      "model": "epicfight:martial_artist_model/diving_strike_rupture_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 42
+      },
+      "model": "epicfight:martial_artist_model/diving_strike_rupture_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 43
+      },
+      "model": "epicfight:martial_artist_model/diving_strike_rupture_5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 44
+      },
+      "model": "epicfight:martial_artist_model/diving_strike_rupture_6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 45
+      },
+      "model": "epicfight:martial_artist_model/evasion_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 46
+      },
+      "model": "epicfight:martial_artist_model/evasion_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 47
+      },
+      "model": "epicfight:martial_artist_model/evasion_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 48
+      },
+      "model": "epicfight:martial_artist_model/evasion_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 49
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_1_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 50
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_1_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 51
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_1_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 52
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_1_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 53
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_2_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 54
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_2_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 55
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_2_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 56
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_2_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 57
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_3_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 58
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_3_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 59
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_3_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 60
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_3_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 61
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_4_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 62
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_4_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 63
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_4_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 64
+      },
+      "model": "epicfight:martial_artist_model/multi_strike_4_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 65
+      },
+      "model": "epicfight:martial_artist_model/strike_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 66
+      },
+      "model": "epicfight:martial_artist_model/strike_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 67
+      },
+      "model": "epicfight:martial_artist_model/strike_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 68
+      },
+      "model": "epicfight:martial_artist_model/strike_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 69
+      },
+      "model": "epicfight:martial_artist_model/strike_5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 70
+      },
+      "model": "epicfight:martial_artist_model/strike_6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 71
+      },
+      "model": "epicfight:martial_artist_model/strike_slash_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 72
+      },
+      "model": "epicfight:martial_artist_model/strike_slash_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 73
+      },
+      "model": "epicfight:martial_artist_model/strike_slash_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 74
+      },
+      "model": "epicfight:martial_artist_model/strike_slash_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 75
+      },
+      "model": "epicfight:martial_artist_model/strike_slash_5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 76
+      },
+      "model": "epicfight:martial_artist_model/strike_slash_6"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 77
+      },
+      "model": "epicfight:martial_artist_model/uppercut_1"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 78
+      },
+      "model": "epicfight:martial_artist_model/uppercut_2"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 79
+      },
+      "model": "epicfight:martial_artist_model/uppercut_3"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 80
+      },
+      "model": "epicfight:martial_artist_model/uppercut_4"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 81
+      },
+      "model": "epicfight:martial_artist_model/uppercut_5"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 82
+      },
+      "model": "epicfight:martial_artist_model/uppercut_6"
+    }
+  ]
+}

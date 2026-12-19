@@ -152,4 +152,5 @@ public final class EpicFightItems {
 	public static final DeferredHolder<Item, AppearanceTicketItem> APPEARANCE_TICKET = REGISTRY.register("appearance_ticket", () -> new AppearanceTicketItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
 	public static final DeferredHolder<Item, PassiveResetScrollItem> PASSIVE_RESET_SCROLL = REGISTRY.register("passive_reset_scroll", () -> new PassiveResetScrollItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(16)));
 	public static final DeferredHolder<Item, BlockItem> TRAINING_DUMMY = REGISTRY.register("training_dummy", () -> new BlockItem(EpicFightBlocks.TRAINING_DUMMY.get(), new Item.Properties()));
+	public static final DeferredHolder<Item, Item> MARTIAL_ARTIST_VFX = REGISTRY.register("martial_artist_vfx", () -> new Item(new Item.Properties().stacksTo(1)));
 }

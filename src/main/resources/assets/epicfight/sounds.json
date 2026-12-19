@@ -466,5 +466,165 @@
         "stream": false
       }
     ]
+  },
+  "martial_artist.agile_strike_dash": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.agile_strike_dash",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/agile_strike_dash",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.big_punch": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.big_punch",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/big_punch",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.big_swing": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.big_swing",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/big_swing",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.deadly_squash_punch": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.deadly_squash_punch",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/deadly_squash_punch",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.deadly_squash_smash": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.deadly_squash_smash",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/deadly_squash_smash",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.deadly_squash_swing": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.deadly_squash_swing",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/deadly_squash_swing",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.diving_strike_smash": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.diving_strike_smash",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/diving_strike_smash",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.diving_strike_swing": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.diving_strike_swing",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/diving_strike_swing",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.evasion": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.evasion",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/evasion",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.multi_strike_final_punch": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.multi_strike_final_punch",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/multi_strike_final_punch",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.multi_strike_small": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.multi_strike_small",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/multi_strike_small",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.multi_strike_swing": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.multi_strike_swing",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/multi_strike_swing",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.small_punch": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.small_punch",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/small_punch",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.small_swing": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.small_swing",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/small_swing",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.uppercut_punch": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.uppercut_punch",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/uppercut_punch",
+        "stream": false
+      }
+    ]
+  },
+  "martial_artist.uppercut_swing": {
+    "category": "player",
+    "subtitle": "epicfight.sound.martial_artist.uppercut_swing",
+    "sounds": [
+      {
+        "name": "epicfight:martial_artist/uppercut_swing",
+        "stream": false
+      }
+    ]
   }
 }

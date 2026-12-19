@@ -140,6 +140,50 @@ public record CPCastActiveSkill(int slot) implements ManagedCustomPacketPayload 
                     player.hurtMarked = true;
                     patch.playAnimationSynchronized(anim, 0.0F);
                 }
+                case "ma_evasion" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.MartialArtistVfxManager.castEvasion(player, sl);
+                    }
+                }
+                case "ma_double_strike" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    ActiveSkillEvents.queueChain(player.getUUID(), entry.chain(), 6);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.MartialArtistVfxManager.castDoubleStrike(player, sl);
+                    }
+                }
+                case "ma_agile_strike" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.MartialArtistVfxManager.castAgileStrike(player, sl);
+                    }
+                }
+                case "ma_uppercut" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.MartialArtistVfxManager.castUppercut(player, sl);
+                    }
+                }
+                case "ma_diving_strike" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.MartialArtistVfxManager.castDivingStrike(player, sl);
+                    }
+                }
+                case "ma_deadly_squash" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.MartialArtistVfxManager.castDeadlySquash(player, sl);
+                    }
+                }
+                case "ma_multi_strike" -> {
+                    patch.playAnimationSynchronized(anim, 0.0F);
+                    ActiveSkillEvents.queueChain(player.getUUID(), entry.chain(), 6);
+                    if (player.level() instanceof ServerLevel sl) {
+                        yesman.epicfight.world.activeskill.MartialArtistVfxManager.castMultiStrike(player, sl);
+                    }
+                }
                 default -> {
                     patch.playAnimationSynchronized(anim, 0.0F);
                     if (entry.chain().size() > 1) {

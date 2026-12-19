@@ -94,6 +94,9 @@ public final class ActiveSkillCatalog {
         reg("sword_dash", "Sword Dash", Tier.COMMON, 15, 62, () -> Animations.SWORD_DASH);
         reg("axe_dash", "Axe Dash", Tier.COMMON, 16, 70, () -> Animations.AXE_DASH);
         reg("spear_dash", "Spear Dash", Tier.COMMON, 15, 66, () -> Animations.SPEAR_DASH);
+        reg("ma_evasion", "Evasion", Tier.COMMON, 12, 120, () -> Animations.BIPED_STEP_BACKWARD);
+        regChain("ma_double_strike", "Double Strike", Tier.COMMON, 16, 90,
+                List.of(() -> Animations.FIST_AUTO1, () -> Animations.FIST_AUTO2));
 
         // ==================== RARE (Tier 2 — 2 pts) ====================
         reg("dagger_dual_dash", "Dual Dagger Dash", Tier.RARE, 18, 72, () -> Animations.DAGGER_DUAL_DASH);
@@ -108,6 +111,8 @@ public final class ActiveSkillCatalog {
         reg("relentless_combo", "Relentless Combo", Tier.RARE, 22, 116, () -> Animations.RELENTLESS_COMBO);
         reg("phantom_ascent", "Phantom Ascent", Tier.RARE, 20, 100, () -> Animations.BIPED_PHANTOM_ASCENT_FORWARD);
         reg("demolition_leap", "Demolition Leap", Tier.RARE, 24, 120, () -> Animations.BIPED_DEMOLITION_LEAP);
+        reg("ma_agile_strike", "Agile Strike", Tier.RARE, 20, 120, () -> Animations.FIST_DASH);
+        reg("ma_uppercut", "Uppercut", Tier.RARE, 22, 140, () -> Animations.FIST_AIR_SLASH);
 
         // ==================== EPIC (Tier 3 — 3 pts) ====================
         reg("sweeping_edge", "Sweeping Edge", Tier.EPIC, 28, 140, () -> Animations.SWEEPING_EDGE);
@@ -126,12 +131,16 @@ public final class ActiveSkillCatalog {
                 List.of(() -> Animations.LONGSWORD_LIECHTENAUER_AUTO1, () -> Animations.LONGSWORD_LIECHTENAUER_AUTO2, () -> Animations.LONGSWORD_LIECHTENAUER_AUTO3));
         regChain("blade_rush", "Blade Rush", Tier.EPIC, 36, 220,
                 List.of(() -> Animations.BLADE_RUSH_COMBO1, () -> Animations.BLADE_RUSH_COMBO2, () -> Animations.BLADE_RUSH_COMBO3));
+        reg("ma_diving_strike", "Diving Strike", Tier.EPIC, 28, 170, () -> Animations.GREATSWORD_AIR_SLASH);
+        reg("ma_deadly_squash", "Deadly Squash", Tier.EPIC, 34, 220, () -> Animations.THE_GUILLOTINE);
 
         // ==================== LEGENDARY (Tier 4 — 4 pts) ====================
         reg("the_guillotine", "The Guillotine", Tier.LEGENDARY, 42, 260, () -> Animations.THE_GUILLOTINE);
         reg("meteor_slam", "Meteor Slam", Tier.LEGENDARY, 44, 280, () -> Animations.METEOR_SLAM);
         reg("tsunami", "Tsunami", Tier.LEGENDARY, 46, 300, () -> Animations.TSUNAMI);
         reg("wrathful_lighting", "Wrathful Lighting", Tier.LEGENDARY, 50, 340, () -> Animations.WRATHFUL_LIGHTING);
+        regChain("ma_multi_strike", "Multi Strike", Tier.LEGENDARY, 46, 300,
+                List.of(() -> Animations.FIST_AUTO1, () -> Animations.FIST_AUTO2, () -> Animations.FIST_AUTO3));
     }
 
     private ActiveSkillCatalog() {}
