@@ -22,6 +22,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
+import org.lwjgl.opengl.GL11;
 import yesman.epicfight.client.gui.RpgGuiTheme;
 import yesman.epicfight.client.input.EpicFightKeyMappings;
 import yesman.epicfight.main.EpicFightMod;
@@ -364,14 +365,6 @@ public class PassiveSkillTreeScreen extends Screen {
         float pulse = 0.86F + 0.14F * Mth.sin(time * 4.2F);
         float slowPulse = 0.5F + 0.5F * Mth.sin(time * 3.0F);
 
-        // 1. Batched natural deepslate + ore vein clusters
-        renderStoneBackground(guiGraphics);
-        // Flush buffered vignette gradients before raw BufferUploader draws
-        guiGraphics.flush();
-
-        // 1.2 Subtle drifting cavern mist behind the skill tree (batched Triangle Fans)
-        renderAmbientMist(guiGraphics.pose().last().pose(), time);
-
         float centerX = this.width / 2.0F + this.panX;
         float centerY = this.height / 2.0F + this.panY;
         float invZoom = 1.0F / this.zoom;
@@ -379,6 +372,14 @@ public class PassiveSkillTreeScreen extends Screen {
         float viewMaxX = (this.width - centerX) * invZoom + 140.0F;
         float viewMinY = -centerY * invZoom - 140.0F;
         float viewMaxY = (this.height - centerY) * invZoom + 140.0F;
+
+        // 1. World-locked deepslate + ore vein clusters (stays glued to nodes at ALL zoom levels!)
+        renderStoneBackground(guiGraphics, centerX, centerY, invZoom);
+        // Flush buffered vignette gradients before raw BufferUploader draws
+        guiGraphics.flush();
+
+        // 1.2 Subtle drifting cavern mist behind the skill tree (batched Triangle Fans)
+        renderAmbientMist(guiGraphics.pose().last().pose(), time);
 
         Set<String> allocated = PlayerSkillTreeData.getClientAllocatedNodes();
         // Clean out any pending nodes that were already confirmed by server sync
@@ -650,52 +651,66 @@ public class PassiveSkillTreeScreen extends Screen {
         return (0xFF << 24) | (r << 16) | (g << 8) | bl;
     }
 
-    private void renderStoneBackground(GuiGraphics guiGraphics) {
-        int tile = Math.max(16, Math.round(32 * Mth.clamp(this.zoom, 0.5F, 1.5F)));
-        int startTileX = Mth.floor(-this.panX / tile) - 1;
-        int startTileY = Mth.floor(-this.panY / tile) - 1;
-        int cols = this.width / tile + 3;
-        int rows = this.height / tile + 3;
-        int offsetX = startTileX * tile + Math.round(this.panX);
-        int offsetY = startTileY * tile + Math.round(this.panY);
+    private void renderStoneBackground(GuiGraphics guiGraphics, float centerX, float centerY, float invZoom) {
+        final float worldTile = 64.0F;
+        final float worldCell = worldTile * 6.0F;
+        float wMinX = -centerX * invZoom;
+        float wMaxX = (this.width - centerX) * invZoom;
+        float wMinY = -centerY * invZoom;
+        float wMaxY = (this.height - centerY) * invZoom;
 
+        // 1) Draw base deepslate as ONE single world-locked repeating quad (4 vertices at ANY zoom!)
+        Matrix4f screenMat = guiGraphics.pose().last().pose();
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        RenderSystem.setShaderTexture(0, BG_STONE);
+        RenderSystem.texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+        RenderSystem.texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+        float u0 = wMinX / worldTile;
+        float u1 = wMaxX / worldTile;
+        float v0 = wMinY / worldTile;
+        float v1 = wMaxY / worldTile;
+        int baseR = 107, baseG = 112, baseB = 122; // matches seamless deepslate shade (0.42, 0.44, 0.48)
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bb.addVertex(screenMat, 0.0F, this.height, 0.0F).setUv(u0, v1).setColor(baseR, baseG, baseB, 255);
+        bb.addVertex(screenMat, this.width, this.height, 0.0F).setUv(u1, v1).setColor(baseR, baseG, baseB, 255);
+        bb.addVertex(screenMat, this.width, 0.0F, 0.0F).setUv(u1, v0).setColor(baseR, baseG, baseB, 255);
+        bb.addVertex(screenMat, 0.0F, 0.0F, 0.0F).setUv(u0, v0).setColor(baseR, baseG, baseB, 255);
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+
+        // 2) Iterate ONLY visible 6x6 world cells and bucket ore tiles locked to exact world coords
         for (List<int[]> bucket : this.oreBuckets) {
             bucket.clear();
         }
+        int minCx = Mth.floor(wMinX / worldCell) - 1;
+        int maxCx = Mth.floor(wMaxX / worldCell) + 1;
+        int minCy = Mth.floor(wMinY / worldCell) - 1;
+        int maxCy = Mth.floor(wMaxY / worldCell) + 1;
 
-        Matrix4f mat = guiGraphics.pose().last().pose();
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.setShaderTexture(0, BG_STONE);
-        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        boolean hasStone = false;
-
-        for (int r = 0; r < rows; r++) {
-            int ty = startTileY + r;
-            float py = offsetY + r * tile;
-            for (int c = 0; c < cols; c++) {
-                int tx = startTileX + c;
-                float px = offsetX + c * tile;
-                int oreIdx = pickOreVeinIndex(tx, ty);
-                float v = 0.40F + (tileHash(tx, ty, 71) & 0x0F) * 0.004F;
-                if (oreIdx >= 0) {
-                    this.oreBuckets[oreIdx].add(new int[]{ Math.round(px), Math.round(py), Math.round(v * 255.0F), Math.round((v + 0.02F) * 255.0F), Math.round((v + 0.06F) * 255.0F) });
-                } else {
-                    int cr = Math.min(255, Math.round(v * 255.0F));
-                    int cg = Math.min(255, Math.round((v + 0.02F) * 255.0F));
-                    int cb = Math.min(255, Math.round((v + 0.06F) * 255.0F));
-                    bb.addVertex(mat, px, py + tile, 0.0F).setUv(0.0F, 1.0F).setColor(cr, cg, cb, 255);
-                    bb.addVertex(mat, px + tile, py + tile, 0.0F).setUv(1.0F, 1.0F).setColor(cr, cg, cb, 255);
-                    bb.addVertex(mat, px + tile, py, 0.0F).setUv(1.0F, 0.0F).setColor(cr, cg, cb, 255);
-                    bb.addVertex(mat, px, py, 0.0F).setUv(0.0F, 0.0F).setColor(cr, cg, cb, 255);
-                    hasStone = true;
+        for (int cy = minCy; cy <= maxCy; cy++) {
+            for (int cx = minCx; cx <= maxCx; cx++) {
+                int h = tileHash(cx, cy, 9137);
+                if ((h & 0xFF) > 108) continue;
+                int vcx = cx * 6 + ((h >>> 8) & 3) + 1;
+                int vcy = cy * 6 + ((h >>> 12) & 3) + 1;
+                int roll = (h >>> 16) % 100;
+                int oreIdx = roll < 24 ? 0 : (roll < 46 ? 1 : (roll < 62 ? 2 : (roll < 74 ? 3 : (roll < 84 ? 4 : (roll < 91 ? 5 : (roll < 97 ? 6 : 7))))));
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dx * dx + dy * dy > 2) continue;
+                        int tx = vcx + dx;
+                        int ty = vcy + dy;
+                        if ((Math.abs(dx) + Math.abs(dy) >= 2) && (tileHash(tx, ty, 331) & 1) == 0) continue;
+                        this.oreBuckets[oreIdx].add(new int[]{ tx, ty });
+                    }
                 }
             }
         }
-        if (hasStone) {
-            BufferUploader.drawWithShader(bb.buildOrThrow());
-        } else {
-            bb.build();
-        }
+
+        // Draw ore veins in world space with exact same tint so ores blend seamlessly with deepslate
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(centerX, centerY, 0.0F);
+        guiGraphics.pose().scale(this.zoom, this.zoom, 1.0F);
+        Matrix4f worldMat = guiGraphics.pose().last().pose();
 
         for (int i = 0; i < DEEPSLATE_ORES.length; i++) {
             List<int[]> bucket = this.oreBuckets[i];
@@ -703,18 +718,16 @@ public class PassiveSkillTreeScreen extends Screen {
             RenderSystem.setShaderTexture(0, DEEPSLATE_ORES[i]);
             BufferBuilder obb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
             for (int[] t : bucket) {
-                float px = t[0];
-                float py = t[1];
-                int cr = Math.min(255, t[2]);
-                int cg = Math.min(255, t[3]);
-                int cb = Math.min(255, t[4]);
-                obb.addVertex(mat, px, py + tile, 0.0F).setUv(0.0F, 1.0F).setColor(cr, cg, cb, 255);
-                obb.addVertex(mat, px + tile, py + tile, 0.0F).setUv(1.0F, 1.0F).setColor(cr, cg, cb, 255);
-                obb.addVertex(mat, px + tile, py, 0.0F).setUv(1.0F, 0.0F).setColor(cr, cg, cb, 255);
-                obb.addVertex(mat, px, py, 0.0F).setUv(0.0F, 0.0F).setColor(cr, cg, cb, 255);
+                float px = t[0] * worldTile;
+                float py = t[1] * worldTile;
+                obb.addVertex(worldMat, px, py + worldTile, 0.0F).setUv(0.0F, 1.0F).setColor(baseR, baseG, baseB, 255);
+                obb.addVertex(worldMat, px + worldTile, py + worldTile, 0.0F).setUv(1.0F, 1.0F).setColor(baseR, baseG, baseB, 255);
+                obb.addVertex(worldMat, px + worldTile, py, 0.0F).setUv(1.0F, 0.0F).setColor(baseR, baseG, baseB, 255);
+                obb.addVertex(worldMat, px, py, 0.0F).setUv(0.0F, 0.0F).setColor(baseR, baseG, baseB, 255);
             }
             BufferUploader.drawWithShader(obb.buildOrThrow());
         }
+        guiGraphics.pose().popPose();
 
         guiGraphics.fillGradient(0, 0, this.width, 64, 0x88000000, 0x00000000);
         guiGraphics.fillGradient(0, this.height - 64, this.width, this.height, 0x00000000, 0x88000000);
