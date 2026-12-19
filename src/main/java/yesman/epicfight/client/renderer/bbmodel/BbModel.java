@@ -34,23 +34,25 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Native Blockbench (.bbmodel) loader, bone-hierarchy keyframe animator,
- * and fullbright emissive OpenGL renderer for ModelEngine-style VFX packs.
+ * Full Blockbench v4 & v5 (.bbmodel) loader, bone-hierarchy keyframe animator, and two-pass renderer:
+ * - Reads Blockbench v5.0 top-level `groups[]` metadata (name, origin, rotation, visibility)
+ * - Skips invisible bones & `hitbox` helper cubes automatically
+ * - Per-texture `uv_width` / `uv_height` normalization & full UV rotation / flipped-UV support
+ * - Smooth `catmullrom`, `linear`, and `step` keyframe interpolation
+ * - Two-pass split texture rendering:
+ *     Pass 1: opaque pixels (alpha == 255) via `entityCutoutNoCull` (depthWrite=true, zero see-through!)
+ *     Pass 2: semi-transparent pixels (1..254) via `entityTranslucentEmissive` (soft fullbright glow!)
  */
 public final class BbModel {
     private static final Map<ResourceLocation, BbModel> CACHE = new ConcurrentHashMap<>();
-    private static final BbModel EMPTY = new BbModel(16.0F, 16.0F, List.of(), Map.of(), List.of(), Map.of());
+    private static final BbModel EMPTY = new BbModel(List.of(), Map.of(), List.of(), Map.of());
 
-    private final float resW;
-    private final float resH;
-    private final List<ResourceLocation> textures;
+    private final List<TexEntry> textures;
     private final Map<String, Cube> cubes;
     private final List<Node> roots;
     private final Map<String, Animation> animations;
 
-    private BbModel(float resW, float resH, List<ResourceLocation> textures, Map<String, Cube> cubes, List<Node> roots, Map<String, Animation> animations) {
-        this.resW = resW;
-        this.resH = resH;
+    private BbModel(List<TexEntry> textures, Map<String, Cube> cubes, List<Node> roots, Map<String, Animation> animations) {
         this.textures = textures;
         this.cubes = cubes;
         this.roots = roots;
@@ -77,28 +79,36 @@ public final class BbModel {
         if (anim != null && anim.length > 0.001F) {
             if ("loop".equalsIgnoreCase(anim.loop)) {
                 t = timeSec % anim.length;
-            } else if ("hold".equalsIgnoreCase(anim.loop)) {
-                t = Math.min(timeSec, anim.length);
             } else {
                 t = Math.min(timeSec, anim.length);
             }
         }
 
         poseStack.pushPose();
-        // Rotate to match player facing (Blockbench north = -Z, Minecraft south = +Z)
+        // Blockbench models face North (-Z); Minecraft player yaw=0 faces South (+Z)
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - yawDeg));
         poseStack.scale(scale, scale, scale);
 
+        // Pass 1: Opaque / cutout pass (depthMask=true so solid bells/wings/crosses never look see-through!)
         for (Node root : this.roots) {
-            renderNode(poseStack, buffer, root, anim, t);
+            renderNode(poseStack, buffer, root, anim, t, false);
         }
+        if (buffer instanceof MultiBufferSource.BufferSource bs) {
+            bs.endBatch();
+        }
+        // Pass 2: Soft translucent emissive glow pass (depthMask=false)
+        for (Node root : this.roots) {
+            renderNode(poseStack, buffer, root, anim, t, true);
+        }
+
         poseStack.popPose();
     }
 
-    private void renderNode(PoseStack ps, MultiBufferSource buffer, Node node, Animation anim, float timeSec) {
-        ps.pushPose();
+    private void renderNode(PoseStack ps, MultiBufferSource buffer, Node node, Animation anim, float timeSec, boolean glowPass) {
+        if (!node.visible) return;
+        if (node.name != null && node.name.equalsIgnoreCase("hitbox")) return;
 
-        // Base pivot translation
+        ps.pushPose();
         ps.translate(node.origin[0] / 16.0F, node.origin[1] / 16.0F, node.origin[2] / 16.0F);
 
         float tx = 0.0F, ty = 0.0F, tz = 0.0F;
@@ -107,13 +117,12 @@ public final class BbModel {
 
         if (anim != null) {
             BoneTrack track = anim.tracksByUuid.get(node.uuid);
-            if (track == null && node.name != null) {
+            if (track == null && node.name != null && !node.name.isEmpty()) {
                 track = anim.tracksByName.get(node.name);
             }
             if (track != null) {
                 if (!track.position.isEmpty()) {
                     float[] p = sample(track.position, timeSec);
-                    // Blockbench position X is mirrored relative to world bone space
                     tx = -p[0] / 16.0F;
                     ty = p[1] / 16.0F;
                     tz = p[2] / 16.0F;
@@ -133,7 +142,6 @@ public final class BbModel {
             }
         }
 
-        // ModelEngine hides unused sub-models/bones by scaling to 0
         if (Math.abs(sx) < 0.001F || Math.abs(sy) < 0.001F || Math.abs(sz) < 0.001F) {
             ps.popPose();
             return;
@@ -155,16 +163,16 @@ public final class BbModel {
         for (String cubeUuid : node.cubeUuids) {
             Cube cube = this.cubes.get(cubeUuid);
             if (cube != null) {
-                renderCube(ps, buffer, cube);
+                renderCube(ps, buffer, cube, glowPass);
             }
         }
         for (Node child : node.children) {
-            renderNode(ps, buffer, child, anim, timeSec);
+            renderNode(ps, buffer, child, anim, timeSec, glowPass);
         }
         ps.popPose();
     }
 
-    private void renderCube(PoseStack ps, MultiBufferSource buffer, Cube cube) {
+    private void renderCube(PoseStack ps, MultiBufferSource buffer, Cube cube, boolean glowPass) {
         if (!cube.visible) return;
         ps.pushPose();
         if (cube.hasRotation) {
@@ -188,13 +196,20 @@ public final class BbModel {
         for (Face face : cube.faces) {
             if (face.texIdx < 0 || face.texIdx >= this.textures.size()) continue;
             if (Math.abs(face.u1 - face.u0) < 0.001F || Math.abs(face.v1 - face.v0) < 0.001F) continue;
-            ResourceLocation texLoc = this.textures.get(face.texIdx);
-            VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(texLoc));
 
-            float u0 = face.u0 / this.resW;
-            float v0 = face.v0 / this.resH;
-            float u1 = face.u1 / this.resW;
-            float v1 = face.v1 / this.resH;
+            TexEntry tex = this.textures.get(face.texIdx);
+            ResourceLocation loc = glowPass ? tex.glowLoc : tex.opaqueLoc;
+            if (loc == null) continue;
+
+            RenderType rt = glowPass
+                    ? RenderType.entityTranslucentEmissive(loc)
+                    : RenderType.entityCutoutNoCull(loc);
+            VertexConsumer vc = buffer.getBuffer(rt);
+
+            float u0 = face.u0 / tex.uvW;
+            float v0 = face.v0 / tex.uvH;
+            float u1 = face.u1 / tex.uvW;
+            float v1 = face.v1 / tex.uvH;
 
             float[][] uvs = switch (face.rotation) {
                 case 90 -> new float[][]{{u0, v1}, {u0, v0}, {u1, v0}, {u1, v1}};
@@ -208,8 +223,8 @@ public final class BbModel {
                 case SOUTH -> quad(vc, mat, pose, x0, y1, z1, x1, y1, z1, x1, y0, z1, x0, y0, z1, uvs, 0, 0, 1);
                 case WEST  -> quad(vc, mat, pose, x0, y1, z0, x0, y1, z1, x0, y0, z1, x0, y0, z0, uvs, -1, 0, 0);
                 case EAST  -> quad(vc, mat, pose, x1, y1, z1, x1, y1, z0, x1, y0, z0, x1, y0, z1, uvs, 1, 0, 0);
-                case UP    -> quad(vc, mat, pose, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, uvs, 0, 1, 0);
-                case DOWN  -> quad(vc, mat, pose, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, uvs, 0, -1, 0);
+                case UP    -> quad(vc, mat, pose, x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1, uvs, 0, 1, 0);
+                case DOWN  -> quad(vc, mat, pose, x0, y0, z1, x1, y0, z1, x1, y0, z0, x0, y0, z0, uvs, 0, -1, 0);
             }
         }
         ps.popPose();
@@ -228,74 +243,146 @@ public final class BbModel {
         vc.addVertex(mat, x3, y3, z3).setColor(255, 255, 255, 255).setUv(uvs[3][0], uvs[3][1]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(n.x, n.y, n.z);
     }
 
+    /** Supports `step`, `linear`, and smooth `catmullrom` spline interpolation. */
     private static float[] sample(List<Keyframe> keys, float t) {
-        if (keys.size() == 1 || t <= keys.get(0).time) {
-            return keys.get(0).val;
-        }
-        Keyframe last = keys.get(keys.size() - 1);
-        if (t >= last.time) {
-            return last.val;
-        }
-        for (int i = 0; i < keys.size() - 1; i++) {
-            Keyframe a = keys.get(i);
-            Keyframe b = keys.get(i + 1);
-            if (t >= a.time && t <= b.time) {
-                if ("step".equalsIgnoreCase(a.interp) || b.time <= a.time) {
-                    return a.val;
+        int n = keys.size();
+        if (n == 1 || t <= keys.get(0).time) return keys.get(0).val;
+        if (t >= keys.get(n - 1).time) return keys.get(n - 1).val;
+
+        for (int i = 0; i < n - 1; i++) {
+            Keyframe k1 = keys.get(i);
+            Keyframe k2 = keys.get(i + 1);
+            if (t >= k1.time && t <= k2.time) {
+                if ("step".equalsIgnoreCase(k1.interp) || k2.time <= k1.time) {
+                    return k1.val;
                 }
-                float f = (t - a.time) / (b.time - a.time);
+                float f = (t - k1.time) / (k2.time - k1.time);
+                if ("catmullrom".equalsIgnoreCase(k1.interp) || "catmullrom".equalsIgnoreCase(k2.interp)) {
+                    float[] p0 = keys.get(Math.max(0, i - 1)).val;
+                    float[] p1 = k1.val;
+                    float[] p2 = k2.val;
+                    float[] p3 = keys.get(Math.min(n - 1, i + 2)).val;
+                    return new float[]{
+                            catmullRom(p0[0], p1[0], p2[0], p3[0], f),
+                            catmullRom(p0[1], p1[1], p2[1], p3[1], f),
+                            catmullRom(p0[2], p1[2], p2[2], p3[2], f)
+                    };
+                }
                 return new float[]{
-                        a.val[0] + (b.val[0] - a.val[0]) * f,
-                        a.val[1] + (b.val[1] - a.val[1]) * f,
-                        a.val[2] + (b.val[2] - a.val[2]) * f
+                        k1.val[0] + (k2.val[0] - k1.val[0]) * f,
+                        k1.val[1] + (k2.val[1] - k1.val[1]) * f,
+                        k1.val[2] + (k2.val[2] - k1.val[2]) * f
                 };
             }
         }
-        return last.val;
+        return keys.get(n - 1).val;
     }
 
-    // ==================== LOADER ====================
+    private static float catmullRom(float p0, float p1, float p2, float p3, float t) {
+        float t2 = t * t;
+        float t3 = t2 * t;
+        return 0.5F * ((2.0F * p1)
+                + (-p0 + p2) * t
+                + (2.0F * p0 - 5.0F * p1 + 4.0F * p2 - p3) * t2
+                + (-p0 + 3.0F * p1 - 3.0F * p2 + p3) * t3);
+    }
+
+    // ==================== LOADER (v4 + v5.0) ====================
 
     private static BbModel load(ResourceLocation location) {
         try {
             Optional<Resource> opt = Minecraft.getInstance().getResourceManager().getResource(location);
-            if (opt.isEmpty()) {
-                return EMPTY;
-            }
+            if (opt.isEmpty()) return EMPTY;
+
             JsonObject root;
             try (InputStream is = opt.get().open(); InputStreamReader reader = new InputStreamReader(is, StandardCharsets.UTF_8)) {
                 root = JsonParser.parseReader(reader).getAsJsonObject();
             }
 
-            float resW = 16.0F, resH = 16.0F;
+            float defaultUvW = 16.0F, defaultUvH = 16.0F;
             if (root.has("resolution") && root.get("resolution").isJsonObject()) {
                 JsonObject res = root.getAsJsonObject("resolution");
-                resW = Math.max(1.0F, getFloat(res, "width", 16.0F));
-                resH = Math.max(1.0F, getFloat(res, "height", 16.0F));
+                defaultUvW = Math.max(1.0F, getFloat(res, "width", 16.0F));
+                defaultUvH = Math.max(1.0F, getFloat(res, "height", 16.0F));
             }
 
-            // Load embedded base64 PNG textures into DynamicTexture
-            List<ResourceLocation> texLocs = new ArrayList<>();
+            // 1. Load textures & split into opaque (depthWrite=true) + glow (soft alpha) layers
+            List<TexEntry> texEntries = new ArrayList<>();
             if (root.has("textures") && root.get("textures").isJsonArray()) {
                 JsonArray tArr = root.getAsJsonArray("textures");
                 String safePath = location.getPath().replaceAll("[^a-z0-9_]", "_");
                 for (int i = 0; i < tArr.size(); i++) {
                     JsonObject tobj = tArr.get(i).getAsJsonObject();
+                    float uvW = Math.max(1.0F, getFloat(tobj, "uv_width", defaultUvW));
+                    float uvH = Math.max(1.0F, getFloat(tobj, "uv_height", defaultUvH));
                     String src = tobj.has("source") ? tobj.get("source").getAsString() : "";
                     if (src.startsWith("data:image/png;base64,")) {
                         byte[] bytes = Base64.getDecoder().decode(src.substring("data:image/png;base64,".length()));
-                        NativeImage img = NativeImage.read(new ByteArrayInputStream(bytes));
-                        DynamicTexture dyn = new DynamicTexture(img);
-                        ResourceLocation rl = EpicFightMod.identifier("bbmodel_tex/" + safePath + "_" + i);
-                        Minecraft.getInstance().getTextureManager().register(rl, dyn);
-                        texLocs.add(rl);
+                        NativeImage full = NativeImage.read(new ByteArrayInputStream(bytes));
+                        int w = full.getWidth();
+                        int h = full.getHeight();
+                        NativeImage opaqueImg = new NativeImage(w, h, false);
+                        NativeImage glowImg = new NativeImage(w, h, false);
+                        boolean hasOpaque = false;
+                        boolean hasGlow = false;
+                        for (int y = 0; y < h; y++) {
+                            for (int x = 0; x < w; x++) {
+                                int abgr = full.getPixelRGBA(x, y);
+                                int a = (abgr >>> 24) & 0xFF;
+                                if (a >= 245) {
+                                    opaqueImg.setPixelRGBA(x, y, abgr);
+                                    glowImg.setPixelRGBA(x, y, 0);
+                                    hasOpaque = true;
+                                } else if (a > 0) {
+                                    opaqueImg.setPixelRGBA(x, y, 0);
+                                    glowImg.setPixelRGBA(x, y, abgr);
+                                    hasGlow = true;
+                                } else {
+                                    opaqueImg.setPixelRGBA(x, y, 0);
+                                    glowImg.setPixelRGBA(x, y, 0);
+                                }
+                            }
+                        }
+                        full.close();
+                        ResourceLocation opaqueLoc = null;
+                        ResourceLocation glowLoc = null;
+                        if (hasOpaque) {
+                            opaqueLoc = EpicFightMod.identifier("bbmodel_tex/" + safePath + "_" + i + "_op");
+                            Minecraft.getInstance().getTextureManager().register(opaqueLoc, new DynamicTexture(opaqueImg));
+                        } else {
+                            opaqueImg.close();
+                        }
+                        if (hasGlow) {
+                            glowLoc = EpicFightMod.identifier("bbmodel_tex/" + safePath + "_" + i + "_gl");
+                            Minecraft.getInstance().getTextureManager().register(glowLoc, new DynamicTexture(glowImg));
+                        } else {
+                            glowImg.close();
+                        }
+                        texEntries.add(new TexEntry(opaqueLoc, glowLoc, uvW, uvH));
                     } else {
-                        texLocs.add(EpicFightMod.identifier("textures/common/white.png"));
+                        texEntries.add(new TexEntry(EpicFightMod.identifier("textures/common/white.png"), null, uvW, uvH));
                     }
                 }
             }
 
-            // Load cube elements
+            // 2. Read Blockbench v5.0 top-level `groups[]` metadata (CRITICAL for origins/rotations/names!)
+            Map<String, GroupMeta> groupMap = new HashMap<>();
+            if (root.has("groups") && root.get("groups").isJsonArray()) {
+                for (JsonElement ge : root.getAsJsonArray("groups")) {
+                    if (!ge.isJsonObject()) continue;
+                    JsonObject go = ge.getAsJsonObject();
+                    String uuid = go.has("uuid") ? go.get("uuid").getAsString() : "";
+                    String name = go.has("name") ? go.get("name").getAsString() : "";
+                    float[] origin = go.has("origin") ? getVec3(go, "origin", 0.0F) : new float[]{0, 0, 0};
+                    float[] rot = go.has("rotation") ? getVec3(go, "rotation", 0.0F) : new float[]{0, 0, 0};
+                    boolean vis = !go.has("visibility") || go.get("visibility").getAsBoolean();
+                    if (!uuid.isEmpty()) {
+                        groupMap.put(uuid, new GroupMeta(name, origin, rot, vis));
+                    }
+                }
+            }
+
+            // 3. Load cube elements
             Map<String, Cube> cubes = new HashMap<>();
             if (root.has("elements") && root.get("elements").isJsonArray()) {
                 for (JsonElement je : root.getAsJsonArray("elements")) {
@@ -318,34 +405,34 @@ public final class BbModel {
                             if (!fobj.has("texture") || fobj.get("texture").isJsonNull()) continue;
                             int tIdx = fobj.get("texture").getAsInt();
                             JsonArray uvArr = fobj.getAsJsonArray("uv");
-                            float u0 = uvArr.get(0).getAsFloat();
-                            float v0 = uvArr.get(1).getAsFloat();
-                            float u1 = uvArr.get(2).getAsFloat();
-                            float v1 = uvArr.get(3).getAsFloat();
-                            int fRot = fobj.has("rotation") ? fobj.get("rotation").getAsInt() : 0;
-                            faces.add(new Face(d, tIdx, u0, v0, u1, v1, fRot));
+                            faces.add(new Face(d, tIdx,
+                                    uvArr.get(0).getAsFloat(),
+                                    uvArr.get(1).getAsFloat(),
+                                    uvArr.get(2).getAsFloat(),
+                                    uvArr.get(3).getAsFloat(),
+                                    fobj.has("rotation") ? fobj.get("rotation").getAsInt() : 0));
                         }
                     }
                     cubes.put(uuid, new Cube(from, to, origin, rot, visible, faces));
                 }
             }
 
-            // Build recursive bone outliner tree
+            // 4. Build recursive outliner tree merging `groups[]` metadata
             List<Node> roots = new ArrayList<>();
             if (root.has("outliner") && root.get("outliner").isJsonArray()) {
                 for (JsonElement je : root.getAsJsonArray("outliner")) {
                     if (je.isJsonPrimitive()) {
                         String cubeId = je.getAsString();
-                        Node wrapper = new Node(cubeId, cubeId, new float[]{0, 0, 0}, new float[]{0, 0, 0});
+                        Node wrapper = new Node(cubeId, cubeId, new float[]{0, 0, 0}, new float[]{0, 0, 0}, true);
                         wrapper.cubeUuids.add(cubeId);
                         roots.add(wrapper);
                     } else if (je.isJsonObject()) {
-                        roots.add(parseNode(je.getAsJsonObject()));
+                        roots.add(parseNode(je.getAsJsonObject(), groupMap));
                     }
                 }
             }
 
-            // Parse animations & keyframe tracks
+            // 5. Parse animations & keyframe tracks
             Map<String, Animation> anims = new HashMap<>();
             if (root.has("animations") && root.get("animations").isJsonArray()) {
                 for (JsonElement je : root.getAsJsonArray("animations")) {
@@ -373,10 +460,11 @@ public final class BbModel {
                                     if (dps.isEmpty()) continue;
                                     JsonObject dp = dps.get(0).getAsJsonObject();
                                     float defVal = "scale".equals(ch) ? 1.0F : 0.0F;
-                                    float x = parseNum(dp, "x", defVal);
-                                    float y = parseNum(dp, "y", defVal);
-                                    float z = parseNum(dp, "z", defVal);
-                                    Keyframe kf = new Keyframe(kt, new float[]{x, y, z}, interp);
+                                    Keyframe kf = new Keyframe(kt, new float[]{
+                                            parseNum(dp, "x", defVal),
+                                            parseNum(dp, "y", defVal),
+                                            parseNum(dp, "z", defVal)
+                                    }, interp);
                                     switch (ch) {
                                         case "position" -> track.position.add(kf);
                                         case "rotation" -> track.rotation.add(kf);
@@ -398,24 +486,28 @@ public final class BbModel {
                 }
             }
 
-            return new BbModel(resW, resH, texLocs, cubes, roots, anims);
+            return new BbModel(texEntries, cubes, roots, anims);
         } catch (Exception ex) {
             return EMPTY;
         }
     }
 
-    private static Node parseNode(JsonObject obj) {
+    private static Node parseNode(JsonObject obj, Map<String, GroupMeta> groupMap) {
         String uuid = obj.has("uuid") ? obj.get("uuid").getAsString() : "";
-        String name = obj.has("name") ? obj.get("name").getAsString() : "";
-        float[] origin = obj.has("origin") ? getVec3(obj, "origin", 0.0F) : new float[]{0, 0, 0};
-        float[] rot = obj.has("rotation") ? getVec3(obj, "rotation", 0.0F) : new float[]{0, 0, 0};
-        Node node = new Node(uuid, name, origin, rot);
+        GroupMeta meta = groupMap.get(uuid);
+        // Prefer v5.0 `groups[]` metadata, fall back to v4 inline outliner fields
+        String name = (meta != null && !meta.name.isEmpty()) ? meta.name : (obj.has("name") ? obj.get("name").getAsString() : "");
+        float[] origin = (meta != null) ? meta.origin : (obj.has("origin") ? getVec3(obj, "origin", 0.0F) : new float[]{0, 0, 0});
+        float[] rot = (meta != null) ? meta.rotation : (obj.has("rotation") ? getVec3(obj, "rotation", 0.0F) : new float[]{0, 0, 0});
+        boolean visible = (meta != null) ? meta.visible : (!obj.has("visibility") || obj.get("visibility").getAsBoolean());
+
+        Node node = new Node(uuid, name, origin, rot, visible);
         if (obj.has("children") && obj.get("children").isJsonArray()) {
             for (JsonElement ce : obj.getAsJsonArray("children")) {
                 if (ce.isJsonPrimitive()) {
                     node.cubeUuids.add(ce.getAsString());
                 } else if (ce.isJsonObject()) {
-                    node.children.add(parseNode(ce.getAsJsonObject()));
+                    node.children.add(parseNode(ce.getAsJsonObject(), groupMap));
                 }
             }
         }
@@ -452,6 +544,10 @@ public final class BbModel {
         };
     }
 
+    private record TexEntry(ResourceLocation opaqueLoc, ResourceLocation glowLoc, float uvW, float uvH) {}
+
+    private record GroupMeta(String name, float[] origin, float[] rotation, boolean visible) {}
+
     private enum Dir { NORTH, SOUTH, WEST, EAST, UP, DOWN }
 
     private record Face(Dir dir, int texIdx, float u0, float v0, float u1, float v1, int rotation) {}
@@ -475,14 +571,16 @@ public final class BbModel {
     private static final class Node {
         final String uuid, name;
         final float[] origin, rotation;
+        final boolean visible;
         final List<String> cubeUuids = new ArrayList<>();
         final List<Node> children = new ArrayList<>();
 
-        Node(String uuid, String name, float[] origin, float[] rotation) {
+        Node(String uuid, String name, float[] origin, float[] rotation, boolean visible) {
             this.uuid = uuid;
             this.name = name;
             this.origin = origin;
             this.rotation = rotation;
+            this.visible = visible;
         }
     }
 

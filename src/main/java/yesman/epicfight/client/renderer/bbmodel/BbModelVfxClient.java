@@ -122,8 +122,8 @@ public final class BbModelVfxClient {
                     // Anchor Angel Wings slightly behind the player's back along live facing
                     if (inst.modelLoc.getPath().contains("wings")) {
                         double rad = Math.toRadians(yaw);
-                        double backX = Math.sin(rad) * 0.45D;
-                        double backZ = -Math.cos(rad) * 0.45D;
+                        double backX = Math.sin(rad) * 0.35D;
+                        double backZ = -Math.cos(rad) * 0.35D;
                         px += backX;
                         pz += backZ;
                     }
