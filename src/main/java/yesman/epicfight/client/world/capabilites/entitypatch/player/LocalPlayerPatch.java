@@ -78,7 +78,8 @@ public class LocalPlayerPatch extends AbstractClientPlayerPatch<LocalPlayer> {
 
 	@Override
 	public void preTick() {
-		if (this.isEpicFightMode() && this.original != null && !this.original.isCreative() && this.minecraft.options.getCameraType() != CameraType.THIRD_PERSON_BACK) {
+		if (this.isEpicFightMode() && this.original != null && !this.original.isCreative()
+				&& this.minecraft.options.getCameraType() == CameraType.FIRST_PERSON) {
 			this.minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		}
 
