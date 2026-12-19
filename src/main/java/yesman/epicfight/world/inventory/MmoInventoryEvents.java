@@ -133,6 +133,21 @@ public final class MmoInventoryEvents {
         private Client() {}
 
         @SubscribeEvent
+        public static void onClientTickPre(ClientTickEvent.Pre event) {
+            Minecraft mc = Minecraft.getInstance();
+            LocalPlayer player = mc.player;
+            if (player != null && !player.isCreative() && !player.isSpectator()) {
+                // MUST run in Pre tick BEFORE Minecraft.handleKeybinds() processes Q/F/E!
+                mc.options.keyDrop.setDown(false);
+                while (mc.options.keyDrop.consumeClick()) {}
+                mc.options.keySwapOffhand.setDown(false);
+                while (mc.options.keySwapOffhand.consumeClick()) {}
+                mc.options.keyInventory.setDown(false);
+                while (mc.options.keyInventory.consumeClick()) {}
+            }
+        }
+
+        @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
             Minecraft mc = Minecraft.getInstance();
             LocalPlayer player = mc.player;
@@ -148,7 +163,7 @@ public final class MmoInventoryEvents {
                 if (player.getInventory().selected != 0) {
                     player.getInventory().selected = 0;
                 }
-                // Reserve Q (drop), F (swap -> manual pickup), E (inventory) in Survival
+                // Keep draining in Post as well so nothing leaks between ticks
                 while (mc.options.keyDrop.consumeClick()) {}
                 while (mc.options.keySwapOffhand.consumeClick()) {}
                 while (mc.options.keyInventory.consumeClick()) {}
@@ -212,6 +227,22 @@ public final class MmoInventoryEvents {
             }
 
             int key = event.getKey();
+            int scan = event.getScanCode();
+            if (mc.screen == null) {
+                if (mc.options.keyDrop.matches(key, scan)) {
+                    mc.options.keyDrop.setDown(false);
+                    while (mc.options.keyDrop.consumeClick()) {}
+                }
+                if (mc.options.keySwapOffhand.matches(key, scan)) {
+                    mc.options.keySwapOffhand.setDown(false);
+                    while (mc.options.keySwapOffhand.consumeClick()) {}
+                }
+                if (mc.options.keyInventory.matches(key, scan)) {
+                    mc.options.keyInventory.setDown(false);
+                    while (mc.options.keyInventory.consumeClick()) {}
+                }
+            }
+
             if (action == GLFW.GLFW_PRESS && mc.screen == null && key == GLFW.GLFW_KEY_F) {
                 if (clientNearestGroundItem != null && clientNearestGroundItem.isAlive()) {
                     clientKneelPlayerUuid = player.getUUID();
