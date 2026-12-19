@@ -17,8 +17,21 @@ public class PatchedItemInHandLayer<E extends LivingEntity, T extends LivingEnti
 	@Override
 	protected void renderLayer(T entitypatch, E entityliving, RenderLayer<E, M> vanillaLayer, PoseStack postStack, MultiBufferSource buffer, int packedLight, OpenMatrix4f[] poses, float bob, float yRot, float xRot, float partialTicks) {
 		ItemStack mainHandStack = entitypatch.getOriginal().getMainHandItem();
+		ItemStack consumeOverride = yesman.epicfight.world.inventory.QuickSlotUseManager.getClientRenderOverride(entityliving);
 
-		if (mainHandStack.getItem() != Items.AIR && entitypatch.isMainhandItemValid()) {
+		if (!consumeOverride.isEmpty() && entitypatch.getArmature() instanceof yesman.epicfight.model.armature.types.ToolHolderArmature toolArmature) {
+			yesman.epicfight.api.animation.Joint prevJoint = entitypatch.getParentJointOfHand(InteractionHand.MAIN_HAND);
+			try {
+				if (mainHandStack.getItem() != Items.AIR && entitypatch.isMainhandItemValid()) {
+					entitypatch.setParentJointOfHand(InteractionHand.MAIN_HAND, toolArmature.backToolJoint());
+					RenderEngine.getInstance().getItemRenderer(mainHandStack).renderItemInHand(mainHandStack, entitypatch, InteractionHand.MAIN_HAND, poses, buffer, postStack, packedLight, partialTicks);
+				}
+				entitypatch.setParentJointOfHand(InteractionHand.MAIN_HAND, toolArmature.rightToolJoint());
+				RenderEngine.getInstance().getItemRenderer(consumeOverride).renderItemIgnoringModifier(consumeOverride, entitypatch, InteractionHand.MAIN_HAND, poses, buffer, postStack, packedLight);
+			} finally {
+				entitypatch.setParentJointOfHand(InteractionHand.MAIN_HAND, prevJoint);
+			}
+		} else if (mainHandStack.getItem() != Items.AIR && entitypatch.isMainhandItemValid()) {
 			RenderEngine.getInstance().getItemRenderer(mainHandStack).renderItemInHand(mainHandStack, entitypatch, InteractionHand.MAIN_HAND, poses, buffer, postStack, packedLight, partialTicks);
 		}
 		

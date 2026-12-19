@@ -135,39 +135,49 @@ public class AbstractClientPlayerPatch<T extends AbstractClientPlayer> extends P
 
             if (customLivingMotion == null) customLivingMotion = offhandItemCap.getLivingMotion(this, InteractionHand.OFF_HAND);
 
-            // When item capabilities has custom living motion
-            if (customLivingMotion != null)
-                currentCompositeMotion = customLivingMotion;
-            else if (this.original.isUsingItem()) {
-                    UseAnim useAnim = this.original.getUseItem().getUseAnimation();
-                if (useAnim == UseAnim.BLOCK)
-                    currentCompositeMotion = LivingMotions.BLOCK_SHIELD;
-                else if (useAnim == UseAnim.CROSSBOW)
-                    currentCompositeMotion = LivingMotions.RELOAD;
-                else if (useAnim == UseAnim.DRINK)
-                    currentCompositeMotion = LivingMotions.DRINK;
-                else if (useAnim == UseAnim.EAT)
-                    currentCompositeMotion = LivingMotions.EAT;
-                else if (useAnim == UseAnim.SPYGLASS)
-                    currentCompositeMotion = LivingMotions.SPECTATE;
-                else
-                    currentCompositeMotion = currentLivingMotion;
-            } else {
-                if (this.getClientAnimator().getCompositeLayer(Layer.Priority.MIDDLE).animationPlayer.getRealAnimation().get().isReboundAnimation())
-                    currentCompositeMotion = LivingMotions.SHOT;
-                else if (this.original.swinging && this.original.getSleepingPos().isEmpty())
-                    currentCompositeMotion = LivingMotions.DIGGING;
-                else
-                    currentCompositeMotion = currentLivingMotion;
-            }
-
-            if (this.original == Minecraft.getInstance().player && yesman.epicfight.world.inventory.WeaponSheatheManager.isClientSheathed()) {
-                currentCompositeMotion = LivingMotions.NONE;
-            } else {
+            // When eating/drinking via Quick Slots 1-3, play authentic Epic Fight eat/drink animation on composite layer
+            if (yesman.epicfight.world.inventory.QuickSlotUseManager.isClientEntityConsuming(this.original)) {
+                currentCompositeMotion = yesman.epicfight.world.inventory.QuickSlotUseManager.isClientEntityConsumingPotion(this.original)
+                        ? LivingMotions.DRINK
+                        : LivingMotions.EAT;
                 ModifyPlayerLivingMotionEvent.CompositeLayer compositeLayerEvent = new ModifyPlayerLivingMotionEvent.CompositeLayer(this, this.currentCompositeMotion);
                 EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE.postWithListener(compositeLayerEvent, this.getEventListener());
-
                 this.currentCompositeMotion = compositeLayerEvent.getMotion();
+            } else {
+                // When item capabilities has custom living motion
+                if (customLivingMotion != null)
+                    currentCompositeMotion = customLivingMotion;
+                else if (this.original.isUsingItem()) {
+                    UseAnim useAnim = this.original.getUseItem().getUseAnimation();
+                    if (useAnim == UseAnim.BLOCK)
+                        currentCompositeMotion = LivingMotions.BLOCK_SHIELD;
+                    else if (useAnim == UseAnim.CROSSBOW)
+                        currentCompositeMotion = LivingMotions.RELOAD;
+                    else if (useAnim == UseAnim.DRINK)
+                        currentCompositeMotion = LivingMotions.DRINK;
+                    else if (useAnim == UseAnim.EAT)
+                        currentCompositeMotion = LivingMotions.EAT;
+                    else if (useAnim == UseAnim.SPYGLASS)
+                        currentCompositeMotion = LivingMotions.SPECTATE;
+                    else
+                        currentCompositeMotion = currentLivingMotion;
+                } else {
+                    if (this.getClientAnimator().getCompositeLayer(Layer.Priority.MIDDLE).animationPlayer.getRealAnimation().get().isReboundAnimation())
+                        currentCompositeMotion = LivingMotions.SHOT;
+                    else if (this.original.swinging && this.original.getSleepingPos().isEmpty())
+                        currentCompositeMotion = LivingMotions.DIGGING;
+                    else
+                        currentCompositeMotion = currentLivingMotion;
+                }
+
+                if (this.original == Minecraft.getInstance().player && yesman.epicfight.world.inventory.WeaponSheatheManager.isClientSheathed()) {
+                    currentCompositeMotion = LivingMotions.NONE;
+                } else {
+                    ModifyPlayerLivingMotionEvent.CompositeLayer compositeLayerEvent = new ModifyPlayerLivingMotionEvent.CompositeLayer(this, this.currentCompositeMotion);
+                    EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE.postWithListener(compositeLayerEvent, this.getEventListener());
+
+                    this.currentCompositeMotion = compositeLayerEvent.getMotion();
+                }
             }
         }
     }

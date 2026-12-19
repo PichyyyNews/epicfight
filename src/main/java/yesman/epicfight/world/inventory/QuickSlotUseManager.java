@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
@@ -46,8 +47,10 @@ public final class QuickSlotUseManager {
 
     private static final Map<UUID, ActiveUse> ACTIVE = new ConcurrentHashMap<>();
 
-    // Client-side mirror for HUD progress overlay
+    // Client-side mirror for HUD progress overlay, animation, and held-item rendering
+    private static UUID clientActivePlayerUuid = null;
     private static int clientActiveSlot = -1;
+    private static ItemStack clientActiveStack = ItemStack.EMPTY;
     private static int clientElapsed = 0;
     private static int clientDuration = 1;
 
@@ -149,9 +152,11 @@ public final class QuickSlotUseManager {
         }
     }
 
-    // --- Client HUD mirror helpers ---
-    public static void startClientHold(int slot, int durationTicks) {
+    // --- Client HUD mirror & animation/render helpers (strictly isolated from server ACTIVE map) ---
+    public static void startClientHold(UUID playerUuid, int slot, ItemStack stack, int durationTicks) {
+        clientActivePlayerUuid = playerUuid;
         clientActiveSlot = slot;
+        clientActiveStack = stack.copy();
         clientElapsed = 0;
         clientDuration = Math.max(1, durationTicks);
     }
@@ -166,13 +171,31 @@ public final class QuickSlotUseManager {
     }
 
     public static void cancelClientHold() {
+        clientActivePlayerUuid = null;
         clientActiveSlot = -1;
+        clientActiveStack = ItemStack.EMPTY;
         clientElapsed = 0;
         clientDuration = 1;
     }
 
     public static int getClientActiveSlot() {
         return clientActiveSlot;
+    }
+
+    public static boolean isClientEntityConsuming(LivingEntity entity) {
+        return entity != null
+                && clientActivePlayerUuid != null
+                && clientActiveSlot >= 1
+                && !clientActiveStack.isEmpty()
+                && clientActivePlayerUuid.equals(entity.getUUID());
+    }
+
+    public static boolean isClientEntityConsumingPotion(LivingEntity entity) {
+        return isClientEntityConsuming(entity) && clientActiveStack.getItem() instanceof PotionItem;
+    }
+
+    public static ItemStack getClientRenderOverride(LivingEntity entity) {
+        return isClientEntityConsuming(entity) ? clientActiveStack : ItemStack.EMPTY;
     }
 
     public static float getClientHoldProgress(int slot) {

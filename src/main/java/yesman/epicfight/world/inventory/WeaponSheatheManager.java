@@ -160,7 +160,10 @@ public final class WeaponSheatheManager {
         }
 
         long now = System.currentTimeMillis();
-        if (player.swinging || player.hurtTime > 0 || player.isUsingItem()) {
+        if (QuickSlotUseManager.isClientEntityConsuming(player)) {
+            // Keep weapon neatly on back during Quick Slot eat/drink without triggering auto-unsheathe
+            lastCombatMs = now;
+        } else if (player.swinging || player.hurtTime > 0 || player.isUsingItem()) {
             lastCombatMs = now;
             if (sheathed && (player.swinging || player.isUsingItem())) {
                 unsheathe(true);

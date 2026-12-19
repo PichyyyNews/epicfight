@@ -163,7 +163,7 @@ public final class MmoInventoryEvents {
                     } else if (QuickSlotUseManager.canHoldConsume(player, stack) && QuickSlotUseManager.getClientActiveSlot() != slot) {
                         int duration = stack.getUseDuration(player);
                         if (duration <= 0) duration = 32;
-                        QuickSlotUseManager.startClientHold(slot, duration);
+                        QuickSlotUseManager.startClientHold(player.getUUID(), slot, stack, duration);
                         EpicFightNetworkManager.sendToServer(new CPUseQuickSlot(slot, CPUseQuickSlot.ACTION_START));
                     }
                 }

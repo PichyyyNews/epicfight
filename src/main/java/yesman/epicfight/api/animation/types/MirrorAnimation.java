@@ -65,6 +65,9 @@ public class MirrorAnimation extends StaticAnimation {
 	 *    holds an item. */
 	private InteractionHand resolveActiveHand(LivingEntityPatch<?> entitypatch) {
 		LivingEntity entity = entitypatch.getOriginal();
+		if (yesman.epicfight.world.inventory.QuickSlotUseManager.isClientEntityConsuming(entity)) {
+			return InteractionHand.MAIN_HAND;
+		}
 		ItemStack main = entity.getMainHandItem();
 		ItemStack off = entity.getOffhandItem();
 
