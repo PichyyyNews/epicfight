@@ -1,8 +1,9 @@
 package yesman.epicfight.client.gui.screen;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.GenericMessageScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -11,6 +12,7 @@ import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -27,20 +29,38 @@ import yesman.epicfight.world.skilltree.PlayerSkillTreeData;
 /**
  * Unified RPG hub menu opened with {@code I} or {@code Esc} in Survival mode.
  * {@code E} is reserved for Skill Slot 2 in Survival.
- * Styled with {@link RpgGuiTheme} and vanilla Minecraft {@link Button} widgets.
+ * Styled as a 2x3 icon-card grid with {@link RpgGuiTheme}.
  */
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public class GameMenuScreen extends Screen {
-    private static final int CARD_W = 204;
-    private static final int CARD_H = 212;
+    private static final ResourceLocation ICON_INVENTORY = EpicFightMod.identifier("textures/gui/menu/inventory.png");
+    private static final ResourceLocation ICON_STATUS = EpicFightMod.identifier("textures/gui/menu/status.png");
+    private static final ResourceLocation ICON_SKILL = EpicFightMod.identifier("textures/gui/menu/skill.png");
+    private static final ResourceLocation ICON_PASSIVE_TREE = EpicFightMod.identifier("textures/gui/menu/passive_tree.png");
+    private static final ResourceLocation ICON_OPTIONS = EpicFightMod.identifier("textures/gui/menu/options.png");
+    private static final ResourceLocation ICON_QUIT = EpicFightMod.identifier("textures/gui/menu/quit.png");
+
+    private static final int CARD_W = 246;
+    private static final int CARD_H = 198;
+    private static final int TILE_W = 66;
+    private static final int TILE_H = 64;
+    private static final int TILE_GAP_X = 8;
+    private static final int TILE_GAP_Y = 8;
+    private static final int ICON_SIZE = 38;
     private static final int CLOSE_SIZE = 12;
+
     private static final int COLOR_TITLE = 0xFFF2D69A;
+    private static final int COLOR_LABEL = 0xFFE6D6C2;
     private static final int COLOR_MUTED = 0xFFB09E8B;
     private static final int COLOR_GOOD = 0xFF8BE28B;
+    private static final int COLOR_SELECTED = 0xFFF2C94C;
     private static final int COLOR_DARK_LINE = 0xFF281E1A;
+
+    private record MenuTile(String label, String keyHint, ResourceLocation icon, boolean enabled, Runnable action) {}
 
     private int closeBtnX;
     private int closeBtnY;
+    private MenuTile[] tiles;
 
     public GameMenuScreen() {
         super(Component.literal("Menu"));
@@ -79,68 +99,26 @@ public class GameMenuScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        // Disable Minecraft 1.21.1 menu blur so panels and buttons stay sharp
+        // Disable Minecraft 1.21.1 menu blur so panels and icons stay razor-sharp
     }
 
     @Override
     protected void init() {
         super.init();
-        int x0 = (this.width - CARD_W) / 2;
-        int y0 = (this.height - CARD_H) / 2;
-        int btnX = x0 + 18;
-        int btnW = CARD_W - 36;
-        int btnH = 20;
-        int startY = y0 + 50;
-        int gap = 24;
-
-        this.addRenderableWidget(
-                Button.builder(Component.literal("Inventory"), b -> openMmoInventory())
-                        .bounds(btnX, startY, btnW, btnH)
-                        .build()
-        );
-
-        this.addRenderableWidget(
-                Button.builder(Component.literal("Status (C)"), b -> {
-                            if (this.minecraft != null) {
-                                this.minecraft.setScreen(new PlayerStatusScreen());
-                            }
-                        })
-                        .bounds(btnX, startY + gap, btnW, btnH)
-                        .build()
-        );
-
-        Button skillBtn = this.addRenderableWidget(
-                Button.builder(Component.literal("Skill (Soon)"), b -> {})
-                        .bounds(btnX, startY + gap * 2, btnW, btnH)
-                        .build()
-        );
-        skillBtn.active = false;
-
-        this.addRenderableWidget(
-                Button.builder(Component.literal("Passive Tree (K)"), b -> {
-                            if (this.minecraft != null) {
-                                this.minecraft.setScreen(new PassiveSkillTreeScreen());
-                            }
-                        })
-                        .bounds(btnX, startY + gap * 3, btnW, btnH)
-                        .build()
-        );
-
-        this.addRenderableWidget(
-                Button.builder(Component.literal("Options"), b -> {
-                            if (this.minecraft != null) {
-                                this.minecraft.setScreen(new OptionsScreen(this, this.minecraft.options));
-                            }
-                        })
-                        .bounds(btnX, startY + gap * 4, btnW, btnH)
-                        .build()
-        );
-
-        this.addRenderableWidget(
-                Button.builder(Component.literal("Save & Quit"), b -> saveAndQuit())
-                        .bounds(btnX, startY + gap * 5, btnW, btnH)
-                        .build()
-        );
+        this.tiles = new MenuTile[] {
+                new MenuTile("Inventory", "I", ICON_INVENTORY, true, this::openMmoInventory),
+                new MenuTile("Status", "C", ICON_STATUS, true, () -> {
+                    if (this.minecraft != null) this.minecraft.setScreen(new PlayerStatusScreen());
+                }),
+                new MenuTile("Skill", "Soon", ICON_SKILL, false, () -> {}),
+                new MenuTile("Passive Tree", "K", ICON_PASSIVE_TREE, true, () -> {
+                    if (this.minecraft != null) this.minecraft.setScreen(new PassiveSkillTreeScreen());
+                }),
+                new MenuTile("Options", "", ICON_OPTIONS, true, () -> {
+                    if (this.minecraft != null) this.minecraft.setScreen(new OptionsScreen(this, this.minecraft.options));
+                }),
+                new MenuTile("Save & Quit", "", ICON_QUIT, true, this::saveAndQuit)
+        };
     }
 
     private void openMmoInventory() {
@@ -156,11 +134,20 @@ public class GameMenuScreen extends Screen {
             mc.level.disconnect();
         }
         if (local) {
-            mc.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.translatable("menu.savingLevel")));
+            mc.disconnect(new GenericMessageScreen(Component.translatable("menu.savingLevel")));
         } else {
             mc.disconnect();
         }
         mc.setScreen(new TitleScreen());
+    }
+
+    private int gridStartX(int x0) {
+        int gridW = 3 * TILE_W + 2 * TILE_GAP_X;
+        return x0 + (CARD_W - gridW) / 2;
+    }
+
+    private int gridStartY(int y0) {
+        return y0 + 48;
     }
 
     @Override
@@ -180,8 +167,7 @@ public class GameMenuScreen extends Screen {
 
         this.closeBtnX = x0 + CARD_W - CLOSE_SIZE - 6;
         this.closeBtnY = y0 + 6;
-        boolean hoverClose = mouseX >= this.closeBtnX && mouseX <= this.closeBtnX + CLOSE_SIZE
-                && mouseY >= this.closeBtnY && mouseY <= this.closeBtnY + CLOSE_SIZE;
+        boolean hoverClose = inside(mouseX, mouseY, this.closeBtnX, this.closeBtnY, CLOSE_SIZE, CLOSE_SIZE);
         RpgGuiTheme.drawCloseIcon(g, this.closeBtnX, this.closeBtnY, CLOSE_SIZE, hoverClose);
 
         // Subtitle showing Level & Skill Points
@@ -189,7 +175,55 @@ public class GameMenuScreen extends Screen {
         if (mc != null && mc.player != null) {
             int pts = PlayerSkillTreeData.getClientSkillPoints();
             String sub = "Lv. " + mc.player.experienceLevel + "  •  Skill Pts: " + pts;
-            g.drawCenteredString(this.font, sub, this.width / 2, y0 + 33, pts > 0 ? COLOR_GOOD : COLOR_MUTED);
+            g.drawCenteredString(this.font, sub, this.width / 2, y0 + 32, pts > 0 ? COLOR_GOOD : COLOR_MUTED);
+        }
+
+        // 2x3 RPG Icon-Card Grid
+        if (this.tiles != null) {
+            int gx = gridStartX(x0);
+            int gy = gridStartY(y0);
+            for (int i = 0; i < this.tiles.length; i++) {
+                MenuTile tile = this.tiles[i];
+                int col = i % 3;
+                int row = i / 3;
+                int tx = gx + col * (TILE_W + TILE_GAP_X);
+                int ty = gy + row * (TILE_H + TILE_GAP_Y);
+                boolean hovered = tile.enabled && inside(mouseX, mouseY, tx, ty, TILE_W, TILE_H);
+
+                RpgGuiTheme.drawSlot(g, tx, ty, TILE_W, TILE_H);
+                if (hovered) {
+                    g.fill(tx + 1, ty + 1, tx + TILE_W - 1, ty + TILE_H - 1, 0x26F2C94C);
+                    g.renderOutline(tx, ty, TILE_W, TILE_H, COLOR_SELECTED);
+                } else if (!tile.enabled) {
+                    g.fill(tx + 1, ty + 1, tx + TILE_W - 1, ty + TILE_H - 1, 0x44000000);
+                }
+
+                // Icon centered vertically in upper section of tile
+                int ix = tx + (TILE_W - ICON_SIZE) / 2;
+                int iy = ty + 7;
+                RenderSystem.enableBlend();
+                if (!tile.enabled) {
+                    RenderSystem.setShaderColor(0.55F, 0.55F, 0.58F, 0.58F);
+                } else if (hovered) {
+                    RenderSystem.setShaderColor(1.06F, 1.04F, 1.0F, 1.0F);
+                } else {
+                    RenderSystem.setShaderColor(0.95F, 0.93F, 0.90F, 0.96F);
+                }
+                g.blit(tile.icon, ix, iy, 0.0F, 0.0F, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                RenderSystem.disableBlend();
+
+                // Hotkey / status badge at top-right corner
+                if (!tile.keyHint.isEmpty()) {
+                    float bs = 0.58F;
+                    int bw = Math.round(this.font.width(tile.keyHint) * bs);
+                    drawScaledLeft(g, tile.keyHint, tx + TILE_W - bw - 4, ty + 4, tile.enabled ? (hovered ? COLOR_SELECTED : COLOR_MUTED) : 0xFF8C7B6E, bs);
+                }
+
+                // Label below icon
+                int textColor = !tile.enabled ? 0xFF8A7D72 : (hovered ? COLOR_TITLE : COLOR_LABEL);
+                drawScaledCentered(g, tile.label, tx + TILE_W / 2, ty + 49, textColor, 0.78F);
+            }
         }
 
         super.render(g, mouseX, mouseY, partialTick);
@@ -197,17 +231,33 @@ public class GameMenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
-            return true;
+        if (button == 0) {
+            if (inside(mouseX, mouseY, this.closeBtnX, this.closeBtnY, CLOSE_SIZE, CLOSE_SIZE)) {
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.6F));
+                this.onClose();
+                return true;
+            }
+            if (this.tiles != null) {
+                int x0 = (this.width - CARD_W) / 2;
+                int y0 = (this.height - CARD_H) / 2;
+                int gx = gridStartX(x0);
+                int gy = gridStartY(y0);
+                for (int i = 0; i < this.tiles.length; i++) {
+                    MenuTile tile = this.tiles[i];
+                    if (!tile.enabled) continue;
+                    int col = i % 3;
+                    int row = i / 3;
+                    int tx = gx + col * (TILE_W + TILE_GAP_X);
+                    int ty = gy + row * (TILE_H + TILE_GAP_Y);
+                    if (inside(mouseX, mouseY, tx, ty, TILE_W, TILE_H)) {
+                        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.6F));
+                        tile.action.run();
+                        return true;
+                    }
+                }
+            }
         }
-        if (button == 0
-                && mouseX >= this.closeBtnX && mouseX <= this.closeBtnX + CLOSE_SIZE
-                && mouseY >= this.closeBtnY && mouseY <= this.closeBtnY + CLOSE_SIZE) {
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.6F));
-            this.onClose();
-            return true;
-        }
-        return false;
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
@@ -229,5 +279,25 @@ public class GameMenuScreen extends Screen {
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    private static boolean inside(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    private void drawScaledCentered(GuiGraphics g, String text, int cx, int y, int color, float scale) {
+        g.pose().pushPose();
+        g.pose().translate(cx, y, 0.0F);
+        g.pose().scale(scale, scale, 1.0F);
+        g.drawString(this.font, text, -this.font.width(text) / 2, 0, color, true);
+        g.pose().popPose();
+    }
+
+    private void drawScaledLeft(GuiGraphics g, String text, int x, int y, int color, float scale) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0.0F);
+        g.pose().scale(scale, scale, 1.0F);
+        g.drawString(this.font, text, 0, 0, color, true);
+        g.pose().popPose();
     }
 }
