@@ -205,29 +205,10 @@ public class ControlEngine implements IEventBasedEngine {
             this.unlockHotkeys();
         }
 
+        // Built-in weapon innate skill trigger temporarily disabled (will be moved to custom Skill slots Q/E/R/T/G)
         if (this.weaponInnatePressToggle) {
-            if (!InputManager.isActionActive(EpicFightInputAction.WEAPON_INNATE_SKILL)) {
-                this.attackLightPressToggle = true;
-                this.weaponInnatePressToggle = false;
-                this.weaponInnatePressCounter = 0;
-            } else {
-                if (InputManager.isBoundToSamePhysicalInput(EpicFightInputAction.WEAPON_INNATE_SKILL, EpicFightInputAction.ATTACK)) {
-                    if (this.weaponInnatePressCounter > ClientConfig.holdingThreshold) {
-                        if (this.playerpatch.getSkill(SkillSlots.WEAPON_INNATE).sendCastRequest(this.playerpatch, this).shouldReserveKey()) {
-                            if (!this.player.isSpectator()) {
-                                this.reserveKey(SkillSlots.WEAPON_INNATE, EpicFightInputAction.WEAPON_INNATE_SKILL);
-                            }
-                        } else {
-                            this.lockHotkeys();
-                        }
-
-                        this.weaponInnatePressToggle = false;
-                        this.weaponInnatePressCounter = 0;
-                    } else {
-                        this.weaponInnatePressCounter++;
-                    }
-                }
-            }
+            this.weaponInnatePressToggle = false;
+            this.weaponInnatePressCounter = 0;
         }
 
         if (this.attackLightPressToggle) {
@@ -396,28 +377,23 @@ public class ControlEngine implements IEventBasedEngine {
         }
 
         if (shouldPlayAttackAnimation) {
-            if (!InputManager.isBoundToSamePhysicalInput(epicFightAttack, EpicFightInputAction.WEAPON_INNATE_SKILL)) {
-                SkillCastEvent skillCastEvent = this.playerpatch.getSkill(SkillSlots.COMBO_ATTACKS).sendCastRequest(this.playerpatch, this);
+            // Built-in weapon innate hold-to-cast disabled: always trigger combo attacks immediately
+            SkillCastEvent skillCastEvent = this.playerpatch.getSkill(SkillSlots.COMBO_ATTACKS).sendCastRequest(this.playerpatch, this);
 
-                if (skillCastEvent.isExecutable()) {
-                    this.player.resetAttackStrengthTicker();
-                    this.attackLightPressToggle = false;
-                    this.releaseAllServedKeys();
-                } else {
-                    if (!this.player.isSpectator()) {
-                        this.reserveKey(SkillSlots.COMBO_ATTACKS, epicFightAttack);
-                    }
-                }
-
-                this.lockHotkeys();
+            if (skillCastEvent.isExecutable()) {
+                this.player.resetAttackStrengthTicker();
                 this.attackLightPressToggle = false;
-                this.weaponInnatePressToggle = false;
-                this.weaponInnatePressCounter = 0;
+                this.releaseAllServedKeys();
             } else {
-                if (!this.weaponInnatePressToggle) {
-                    this.weaponInnatePressToggle = true;
+                if (!this.player.isSpectator()) {
+                    this.reserveKey(SkillSlots.COMBO_ATTACKS, epicFightAttack);
                 }
             }
+
+            this.lockHotkeys();
+            this.attackLightPressToggle = false;
+            this.weaponInnatePressToggle = false;
+            this.weaponInnatePressCounter = 0;
         }
     }
 
@@ -467,18 +443,7 @@ public class ControlEngine implements IEventBasedEngine {
     }
 
     private void handleSeparateWeaponInnateSkill() {
-        if (!this.playerpatch.isEpicFightMode() || isCurrentHoldingAction(EpicFightInputAction.WEAPON_INNATE_SKILL)) {
-            return;
-        }
-        if (!InputManager.isBoundToSamePhysicalInput(EpicFightInputAction.ATTACK, EpicFightInputAction.WEAPON_INNATE_SKILL)) {
-            if (this.playerpatch.getSkill(SkillSlots.WEAPON_INNATE).sendCastRequest(this.playerpatch, this).shouldReserveKey()) {
-                if (!this.player.isSpectator()) {
-                    this.reserveKey(SkillSlots.WEAPON_INNATE, EpicFightInputAction.WEAPON_INNATE_SKILL);
-                }
-            } else {
-                this.lockHotkeys();
-            }
-        }
+        // Temporarily disabled: weapon innate skills will be triggered via custom Skill slots (Q/E/R/T/G)
     }
 
     private void maybePerformMoverSkill() {
