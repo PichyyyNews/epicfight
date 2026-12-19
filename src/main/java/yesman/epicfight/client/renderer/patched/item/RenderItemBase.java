@@ -175,6 +175,9 @@ public class RenderItemBase {
         OpenMatrix4f modelMatrix = this.getCorrectionMatrix(entitypatch, hand, poses);
 		poseStack.pushPose();
 		MathUtils.mulStack(poseStack, modelMatrix);
+		if (!this.alwaysInHand && "Chest".equals(entitypatch.getParentJointOfHand(hand).getName())) {
+			poseStack.scale(0.76F, 0.76F, 0.76F);
+		}
 		ItemDisplayContext transformType = (hand == InteractionHand.MAIN_HAND) ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
 		itemInHandRenderer.renderItem(entitypatch.getOriginal(), stack, transformType, hand == InteractionHand.OFF_HAND, poseStack, buffer, packedLight);
 		poseStack.popPose();

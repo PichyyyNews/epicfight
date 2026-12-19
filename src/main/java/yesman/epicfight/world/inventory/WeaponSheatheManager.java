@@ -5,6 +5,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -12,6 +14,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import org.lwjgl.glfw.GLFW;
 import yesman.epicfight.api.animation.LivingMotions;
+import yesman.epicfight.api.animation.types.StaticAnimation;
+import yesman.epicfight.api.asset.AssetAccessor;
 import yesman.epicfight.api.client.animation.ClientAnimator;
 import yesman.epicfight.client.input.EpicFightKeyMappings;
 import yesman.epicfight.client.world.capabilites.entitypatch.player.AbstractClientPlayerPatch;
@@ -19,12 +23,11 @@ import yesman.epicfight.gameasset.Animations;
 import yesman.epicfight.main.EpicFightMod;
 import yesman.epicfight.model.armature.types.ToolHolderArmature;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
-import yesman.epicfight.world.capabilities.item.CapabilityItem;
 
 /**
  * Manages weapon sheathing (Z key + 6s out-of-combat auto-sheathe + auto-unsheathe on attack/block).
  * Visually moves the equipped Main Hand weapon to the player's back ({@code backToolJoint})
- * and relaxes arms to bare-handed motion while keeping the weapon in slot 0.
+ * and temporarily swaps base living animations to bare hands WITHOUT overwriting default animations.
  */
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public final class WeaponSheatheManager {
@@ -33,6 +36,12 @@ public final class WeaponSheatheManager {
     private static boolean sheathed = false;
     private static long lastCombatMs = System.currentTimeMillis();
     private static boolean lastAppliedSheathed = false;
+    private static Item lastMainHandItem = Items.AIR;
+
+    // Saved weapon living animations so unsheathing restores the EXACT current weapon's pose
+    private static AssetAccessor<? extends StaticAnimation> savedIdle = null;
+    private static AssetAccessor<? extends StaticAnimation> savedWalk = null;
+    private static AssetAccessor<? extends StaticAnimation> savedRun = null;
 
     private WeaponSheatheManager() {}
 
@@ -80,6 +89,12 @@ public final class WeaponSheatheManager {
         applyVisualState(Minecraft.getInstance().player);
     }
 
+    private static void clearSavedAnimations() {
+        savedIdle = null;
+        savedWalk = null;
+        savedRun = null;
+    }
+
     private static void applyVisualState(LocalPlayer player) {
         if (player == null) return;
         AbstractClientPlayerPatch<?> patch = EpicFightCapabilities.getEntityPatch(player, AbstractClientPlayerPatch.class);
@@ -88,7 +103,7 @@ public final class WeaponSheatheManager {
         if (patch.getArmature() instanceof ToolHolderArmature toolArmature) {
             patch.setParentJointOfHand(
                     InteractionHand.MAIN_HAND,
-                    sheathed ? toolArmature.backToolJoint() : toolArmature.rightToolJoint()
+                    (sheathed && !player.getMainHandItem().isEmpty()) ? toolArmature.backToolJoint() : toolArmature.rightToolJoint()
             );
         }
 
@@ -96,14 +111,20 @@ public final class WeaponSheatheManager {
             lastAppliedSheathed = sheathed;
             ClientAnimator animator = patch.getClientAnimator();
             if (sheathed) {
+                // Save current weapon animations before temporarily relaxing to bare hands
+                savedIdle = animator.getLivingAnimations().get(LivingMotions.IDLE);
+                savedWalk = animator.getLivingAnimations().get(LivingMotions.WALK);
+                savedRun = animator.getLivingAnimations().get(LivingMotions.RUN);
+
                 animator.addLivingAnimation(LivingMotions.IDLE, Animations.BIPED_IDLE);
                 animator.addLivingAnimation(LivingMotions.WALK, Animations.BIPED_WALK);
                 animator.addLivingAnimation(LivingMotions.RUN, Animations.BIPED_RUN);
-                animator.setCurrentMotionsAsDefault();
             } else {
-                CapabilityItem mainCap = patch.getHoldingItemCapability(InteractionHand.MAIN_HAND);
-                CapabilityItem offCap = patch.getHoldingItemCapability(InteractionHand.OFF_HAND);
-                patch.updateHeldItem(mainCap, offCap);
+                // Restore the exact weapon animations (never overwrite defaultLivingAnimations!)
+                if (savedIdle != null) animator.addLivingAnimation(LivingMotions.IDLE, savedIdle);
+                if (savedWalk != null) animator.addLivingAnimation(LivingMotions.WALK, savedWalk);
+                if (savedRun != null) animator.addLivingAnimation(LivingMotions.RUN, savedRun);
+                clearSavedAnimations();
             }
         }
     }
@@ -114,10 +135,27 @@ public final class WeaponSheatheManager {
         LocalPlayer player = mc.player;
         if (player == null) return;
 
-        // If hands are empty, reset sheathed state cleanly
-        if (player.getMainHandItem().isEmpty()) {
+        Item currentItem = player.getMainHandItem().getItem();
+        if (currentItem != lastMainHandItem) {
+            lastMainHandItem = currentItem;
             sheathed = false;
             lastAppliedSheathed = false;
+            clearSavedAnimations();
+            lastCombatMs = System.currentTimeMillis();
+
+            AbstractClientPlayerPatch<?> patch = EpicFightCapabilities.getEntityPatch(player, AbstractClientPlayerPatch.class);
+            if (patch != null) {
+                if (patch.getArmature() instanceof ToolHolderArmature toolArmature) {
+                    patch.setParentJointOfHand(InteractionHand.MAIN_HAND, toolArmature.rightToolJoint());
+                }
+                if (currentItem == Items.AIR) {
+                    // Explicitly revert to bare-handed pose when weapon slot is empty
+                    patch.getClientAnimator().resetLivingAnimations();
+                }
+            }
+        }
+
+        if (currentItem == Items.AIR) {
             return;
         }
 
