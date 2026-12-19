@@ -38,6 +38,16 @@ import java.util.Set;
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
 public class PassiveSkillTreeScreen extends Screen {
     private static final ResourceLocation BG_STONE = ResourceLocation.withDefaultNamespace("textures/block/cobbled_deepslate.png");
+    private static final ResourceLocation[] DEEPSLATE_ORES = {
+            ResourceLocation.withDefaultNamespace("textures/block/deepslate_coal_ore.png"),
+            ResourceLocation.withDefaultNamespace("textures/block/deepslate_iron_ore.png"),
+            ResourceLocation.withDefaultNamespace("textures/block/deepslate_copper_ore.png"),
+            ResourceLocation.withDefaultNamespace("textures/block/deepslate_gold_ore.png"),
+            ResourceLocation.withDefaultNamespace("textures/block/deepslate_redstone_ore.png"),
+            ResourceLocation.withDefaultNamespace("textures/block/deepslate_lapis_ore.png"),
+            ResourceLocation.withDefaultNamespace("textures/block/deepslate_diamond_ore.png"),
+            ResourceLocation.withDefaultNamespace("textures/block/deepslate_emerald_ore.png")
+    };
     private static final ResourceLocation REDSTONE_LINE = ResourceLocation.withDefaultNamespace("textures/block/redstone_dust_line0.png");
     private static final ResourceLocation REDSTONE_DOT = ResourceLocation.withDefaultNamespace("textures/block/redstone_dust_dot.png");
 
@@ -183,42 +193,65 @@ public class PassiveSkillTreeScreen extends Screen {
                 borderCol = 0xFFE6C200;
             } else {
                 borderCol = switch (node.getTier()) {
-                    case LARGE -> 0xFF7B6B46;
-                    case MEDIUM -> 0xFF4D5668;
-                    default -> 0xFF2F3542;
+                    case LARGE -> 0xFFB8963A;
+                    case MEDIUM -> 0xFF4F6B8E;
+                    default -> 0xFF3E4658;
                 };
             }
 
-            // Soft drop shadow on stone
-            guiGraphics.fill(nx - half - 1, ny - half - 1, nx + half + 4, ny + half + 4, 0x88000000);
-            // Tiered RPG frame (SMALL = thin, MEDIUM = solid bevel, LARGE = ornate double gold-corner keystone!)
-            if (node.getTier() == PassiveNode.Tier.LARGE && !isCore) {
-                guiGraphics.fill(nx - half - 4, ny - half - 4, nx + half + 4, ny + half + 4, isAllocated ? borderCol : 0xFF232732);
-                guiGraphics.renderOutline(nx - half - 4, ny - half - 4, (half + 4) * 2, (half + 4) * 2, isHovered ? 0xFFFFFFFF : (isAllocated ? 0xFFFFE57F : 0xFFB8963A));
-                // Ornate corner rivets
-                int rv = 0xFFE6C200;
-                guiGraphics.fill(nx - half - 4, ny - half - 4, nx - half - 1, ny - half - 1, rv);
-                guiGraphics.fill(nx + half + 1, ny - half - 4, nx + half + 4, ny - half - 1, rv);
-                guiGraphics.fill(nx - half - 4, ny + half + 1, nx - half - 1, ny + half + 4, rv);
-                guiGraphics.fill(nx + half + 1, ny + half + 1, nx + half + 4, ny + half + 4, rv);
-            }
-            int framePad = node.getTier() == PassiveNode.Tier.SMALL ? 1 : 2;
-            guiGraphics.fill(nx - half - framePad, ny - half - framePad, nx + half + framePad, ny + half + framePad, borderCol);
-            guiGraphics.fill(nx - half, ny - half, nx + half, ny + half, 0xFF0E1016);
-
             if (isCore) {
-                // Golden Origin Hub with 4 directional branch pips
-                guiGraphics.fill(nx - 14, ny - 14, nx + 14, ny + 14, 0xFF2B220A);
-                guiGraphics.fill(nx - 9, ny - 9, nx + 9, ny + 9, 0xFFE6C200);
-                guiGraphics.fill(nx - 5, ny - 5, nx + 5, ny + 5, 0xFFFFF3B0);
-                guiGraphics.fill(nx - 3, ny - half - 2, nx + 3, ny - half + 2, SkillTreeBranch.STR.getColor());
-                guiGraphics.fill(nx - 3, ny + half - 2, nx + 3, ny + half + 2, SkillTreeBranch.VIT.getColor());
-                guiGraphics.fill(nx + half - 2, ny - 3, nx + half + 2, ny + 3, SkillTreeBranch.AGI.getColor());
-                guiGraphics.fill(nx - half - 2, ny - 3, nx - half + 2, ny + 3, SkillTreeBranch.INT.getColor());
-            } else if (node.getIcon() != null) {
-                float bright = isAllocated ? 1.0F : (isAvailable ? 0.85F : (isHovered ? 0.90F : 0.45F));
+                // Grand Golden Star Origin Core (outer rotated diamond + beveled square + 4 branch gems)
+                drawDiamond(guiGraphics, nx, ny, half + 10, 0x77000000);
+                drawDiamond(guiGraphics, nx, ny, half + 7, isHovered ? 0xFFFFFFFF : 0xFFE6C200);
+                drawDiamond(guiGraphics, nx, ny, half + 4, 0xFF1A160B);
+                guiGraphics.fill(nx - half, ny - half, nx + half, ny + half, borderCol);
+                guiGraphics.fill(nx - half + 2, ny - half + 2, nx + half - 2, ny + half - 2, 0xFF12100A);
+                guiGraphics.fill(nx - 14, ny - 14, nx + 14, ny + 14, 0xFF33270B);
+                drawDiamond(guiGraphics, nx, ny, 12, 0xFFE6C200);
+                drawDiamond(guiGraphics, nx, ny, 6, 0xFFFFF5B8);
+                // 4 directional branch gems
+                guiGraphics.fill(nx - 4, ny - half - 4, nx + 4, ny - half + 3, SkillTreeBranch.STR.getColor());
+                guiGraphics.fill(nx - 4, ny + half - 3, nx + 4, ny + half + 4, SkillTreeBranch.VIT.getColor());
+                guiGraphics.fill(nx + half - 3, ny - 4, nx + half + 4, ny + 4, SkillTreeBranch.AGI.getColor());
+                guiGraphics.fill(nx - half - 4, ny - 4, nx - half + 3, ny + 4, SkillTreeBranch.INT.getColor());
+            } else if (node.getTier() == PassiveNode.Tier.LARGE) {
+                // KEYSTONE (LARGE): Grand Octagon + Rotated Gold Backing Diamond + Corner Rivets
+                drawDiamond(guiGraphics, nx, ny, half + 10, 0x88000000);
+                drawDiamond(guiGraphics, nx, ny, half + 8, isHovered ? 0xFFFFFFFF : (isAllocated ? borderCol : 0xFF8C7232));
+                drawDiamond(guiGraphics, nx, ny, half + 5, 0xFF131620);
+                drawOctagonFrame(guiGraphics, nx, ny, half + 4, isHovered ? 0xFFFFFFFF : (isAllocated ? 0xFFFFE57F : 0xFFE6C200), 0xFF141822);
+                drawOctagonFrame(guiGraphics, nx, ny, half + 2, borderCol, 0xFF0E1016);
+                // 4 bright gold corner rivets
+                int rv = isAllocated ? 0xFFFFF0A0 : 0xFFE6C200;
+                guiGraphics.fill(nx - half - 5, ny - half - 5, nx - half - 1, ny - half - 1, rv);
+                guiGraphics.fill(nx + half + 1, ny - half - 5, nx + half + 5, ny - half - 1, rv);
+                guiGraphics.fill(nx - half - 5, ny + half + 1, nx - half - 1, ny + half + 5, rv);
+                guiGraphics.fill(nx + half + 1, ny + half + 1, nx + half + 5, ny + half + 5, rv);
+            } else if (node.getTier() == PassiveNode.Tier.MEDIUM) {
+                // NOTABLE (MEDIUM): Chamfered Octagonal RPG Frame + Side Notches
+                drawOctagonFrame(guiGraphics, nx + 2, ny + 2, half + 3, 0x88000000, 0x88000000);
+                drawOctagonFrame(guiGraphics, nx, ny, half + 3, borderCol, 0xFF10141D);
+                guiGraphics.renderOutline(nx - half - 1, ny - half - 1, (half + 1) * 2, (half + 1) * 2, isAllocated ? borderCol : 0xFF2B3548);
+                // Subtle metallic side notches
+                int notch = isAllocated ? 0xFFFFFFFF : (isAvailable ? 0xFFE6C200 : 0xFF7B90B0);
+                guiGraphics.fill(nx - 2, ny - half - 4, nx + 2, ny - half - 2, notch);
+                guiGraphics.fill(nx - 2, ny + half + 2, nx + 2, ny + half + 4, notch);
+                guiGraphics.fill(nx - half - 4, ny - 2, nx - half - 2, ny + 2, notch);
+                guiGraphics.fill(nx + half + 2, ny - 2, nx + half + 4, ny + 2, notch);
+            } else {
+                // MINOR (SMALL): Sleek Rotated Diamond Socket
+                drawDiamond(guiGraphics, nx + 1, ny + 2, half + 4, 0x88000000);
+                drawDiamond(guiGraphics, nx, ny, half + 4, borderCol);
+                drawDiamond(guiGraphics, nx, ny, half + 2, 0xFF0E1016);
+                // Clean inner dark square backing for icon
+                guiGraphics.fill(nx - half, ny - half, nx + half, ny + half, 0xFF0D1016);
+            }
+
+            if (!isCore && node.getIcon() != null) {
+                float bright = isAllocated ? 1.0F : (isAvailable ? 0.88F : (isHovered ? 0.94F : 0.48F));
                 RenderSystem.setShaderColor(bright, bright, bright, 1.0F);
-                guiGraphics.blit(node.getIcon(), nx - half, ny - half, 0.0F, 0.0F, half * 2, half * 2, half * 2, half * 2);
+                int iconHalf = node.getTier() == PassiveNode.Tier.SMALL ? half - 2 : half;
+                guiGraphics.blit(node.getIcon(), nx - iconHalf, ny - iconHalf, 0.0F, 0.0F, iconHalf * 2, iconHalf * 2, iconHalf * 2, iconHalf * 2);
                 RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             }
         }
@@ -267,25 +300,9 @@ public class PassiveSkillTreeScreen extends Screen {
         guiGraphics.fill(8, this.height - 20, 272, this.height - 4, 0xAA0D1016);
         guiGraphics.drawString(this.font, "Drag: Pan  |  Scroll: Zoom  |  R: Reset  |  K: Close", 14, this.height - 16, 0xFFC5CDDD, true);
 
-        // 5. Tooltip
+        // 5. Epic Fight–style tiered RPG tooltip
         if (hoveredNode != null) {
-            List<Component> tooltip = new ArrayList<>();
-            tooltip.add(Component.literal(hoveredNode.getName()).withStyle(hoveredNode.isNotable() ? ChatFormatting.GOLD : ChatFormatting.WHITE, ChatFormatting.BOLD));
-            tooltip.add(Component.literal("Branch: " + hoveredNode.getBranch().getDisplayName()).withStyle(ChatFormatting.GRAY));
-            if (hoveredNode.getStatType() != SkillTreeStatType.NONE) {
-                String valStr = hoveredNode.getStatType().isPercentage()
-                        ? "+" + Math.round(hoveredNode.getAmount() * 100) + "%"
-                        : "+" + hoveredNode.getAmount();
-                tooltip.add(Component.literal(valStr + " " + hoveredNode.getStatType().getDisplayName()).withStyle(ChatFormatting.AQUA));
-            }
-            if (allocated.contains(hoveredNode.getId())) {
-                tooltip.add(Component.literal("Allocated").withStyle(ChatFormatting.GREEN));
-            } else if (PlayerSkillTreeData.canClientAllocate(hoveredNode.getId())) {
-                tooltip.add(Component.literal("Click to Allocate (1 Point)").withStyle(ChatFormatting.YELLOW));
-            } else {
-                tooltip.add(Component.literal("Locked").withStyle(ChatFormatting.DARK_GRAY));
-            }
-            guiGraphics.renderComponentTooltip(this.font, tooltip, mouseX, mouseY);
+            drawEpicFightTooltip(guiGraphics, hoveredNode, allocated, mouseX, mouseY);
         }
 
         super.render(guiGraphics, mouseX, mouseY, partialTick);
@@ -293,19 +310,216 @@ public class PassiveSkillTreeScreen extends Screen {
 
     private void renderStoneBackground(GuiGraphics guiGraphics) {
         int tile = Math.max(16, Math.round(32 * Mth.clamp(this.zoom, 0.5F, 1.5F)));
-        int offsetX = ((Math.round(this.panX) % tile) + tile) % tile - tile;
-        int offsetY = ((Math.round(this.panY) % tile) + tile) % tile - tile;
+        int startTileX = Mth.floor(-this.panX / tile) - 1;
+        int startTileY = Mth.floor(-this.panY / tile) - 1;
+        int cols = this.width / tile + 3;
+        int rows = this.height / tile + 3;
+        int offsetX = startTileX * tile + Math.round(this.panX);
+        int offsetY = startTileY * tile + Math.round(this.panY);
 
-        RenderSystem.setShaderColor(0.36F, 0.38F, 0.43F, 1.0F);
-        for (int y = offsetY; y < this.height + tile; y += tile) {
-            for (int x = offsetX; x < this.width + tile; x += tile) {
-                guiGraphics.blit(BG_STONE, x, y, 0.0F, 0.0F, tile, tile, tile, tile);
+        for (int r = 0; r < rows; r++) {
+            int ty = startTileY + r;
+            int py = offsetY + r * tile;
+            for (int c = 0; c < cols; c++) {
+                int tx = startTileX + c;
+                int px = offsetX + c * tile;
+                ResourceLocation ore = pickOreVeinTile(tx, ty);
+                if (ore != null) {
+                    RenderSystem.setShaderColor(0.56F, 0.58F, 0.64F, 1.0F);
+                    guiGraphics.blit(ore, px, py, 0.0F, 0.0F, tile, tile, tile, tile);
+                } else {
+                    // Subtle per-block shade variation so the stone wall feels handcrafted
+                    float v = 0.34F + (tileHash(tx, ty, 71) & 0x0F) * 0.004F;
+                    RenderSystem.setShaderColor(v, v + 0.02F, v + 0.07F, 1.0F);
+                    guiGraphics.blit(BG_STONE, px, py, 0.0F, 0.0F, tile, tile, tile, tile);
+                }
             }
         }
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        // Subtle top/bottom vignette to make glowing redstone pop
-        guiGraphics.fillGradient(0, 0, this.width, 60, 0x88000000, 0x00000000);
-        guiGraphics.fillGradient(0, this.height - 60, this.width, this.height, 0x00000000, 0x88000000);
+        // Subtle vignette to make glowing redstone & keystones pop
+        guiGraphics.fillGradient(0, 0, this.width, 64, 0x88000000, 0x00000000);
+        guiGraphics.fillGradient(0, this.height - 64, this.width, this.height, 0x00000000, 0x88000000);
+    }
+
+    /**
+     * Deterministic chunk-style vein generator: groups 2–4 tiles of the same deepslate ore
+     * anchored to world tile coordinates (tx, ty) so veins pan seamlessly with the stone.
+     */
+    private static ResourceLocation pickOreVeinTile(int tx, int ty) {
+        int cellX = Math.floorDiv(tx, 6);
+        int cellY = Math.floorDiv(ty, 6);
+        int h = tileHash(cellX, cellY, 9137);
+        // ~42% of 6x6 stone cells spawn a small ore vein
+        if ((h & 0xFF) > 108) {
+            return null;
+        }
+        int cx = cellX * 6 + ((h >>> 8) & 3) + 1;
+        int cy = cellY * 6 + ((h >>> 12) & 3) + 1;
+        int dx = tx - cx;
+        int dy = ty - cy;
+        if (dx * dx + dy * dy > 2) {
+            return null;
+        }
+        // Shape cluster organically (skip corners randomly)
+        if ((Math.abs(dx) + Math.abs(dy) >= 2) && (tileHash(tx, ty, 331) & 1) == 0) {
+            return null;
+        }
+        int roll = (h >>> 16) % 100;
+        if (roll < 24) return DEEPSLATE_ORES[0];      // Coal
+        if (roll < 46) return DEEPSLATE_ORES[1];      // Iron
+        if (roll < 62) return DEEPSLATE_ORES[2];      // Copper
+        if (roll < 74) return DEEPSLATE_ORES[3];      // Gold
+        if (roll < 84) return DEEPSLATE_ORES[4];      // Redstone
+        if (roll < 91) return DEEPSLATE_ORES[5];      // Lapis
+        if (roll < 97) return DEEPSLATE_ORES[6];      // Diamond
+        return DEEPSLATE_ORES[7];                     // Emerald
+    }
+
+    private static int tileHash(int x, int y, int seed) {
+        int h = x * 374761393 + y * 668265263 + seed * 1442695041;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        return h ^ (h >>> 16);
+    }
+
+    private static void drawDiamond(GuiGraphics g, int cx, int cy, int r, int argb) {
+        for (int dy = -r; dy <= r; dy++) {
+            int span = r - Math.abs(dy);
+            g.fill(cx - span, cy + dy, cx + span + 1, cy + dy + 1, argb);
+        }
+    }
+
+    private static void drawOctagonFrame(GuiGraphics g, int cx, int cy, int r, int borderCol, int fillCol) {
+        int cut = Math.max(3, r / 3);
+        // Outer border octagon
+        g.fill(cx - r + cut, cy - r, cx + r - cut, cy + r, borderCol);
+        g.fill(cx - r, cy - r + cut, cx + r, cy + r - cut, borderCol);
+        // Inner dark socket
+        int ir = r - 2;
+        int ic = Math.max(2, cut - 1);
+        g.fill(cx - ir + ic, cy - ir, cx + ir - ic, cy + ir, fillCol);
+        g.fill(cx - ir, cy - ir + ic, cx + ir, cy + ir - ic, fillCol);
+    }
+
+    private void drawEpicFightTooltip(GuiGraphics g, PassiveNode node, Set<String> allocated, int mouseX, int mouseY) {
+        boolean isCore = PassiveSkillTree.START_NODE_ID.equals(node.getId());
+        boolean isAlloc = allocated.contains(node.getId());
+        boolean isAvail = PlayerSkillTreeData.canClientAllocate(node.getId());
+
+        String tierLabel;
+        int tierColor;
+        if (isCore) {
+            tierLabel = "ORIGIN";
+            tierColor = 0xFFFFE066;
+        } else {
+            switch (node.getTier()) {
+                case LARGE -> {
+                    tierLabel = "KEYSTONE";
+                    tierColor = 0xFFFFB703;
+                }
+                case MEDIUM -> {
+                    tierLabel = "RARE";
+                    tierColor = 0xFF38BDF8;
+                }
+                default -> {
+                    tierLabel = "COMMON";
+                    tierColor = 0xFFA8B2C8;
+                }
+            }
+        }
+
+        String statLine = null;
+        if (node.getStatType() != SkillTreeStatType.NONE) {
+            String valStr = node.getStatType().isPercentage()
+                    ? "+" + (node.getAmount() * 100.0 == Math.rint(node.getAmount() * 100.0)
+                            ? String.valueOf(Math.round(node.getAmount() * 100.0))
+                            : String.format("%.1f", node.getAmount() * 100.0)) + "%"
+                    : "+" + (node.getAmount() == Math.rint(node.getAmount())
+                            ? String.valueOf(Math.round(node.getAmount()))
+                            : String.format("%.1f", node.getAmount()));
+            statLine = "▸ " + valStr + " " + node.getStatType().getDisplayName();
+        }
+
+        String statusText;
+        int statusColor;
+        if (isAlloc) {
+            statusText = "✓ ALLOCATED";
+            statusColor = 0xFF4ADE80;
+        } else if (isAvail) {
+            statusText = "◆ CLICK TO ALLOCATE (1 PT)";
+            statusColor = 0xFFFFE066;
+        } else {
+            statusText = "✖ LOCKED";
+            statusColor = 0xFF717B90;
+        }
+
+        int pillW = Math.round(this.font.width(tierLabel) * 0.68F) + 8;
+        int titleW = this.font.width(node.getName()) + pillW + 18;
+        int branchW = this.font.width(node.getBranch().getDisplayName()) + 28;
+        int statW = statLine != null ? this.font.width(statLine) + 18 : 0;
+        int statusW = Math.round(this.font.width(statusText) * 0.78F) + 18;
+
+        int cardW = Math.max(146, Math.max(Math.max(titleW, branchW), Math.max(statW, statusW)));
+        int cardH = statLine != null ? 64 : 50;
+
+        int tx = mouseX + 14;
+        int ty = mouseY - 12;
+        if (tx + cardW + 6 > this.width) tx = mouseX - cardW - 14;
+        if (ty + cardH + 6 > this.height) ty = this.height - cardH - 6;
+        if (tx < 6) tx = 6;
+        if (ty < 6) ty = 6;
+
+        // Bring tooltip cleanly above everything
+        g.pose().pushPose();
+        g.pose().translate(0.0F, 0.0F, 400.0F);
+
+        // Soft drop shadow + dark obsidian backing
+        g.fill(tx + 2, ty + 2, tx + cardW + 3, ty + cardH + 3, 0x99000000);
+        g.fill(tx, ty, tx + cardW, ty + cardH, 0xF20B0D14);
+        // Subtle top tier glow header tint
+        int headerTint = (0x36 << 24) | (tierColor & 0x00FFFFFF);
+        g.fillGradient(tx + 1, ty + 1, tx + cardW - 1, ty + 20, headerTint, 0x00000000);
+        // Double tiered border + corner gems
+        g.renderOutline(tx - 1, ty - 1, cardW + 2, cardH + 2, 0xFF06070A);
+        g.renderOutline(tx, ty, cardW, cardH, tierColor);
+        g.fill(tx, ty, tx + 3, ty + 3, tierColor);
+        g.fill(tx + cardW - 3, ty, tx + cardW, ty + 3, tierColor);
+        g.fill(tx, ty + cardH - 3, tx + 3, ty + cardH, tierColor);
+        g.fill(tx + cardW - 3, ty + cardH - 3, tx + cardW, ty + cardH, tierColor);
+
+        // Title + Rarity Pill
+        g.drawString(this.font, node.getName(), tx + 7, ty + 7, tierColor, true);
+        int pillX = tx + cardW - pillW - 6;
+        g.fill(pillX, ty + 6, pillX + pillW, ty + 16, (0x44 << 24) | (tierColor & 0x00FFFFFF));
+        g.renderOutline(pillX, ty + 6, pillW, 10, tierColor);
+        g.pose().pushPose();
+        g.pose().translate(pillX + 4, ty + 8, 0.0F);
+        g.pose().scale(0.68F, 0.68F, 1.0F);
+        g.drawString(this.font, tierLabel, 0, 0, tierColor, true);
+        g.pose().popPose();
+
+        // Crisp divider
+        g.fill(tx + 6, ty + 20, tx + cardW - 6, ty + 21, 0xFF282F40);
+
+        // Branch badge
+        int brCol = node.getBranch().getColor();
+        g.fill(tx + 7, ty + 26, tx + 13, ty + 32, brCol);
+        g.drawString(this.font, node.getBranch().getDisplayName() + " Branch", tx + 17, ty + 25, 0xFFD0D8EA, true);
+
+        // Stat line
+        int footerY = ty + 38;
+        if (statLine != null) {
+            g.drawString(this.font, statLine, tx + 7, ty + 37, 0xFF7DD3FC, true);
+            footerY = ty + 51;
+        }
+
+        // Status footer
+        g.pose().pushPose();
+        g.pose().translate(tx + 7, footerY, 0.0F);
+        g.pose().scale(0.78F, 0.78F, 1.0F);
+        g.drawString(this.font, statusText, 0, 0, statusColor, true);
+        g.pose().popPose();
+
+        g.pose().popPose();
     }
 
     /**
