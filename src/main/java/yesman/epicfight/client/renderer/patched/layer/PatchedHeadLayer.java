@@ -54,7 +54,7 @@ public class PatchedHeadLayer<E extends LivingEntity, T extends LivingEntityPatc
 			postStack.popPose();
 		}
 
-		if (entityliving instanceof AbstractClientPlayer player) {
+		if (entityliving instanceof AbstractClientPlayer player && !player.isInvisible()) {
 			SkinTone skinTone = PlayerCharacterData.getClientSkinTone(player.getUUID());
 			CharacterRace race = CharacterRace.fromSkinTone(skinTone);
 			HairStyle hair = PlayerCharacterData.getClientHairStyle(player.getUUID());
