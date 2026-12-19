@@ -94,6 +94,10 @@ public record CPResetSkillTree() implements ManagedCustomPacketPayload {
             ItemStack stack = player.getItemInHand(hand);
             if (stack.is(EpicFightItems.PASSIVE_RESET_SCROLL.get())) {
                 stack.shrink(1);
+                player.inventoryMenu.broadcastChanges();
+                if (player.containerMenu != player.inventoryMenu) {
+                    player.containerMenu.broadcastChanges();
+                }
                 return true;
             }
         }
@@ -102,6 +106,10 @@ public record CPResetSkillTree() implements ManagedCustomPacketPayload {
             ItemStack stack = inv.getItem(i);
             if (stack.is(EpicFightItems.PASSIVE_RESET_SCROLL.get())) {
                 stack.shrink(1);
+                player.inventoryMenu.broadcastChanges();
+                if (player.containerMenu != player.inventoryMenu) {
+                    player.containerMenu.broadcastChanges();
+                }
                 return true;
             }
         }

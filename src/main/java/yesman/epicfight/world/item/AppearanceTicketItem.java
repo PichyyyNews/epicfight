@@ -33,6 +33,7 @@ public class AppearanceTicketItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         tooltipComponents.add(Component.literal("Right-click to re-customize your character").withStyle(ChatFormatting.GRAY));
+        tooltipComponents.add(Component.literal("Single use (consumed on confirm)").withStyle(ChatFormatting.DARK_GRAY));
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
     }
 

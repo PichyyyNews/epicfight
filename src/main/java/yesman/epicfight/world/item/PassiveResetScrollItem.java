@@ -34,6 +34,7 @@ public class PassiveResetScrollItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         tooltipComponents.add(Component.literal("Right-click to reset your Passive Skill Tree").withStyle(ChatFormatting.AQUA));
         tooltipComponents.add(Component.literal("Refunds all allocated Skill Points").withStyle(ChatFormatting.GRAY));
+        tooltipComponents.add(Component.literal("Single use (consumed on confirm)").withStyle(ChatFormatting.DARK_GRAY));
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
     }
 
