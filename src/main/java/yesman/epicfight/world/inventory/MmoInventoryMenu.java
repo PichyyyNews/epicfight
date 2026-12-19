@@ -72,9 +72,13 @@ public class MmoInventoryMenu extends AbstractContainerMenu {
     public static final int BAG_X = 30;
     public static final int BAG_Y = 160;
 
-    public static final int DROP_X = 148;
-    public static final int DROP_Y = 128;
-    public static final int DROP_W = 60;
+    public static final int SHEATHE_X = 55;
+    public static final int SHEATHE_Y = 132;
+    public static final int SHEATHE_SIZE = 18;
+
+    public static final int DROP_X = 147;
+    public static final int DROP_Y = 132;
+    public static final int DROP_W = 18;
     public static final int DROP_H = 18;
 
     public MmoInventoryMenu(int containerId, Inventory playerInventory) {

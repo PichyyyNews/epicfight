@@ -25,6 +25,9 @@ public class RenderShield extends RenderItemBase {
         OpenMatrix4f modelMatrix = this.getCorrectionMatrix(entitypatch, hand, poses);
 		poseStack.pushPose();
 		MathUtils.mulStack(poseStack, modelMatrix);
+		if ("Chest".equals(entitypatch.getParentJointOfHand(hand).getName())) {
+			poseStack.scale(0.85F, 0.85F, 0.85F);
+		}
 		ItemDisplayContext transformType = (hand == InteractionHand.MAIN_HAND) ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
 		BakedModel model = itemRenderer.getItemModelShaper().getItemModel(itemstack);
 		

@@ -25,8 +25,8 @@ import yesman.epicfight.model.armature.types.ToolHolderArmature;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 
 /**
- * Manages weapon sheathing (Z key + 6s out-of-combat auto-sheathe + auto-unsheathe on attack/block).
- * Visually moves the equipped Main Hand weapon to the player's back ({@code backToolJoint})
+ * Manages weapon & shield sheathing (Z key + 6s out-of-combat auto-sheathe + auto-unsheathe on attack/block).
+ * Visually moves BOTH Main Hand and Off-Hand items to the player's back ({@code backToolJoint})
  * and temporarily swaps base living animations to bare hands WITHOUT overwriting default animations.
  */
 @EventBusSubscriber(modid = EpicFightMod.MODID, value = Dist.CLIENT)
@@ -37,6 +37,7 @@ public final class WeaponSheatheManager {
     private static long lastCombatMs = System.currentTimeMillis();
     private static boolean lastAppliedSheathed = false;
     private static Item lastMainHandItem = Items.AIR;
+    private static Item lastOffHandItem = Items.AIR;
 
     // Saved weapon living animations so unsheathing restores the EXACT current weapon's pose
     private static AssetAccessor<? extends StaticAnimation> savedIdle = null;
@@ -49,6 +50,10 @@ public final class WeaponSheatheManager {
         return sheathed;
     }
 
+    public static boolean hasEquippedWeaponOrShield(LocalPlayer player) {
+        return player != null && (!player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty());
+    }
+
     public static void markCombatActivity() {
         lastCombatMs = System.currentTimeMillis();
     }
@@ -56,7 +61,7 @@ public final class WeaponSheatheManager {
     public static void toggleSheathe() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || player.getMainHandItem().isEmpty()) {
+        if (!hasEquippedWeaponOrShield(player)) {
             return;
         }
         if (sheathed) {
@@ -105,6 +110,10 @@ public final class WeaponSheatheManager {
                     InteractionHand.MAIN_HAND,
                     (sheathed && !player.getMainHandItem().isEmpty()) ? toolArmature.backToolJoint() : toolArmature.rightToolJoint()
             );
+            patch.setParentJointOfHand(
+                    InteractionHand.OFF_HAND,
+                    (sheathed && !player.getOffhandItem().isEmpty()) ? toolArmature.backToolJoint() : toolArmature.leftToolJoint()
+            );
         }
 
         if (sheathed != lastAppliedSheathed) {
@@ -135,9 +144,11 @@ public final class WeaponSheatheManager {
         LocalPlayer player = mc.player;
         if (player == null) return;
 
-        Item currentItem = player.getMainHandItem().getItem();
-        if (currentItem != lastMainHandItem) {
-            lastMainHandItem = currentItem;
+        Item currentMain = player.getMainHandItem().getItem();
+        Item currentOff = player.getOffhandItem().getItem();
+        if (currentMain != lastMainHandItem || currentOff != lastOffHandItem) {
+            lastMainHandItem = currentMain;
+            lastOffHandItem = currentOff;
             sheathed = false;
             lastAppliedSheathed = false;
             clearSavedAnimations();
@@ -147,21 +158,22 @@ public final class WeaponSheatheManager {
             if (patch != null) {
                 if (patch.getArmature() instanceof ToolHolderArmature toolArmature) {
                     patch.setParentJointOfHand(InteractionHand.MAIN_HAND, toolArmature.rightToolJoint());
+                    patch.setParentJointOfHand(InteractionHand.OFF_HAND, toolArmature.leftToolJoint());
                 }
-                if (currentItem == Items.AIR) {
-                    // Explicitly revert to bare-handed pose when weapon slot is empty
+                if (currentMain == Items.AIR && currentOff == Items.AIR) {
+                    // Explicitly revert to bare-handed pose when both hands are empty
                     patch.getClientAnimator().resetLivingAnimations();
                 }
             }
         }
 
-        if (currentItem == Items.AIR) {
+        if (currentMain == Items.AIR && currentOff == Items.AIR) {
             return;
         }
 
         long now = System.currentTimeMillis();
         if (QuickSlotUseManager.isClientEntityConsuming(player)) {
-            // Keep weapon neatly on back during Quick Slot eat/drink without triggering auto-unsheathe
+            // Keep weapon & shield neatly on back during Quick Slot eat/drink without triggering auto-unsheathe
             lastCombatMs = now;
         } else if (player.swinging || player.hurtTime > 0 || player.isUsingItem()) {
             lastCombatMs = now;
@@ -196,7 +208,7 @@ public final class WeaponSheatheManager {
 
         if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT || event.getButton() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             markCombatActivity();
-            if (sheathed && !mc.player.getMainHandItem().isEmpty()) {
+            if (sheathed && hasEquippedWeaponOrShield(mc.player)) {
                 unsheathe(true);
             }
         }

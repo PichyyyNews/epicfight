@@ -3,7 +3,6 @@ package yesman.epicfight.client.gui.screen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
@@ -48,6 +47,7 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
     private static final ResourceLocation ICON_RING = EpicFightMod.identifier("textures/gui/slots/ring.png");
     private static final ResourceLocation ICON_AMULET = EpicFightMod.identifier("textures/gui/slots/amulet.png");
     private static final ResourceLocation ICON_BRACELET = EpicFightMod.identifier("textures/gui/slots/bracelet.png");
+    private static final ResourceLocation ICON_TRASH = EpicFightMod.identifier("textures/gui/slots/trash.png");
 
     private static final int CLOSE_SIZE = 12;
     private static final int COLOR_TITLE = 0xFFF2D69A;
@@ -58,7 +58,6 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
 
     private int closeBtnX;
     private int closeBtnY;
-    private Button sheatheButton;
     private float previewYaw = 180.0F;
     private boolean draggingPortrait = false;
 
@@ -71,14 +70,6 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
     @Override
     protected void init() {
         super.init();
-        this.sheatheButton = this.addRenderableWidget(
-                Button.builder(getSheatheLabel(), b -> {
-                            WeaponSheatheManager.toggleSheathe();
-                            b.setMessage(getSheatheLabel());
-                        })
-                        .bounds(this.leftPos + 12, this.topPos + 128, 60, 18)
-                        .build()
-        );
     }
 
     private static Component getSheatheLabel() {
@@ -160,6 +151,26 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
         drawAccessoryPlaceholder(g, x0 + MmoInventoryMenu.RING2_X, y0 + MmoInventoryMenu.RING2_Y, ICON_RING, mouseX, mouseY);
         drawAccessoryPlaceholder(g, x0 + MmoInventoryMenu.BRACELET_X, y0 + MmoInventoryMenu.BRACELET_Y, ICON_BRACELET, mouseX, mouseY);
 
+        // --- COMPACT SHEATHE / DRAW ICON SLOT (left of Quick Slots) ---
+        int sx = x0 + MmoInventoryMenu.SHEATHE_X;
+        int sy = y0 + MmoInventoryMenu.SHEATHE_Y;
+        int ss = MmoInventoryMenu.SHEATHE_SIZE;
+        boolean sheatheHover = inside(mouseX, mouseY, sx, sy, ss, ss);
+        boolean hasGear = WeaponSheatheManager.hasEquippedWeaponOrShield(player);
+        boolean sheathed = WeaponSheatheManager.isClientSheathed();
+        RpgGuiTheme.drawSlot(g, sx, sy, ss, ss);
+        if (sheatheHover && hasGear) {
+            g.renderOutline(sx, sy, ss, ss, sheathed ? 0xCCF2C94C : 0xAAD9C7B4);
+        } else if (hasGear && !sheathed) {
+            g.renderOutline(sx, sy, ss, ss, 0x66F2C94C);
+        }
+        drawTintedIcon(g, ICON_SWORD, sx + 1, sy + 1,
+                hasGear ? (sheathed ? 0.65F : 0.95F) : 0.40F,
+                hasGear ? (sheathed ? 0.60F : 0.85F) : 0.36F,
+                hasGear ? (sheathed ? 0.55F : 0.55F) : 0.34F,
+                hasGear ? (sheathed ? 0.60F : 0.90F) : 0.38F);
+        drawScaledLeft(g, "Z", sx + 2, sy + 1, hasGear ? (sheathed ? 0xAA9E8C7A : 0xCCF2C94C) : 0x66807060, 0.56F);
+
         // --- QUICK FLASK / CONSUMABLE 3-SLOT ROW (keys 1, 2, 3) ---
         drawScaledCentered(g, "QUICK SLOTS (1-3)", x0 + this.imageWidth / 2, y0 + MmoInventoryMenu.QUICK_Y - 9, COLOR_LABEL, 0.62F);
         for (int i = 0; i < 3; i++) {
@@ -172,7 +183,7 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
             drawScaledLeft(g, String.valueOf(i + 1), qx + 2, qy + 1, 0xCCF2D69A, 0.56F);
         }
 
-        // --- DROP SLOT (bottom-right opposite Sheathe button) ---
+        // --- COMPACT DROP / TRASH ICON SLOT (right of Quick Slots) ---
         int dx = x0 + MmoInventoryMenu.DROP_X;
         int dy = y0 + MmoInventoryMenu.DROP_Y;
         int dw = MmoInventoryMenu.DROP_W;
@@ -180,11 +191,17 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
         boolean dropHover = inside(mouseX, mouseY, dx, dy, dw, dh);
         boolean carrying = !this.menu.getCarried().isEmpty();
         RpgGuiTheme.drawSlot(g, dx, dy, dw, dh);
-        int dropBg = carrying ? (dropHover ? 0x88A83232 : 0x44752828) : (dropHover ? 0x33752828 : 0x22000000);
-        g.fill(dx + 1, dy + 1, dx + dw - 1, dy + dh - 1, dropBg);
-        int dropBorder = carrying ? (dropHover ? 0xFFFF6B6B : 0xBBCC4444) : (dropHover ? 0x99CC5555 : 0x55754444);
-        g.renderOutline(dx, dy, dw, dh, dropBorder);
-        drawScaledCentered(g, "DROP", dx + dw / 2, dy + 6, carrying ? 0xFFFFB5B5 : 0xFFD99A9A, 0.78F);
+        if (carrying) {
+            g.fill(dx + 1, dy + 1, dx + dw - 1, dy + dh - 1, dropHover ? 0x77A83232 : 0x33752828);
+            g.renderOutline(dx, dy, dw, dh, dropHover ? 0xFFFF6B6B : 0x99CC4444);
+        } else if (dropHover) {
+            g.renderOutline(dx, dy, dw, dh, 0x88CC5555);
+        }
+        drawTintedIcon(g, ICON_TRASH, dx + 1, dy + 1,
+                carrying ? 1.0F : (dropHover ? 0.85F : 0.14F),
+                carrying ? (dropHover ? 0.42F : 0.52F) : (dropHover ? 0.46F : 0.10F),
+                carrying ? (dropHover ? 0.42F : 0.50F) : (dropHover ? 0.42F : 0.09F),
+                carrying ? 0.96F : (dropHover ? 0.88F : 0.65F));
 
         // --- DIVIDER & BACKPACK 9x3 GRID (27 slots) ---
         g.fill(x0 + 10, y0 + 151, x0 + this.imageWidth - 10, y0 + 152, COLOR_DARK_LINE);
@@ -215,8 +232,12 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
     }
 
     private static void drawGhostIcon(GuiGraphics g, ResourceLocation icon, int x, int y, float alpha) {
+        drawTintedIcon(g, icon, x, y, 0.88F, 0.80F, 0.72F, alpha);
+    }
+
+    private static void drawTintedIcon(GuiGraphics g, ResourceLocation icon, int x, int y, float r, float gr, float b, float alpha) {
         RenderSystem.enableBlend();
-        RenderSystem.setShaderColor(0.88F, 0.80F, 0.72F, alpha);
+        RenderSystem.setShaderColor(r, gr, b, alpha);
         g.blit(icon, x, y, 0.0F, 0.0F, 16, 16, 16, 16);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.disableBlend();
@@ -276,14 +297,9 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        if (this.sheatheButton != null) {
-            this.sheatheButton.setMessage(getSheatheLabel());
-            LocalPlayer p = Minecraft.getInstance().player;
-            this.sheatheButton.active = p != null && !p.getMainHandItem().isEmpty();
-        }
         super.render(g, mouseX, mouseY, partialTick);
 
-        // Tooltip for placeholder accessory slots
+        // Tooltip for placeholder accessory slots & compact Sheathe/Drop icon slots
         int x0 = this.leftPos;
         int y0 = this.topPos;
         if (inside(mouseX, mouseY, x0 + MmoInventoryMenu.RING1_X, y0 + MmoInventoryMenu.RING1_Y, 18, 18)) {
@@ -294,8 +310,10 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
             g.renderTooltip(this.font, Component.literal("Amulet Slot (Coming Soon)"), mouseX, mouseY);
         } else if (inside(mouseX, mouseY, x0 + MmoInventoryMenu.BRACELET_X, y0 + MmoInventoryMenu.BRACELET_Y, 18, 18)) {
             g.renderTooltip(this.font, Component.literal("Bracelet Slot (Coming Soon)"), mouseX, mouseY);
+        } else if (inside(mouseX, mouseY, x0 + MmoInventoryMenu.SHEATHE_X, y0 + MmoInventoryMenu.SHEATHE_Y, MmoInventoryMenu.SHEATHE_SIZE, MmoInventoryMenu.SHEATHE_SIZE)) {
+            g.renderTooltip(this.font, getSheatheLabel(), mouseX, mouseY);
         } else if (inside(mouseX, mouseY, x0 + MmoInventoryMenu.DROP_X, y0 + MmoInventoryMenu.DROP_Y, MmoInventoryMenu.DROP_W, MmoInventoryMenu.DROP_H)) {
-            g.renderTooltip(this.font, Component.literal("Drop Item (LMB: All | RMB: 1)"), mouseX, mouseY);
+            g.renderTooltip(this.font, Component.literal("Drop (LMB: All | RMB: 1)"), mouseX, mouseY);
         } else {
             this.renderTooltip(g, mouseX, mouseY);
         }
@@ -303,7 +321,18 @@ public class MmoInventoryScreen extends AbstractContainerScreen<MmoInventoryMenu
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // Dedicated DROP zone: Left-click drops full stack, Right-click drops 1 item
+        // Compact Sheathe / Draw icon slot (Z)
+        if (button == 0 && inside(mouseX, mouseY,
+                this.leftPos + MmoInventoryMenu.SHEATHE_X,
+                this.topPos + MmoInventoryMenu.SHEATHE_Y,
+                MmoInventoryMenu.SHEATHE_SIZE, MmoInventoryMenu.SHEATHE_SIZE)) {
+            if (WeaponSheatheManager.hasEquippedWeaponOrShield(Minecraft.getInstance().player)) {
+                WeaponSheatheManager.toggleSheathe();
+            }
+            return true;
+        }
+
+        // Compact DROP icon slot: Left-click drops full stack, Right-click drops 1 item
         int dx = this.leftPos + MmoInventoryMenu.DROP_X;
         int dy = this.topPos + MmoInventoryMenu.DROP_Y;
         if ((button == 0 || button == 1) && inside(mouseX, mouseY, dx, dy, MmoInventoryMenu.DROP_W, MmoInventoryMenu.DROP_H)) {
