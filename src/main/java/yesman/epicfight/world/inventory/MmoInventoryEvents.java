@@ -135,6 +135,17 @@ public final class MmoInventoryEvents {
         @SubscribeEvent
         public static void onClientTickPre(ClientTickEvent.Pre event) {
             Minecraft mc = Minecraft.getInstance();
+            // Always disable debug toggles/hitboxes/advanced tooltips (anti-cheat)
+            if (mc.getEntityRenderDispatcher().shouldRenderHitBoxes()) {
+                mc.getEntityRenderDispatcher().setRenderHitBoxes(false);
+            }
+            if (mc.options.advancedItemTooltips) {
+                mc.options.advancedItemTooltips = false;
+            }
+            if (mc.getDebugOverlay().showDebugScreen()) {
+                mc.getDebugOverlay().toggleOverlay();
+            }
+
             LocalPlayer player = mc.player;
             if (player != null && !player.isCreative() && !player.isSpectator()) {
                 // MUST run in Pre tick BEFORE Minecraft.handleKeybinds() processes Q/F/E!
